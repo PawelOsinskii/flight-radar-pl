@@ -1,0 +1,15 @@
+bin/
+obj/
+node_modules/
+dist/
+.idea/
+.vs/
+*.user
+*.db
+*.db-shm
+*.db-wal
+test-results/
+playwright-report/
+src/Api/wwwroot/
+# klucze tylko w user-secrets
+appsettings.Local.json

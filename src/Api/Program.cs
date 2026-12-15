@@ -1,0 +1,39 @@
+using Api;
+using Domain;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Baza (zapisane odpowiedzi linii i historia cen) na Twoim komputerze: %LOCALAPPDATA%\FlightRadar\flights.db
+var dbPath = builder.Configuration["DbPath"] ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FlightRadar", "flights.db");
+Directory.CreateDirectory(Path.GetDirectoryName(dbPath)!);
+builder.Services.AddDbContext<Db>(o => o.UseSqlite($"Data Source={dbPath}"));
+
+var fixedToday = builder.Configuration["Today"];
+builder.Services.AddSingleton<TimeProvider>(fixedToday is { Length: > 0 }
+    ? new FixedDayClock(DateOnly.Parse(fixedToday, System.Globalization.CultureInfo.InvariantCulture))
+    : TimeProvider.System);
+
+builder.Services.AddSingleton(_ => AirportBook.FromCsv(new StreamReader(Path.Combine(AppContext.BaseDirectory, "Data", "airports.csv"))));
+builder.Services.AddHttpClient<IWeb, Web>(c => c.Timeout = TimeSpan.FromSeconds(25));
+builder.Services.AddScoped<CacheStore>();
+builder.Services.AddScoped<Notes>();
+builder.Services.AddScoped<Rates>();
+builder.Services.AddScoped<PriceLog>();
+builder.Services.AddScoped<Ryanair>();
+builder.Services.AddScoped<Wizz>();
+builder.Services.AddSingleton<WizzQueue>();
+builder.Services.AddHostedService<WizzWorker>();
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
+
+var app = builder.Build();
+using (var scope = app.Services.CreateScope())
+    scope.ServiceProvider.GetRequiredService<Db>().Database.Migrate();
+
+app.UseDefaultFiles();
+app.UseStaticFiles();
+app.MapFlightEndpoints();
+app.MapFallbackToFile("index.html");
+app.Run();
+
+public partial class Program;

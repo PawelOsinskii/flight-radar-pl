@@ -1,0 +1,72 @@
+using Domain;
+
+namespace Tests;
+
+public class AirportTests
+{
+    static readonly AirportBook Book = AirportBook.FromCsv(new StringReader(""""
+        iata,name,city,country,lat,lon,size
+        WAW,Warsaw Chopin Airport,Warsaw,PL,52.1657,20.9671,large
+        WMI,Warsaw Modlin Airport,Nowy Dwór Mazowiecki,PL,52.4511,20.6518,large
+        KRK,John Paul II International Airport Kraków-Balice,Kraków,PL,50.0777,19.7848,large
+        LCJ,Łódź Władysław Reymont Airport,Łódź,PL,51.7219,19.3981,medium
+        VLC,Valencia Airport,Valencia,ES,39.4892,-0.481,large
+        DUB,Dublin Airport,Dublin,IE,53.4287,-6.2621,large
+        WRO,"Copernicus Airport Wrocław, ""Strachowice""",Wrocław,PL,51.1027,16.8858,medium
+        """"));
+
+    [Theory]
+    [InlineData("warszawa", "WAW,WMI")]
+    [InlineData("Warsaw", "WAW,WMI")]
+    [InlineData("walencja", "VLC")]
+    [InlineData("vlc", "VLC")]
+    [InlineData("lodz", "LCJ")]
+    [InlineData("Łódź", "LCJ")]
+    [InlineData("krak", "KRK")]
+    [InlineData("modlin", "WMI")]
+    public void Search_by_code_city_polish_name_and_airport_name(string query, string expected) =>
+        Assert.Equal(expected, string.Join(',', Book.Search(query).Select(a => a.Iata).OrderBy(x => x)));
+
+    [Fact]
+    public void Exact_code_comes_first_and_too_short_query_finds_nothing()
+    {
+        Assert.Equal("DUB", Book.Search("DUB")[0].Iata);
+        Assert.Empty(Book.Search("w"));
+    }
+
+    [Fact]
+    public void Csv_with_quotes_and_commas_in_name()
+    {
+        Assert.Equal("Copernicus Airport Wrocław, \"Strachowice\"", Book.Find("WRO")!.Name);
+        Assert.Equal(16.8858, Book.Find("wro")!.Lon);
+    }
+
+    [Fact]
+    public void Real_airport_file_has_main_polish_and_european_airports()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Data", "airports.csv");
+        var book = AirportBook.FromCsv(new StreamReader(path));
+        Assert.True(book.All.Count > 3000);
+        foreach (var code in new[] { "WAW", "WMI", "KRK", "KTW", "GDN", "VLC", "DUB", "BGY", "STN", "CIA" })
+            Assert.NotNull(book.Find(code));
+    }
+
+    [Fact]
+    public void City_groups_join_airports_of_one_city()
+    {
+        Assert.Equal(["WAW", "WMI"], Metro.Airports("WMI"));
+        Assert.Equal("WAW", Metro.Key("WMI"));
+        Assert.True(Metro.SameCity("STN", "LTN"));
+        Assert.True(Metro.SameCity("BGY", "MXP"));
+        Assert.False(Metro.SameCity("WAW", "KRK"));
+        Assert.Equal(["KRK"], Metro.Airports("krk"));
+    }
+
+    [Fact]
+    public void Distance_between_airports_in_km()
+    {
+        var km = Geo.Km(Book.Find("WAW")!, Book.Find("KRK")!);
+        Assert.InRange(km, 245, 260);
+        Assert.Equal(0, Geo.Km(Book.Find("DUB")!, Book.Find("DUB")!), 3);
+    }
+}

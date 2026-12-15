@@ -1,0 +1,205 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace Tests;
+
+public class ApiTests
+{
+    static async Task<JsonElement> Json(HttpClient c, string url)
+    {
+        var r = await c.GetAsync(url);
+        Assert.True(r.IsSuccessStatusCode, $"{url}: {(int)r.StatusCode} {await r.Content.ReadAsStringAsync()}");
+        return await r.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    /// <summary>Strona dopytuje, aż Wizz Air dojdzie w tle (pending = 0).</summary>
+    static async Task<JsonElement> UntilReady(HttpClient c, string url)
+    {
+        for (var i = 0; i < 100; i++)
+        {
+            var j = await Json(c, url);
+            if (j.GetProperty("pending").GetInt32() == 0) return j;
+            await Task.Delay(100);
+        }
+        throw new TimeoutException(url);
+    }
+
+    static async Task<string> Error(HttpClient c, string url, HttpStatusCode status = HttpStatusCode.BadRequest)
+    {
+        var r = await c.GetAsync(url);
+        Assert.Equal(status, r.StatusCode);
+        return (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString()!;
+    }
+
+    [Fact]
+    public async Task Airport_search_and_city_airports()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        var found = await Json(c, "/api/airports?q=warszawa");
+        // Chopin i Modlin pierwsze; dalej Radom („Warsaw Radom Airport”)
+        Assert.Equal(["WAW", "WMI"], found.EnumerateArray().Take(2).Select(a => a.GetProperty("iata").GetString()).Order());
+        Assert.Contains(found.EnumerateArray(), a => a.GetProperty("iata").GetString() == "RDO");
+        var info = await Json(c, "/api/airports/WMI");
+        Assert.Equal(["WAW", "WMI"], info.GetProperty("cityAirports").EnumerateArray().Select(a => a.GetProperty("iata").GetString()));
+        Assert.Contains("XXX", await Error(c, "/api/airports/XXX", HttpStatusCode.NotFound));
+    }
+
+    [Fact]
+    public async Task Routes_from_a_city_join_both_airports_and_airlines()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        var j = await Json(c, "/api/routes/WAW");
+        var dest = j.GetProperty("destinations").EnumerateArray().ToDictionary(d => d.GetProperty("airport").GetProperty("iata").GetString()!);
+        Assert.True(dest.Count > 50);
+        var bgy = dest["BGY"].GetProperty("airlines").EnumerateArray().Single();
+        Assert.Equal(("Ryanair", "WMI"), (bgy.GetProperty("name").GetString(), bgy.GetProperty("from").GetString()));
+        // Barcelona: Ryanair z Modlina i Wizz Air z Chopina
+        var bcn = dest["BCN"].GetProperty("airlines").EnumerateArray().Select(a => $"{a.GetProperty("code").GetString()}:{a.GetProperty("from").GetString()}").ToList();
+        Assert.Equal(["FR:WMI", "W6:WAW"], bcn);
+        Assert.InRange(dest["BCN"].GetProperty("km").GetInt32(), 1800, 1900);
+        var kms = j.GetProperty("destinations").EnumerateArray().Select(d => d.GetProperty("km").GetInt32()).ToList();
+        Assert.Equal(kms.Order(), kms);
+        Assert.Empty(j.GetProperty("notes").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Day_shows_ryanair_at_once_and_wizz_after_background_fetch()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        var first = await Json(c, "/api/day/WAW?date=2027-01-16");
+        Assert.Equal(17, first.GetProperty("fares").GetArrayLength());           // Ryanair od razu
+        Assert.Equal(3, first.GetProperty("pending").GetInt32());                // 3 trasy Wizz Air w kolejce
+
+        var j = await UntilReady(c, "/api/day/WAW?date=2027-01-16");
+        var fares = j.GetProperty("fares").EnumerateArray().ToList();
+        Assert.Equal(18, fares.Count);
+        var plns = fares.Select(x => x.GetProperty("pln").GetDecimal()).ToList();
+        Assert.Equal(plns.Order(), plns);                                        // od najtańszego
+        var cheapest = fares[0];
+        Assert.Equal(66.88m, cheapest.GetProperty("price").GetDecimal());
+        Assert.StartsWith("https://www.ryanair.com/pl/pl/trip/flights/select?", cheapest.GetProperty("link").GetString());
+
+        var wizz = fares.Single(x => x.GetProperty("airline").GetString() == "W6");
+        Assert.Equal(("WAW", "BCN", 469m), (wizz.GetProperty("from").GetProperty("iata").GetString(), wizz.GetProperty("to").GetProperty("iata").GetString(), wizz.GetProperty("pln").GetDecimal()));
+        Assert.Equal(["06:20", "15:05"], wizz.GetProperty("times").EnumerateArray().Select(t => t.GetString()));
+        Assert.Equal("https://www.wizzair.com/pl-pl/booking/select-flight/WAW/BCN/2027-01-16/null/1/0/0/null", wizz.GetProperty("link").GetString());
+        // 469 zł to jedna z najdroższych cen Wizz Air do Barcelony w styczniu (31 dni w historii)
+        var rating = wizz.GetProperty("rating");
+        Assert.Equal("Expensive", rating.GetProperty("verdict").GetString());
+        Assert.True(rating.GetProperty("count").GetInt32() >= 31);
+        Assert.Equal(209m, rating.GetProperty("median").GetDecimal());
+    }
+
+    [Fact]
+    public async Task Answers_are_saved_so_airlines_are_asked_once()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        await UntilReady(c, "/api/day/WAW?date=2027-01-16");
+        var before = f.Web.Calls.Count;
+        await UntilReady(c, "/api/day/WAW?date=2027-01-16");
+        Assert.Equal(before, f.Web.Calls.Count);
+        // inny dzień tego samego miesiąca: Ryanair pyta o nowy dzień, Wizz Air ma już cały miesiąc
+        await UntilReady(c, "/api/day/WAW?date=2027-01-23");
+        Assert.DoesNotContain(f.Web.Calls.Skip(before), x => x.StartsWith("POST"));
+    }
+
+    [Fact]
+    public async Task Broken_wizz_route_does_not_block_the_search()
+    {
+        using var f = new ApiFactory();
+        f.Web.Broken.Add("\"arrivalStation\":\"FCO\"");
+        var c = f.CreateClient();
+        var j = await UntilReady(c, "/api/day/WAW?date=2027-01-16");
+        Assert.Equal(18, j.GetProperty("fares").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Ryanair_down_gives_a_note_not_an_error()
+    {
+        using var f = new ApiFactory();
+        f.Web.Broken.Add("services-api.ryanair.com");
+        var c = f.CreateClient();
+        var j = await Json(c, "/api/day/WAW?date=2027-01-16");
+        Assert.Equal(0, j.GetProperty("fares").GetArrayLength());
+        Assert.Contains("Ryanair nie odpowiada", j.GetProperty("notes")[0].GetString());
+    }
+
+    [Fact]
+    public async Task New_wizz_api_version_is_picked_up_automatically()
+    {
+        using var f = new ApiFactory();
+        f.Web.WizzOldVersionFirst = true;
+        var c = f.CreateClient();
+        var j = await Json(c, "/api/month?from=WAW&to=BCN&month=2027-01");
+        Assert.Contains(j.GetProperty("outbound").EnumerateArray(), x => x.GetProperty("airline").GetString() == "W6");
+    }
+
+    [Fact]
+    public async Task Month_calendar_both_directions_with_stats()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        var j = await Json(c, "/api/month?from=WAW&to=BCN&month=2027-01");
+        var o = j.GetProperty("outbound").EnumerateArray().ToList();
+        var w = o.Where(x => x.GetProperty("airline").GetString() == "W6").ToList();
+        Assert.Equal(31, w.Count);
+        Assert.Equal(31, j.GetProperty("inbound").EnumerateArray().Count(x => x.GetProperty("airline").GetString() == "W6"));
+        Assert.Contains(o, x => x.GetProperty("airline").GetString() == "FR");   // Ryanair z Modlina
+        var dates = o.Select(x => x.GetProperty("departure").GetDateTime()).ToList();
+        Assert.Equal(dates.Order(), dates);
+        var stats = j.GetProperty("outboundStats");
+        Assert.True(stats.GetProperty("count").GetInt32() >= 59);
+        Assert.True(stats.GetProperty("min").GetDecimal() <= 109m);
+    }
+
+    [Fact]
+    public async Task Month_errors_are_readable()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        Assert.Equal("Wylot i przylot to to samo miasto.", await Error(c, "/api/month?from=WAW&to=WMI&month=2027-01"));
+        Assert.Equal("Ten miesiąc już minął.", await Error(c, "/api/month?from=WAW&to=BCN&month=2026-11"));
+        Assert.Equal("Podaj miesiąc (rrrr-mm).", await Error(c, "/api/month?from=WAW&to=BCN&month=styczen"));
+        Assert.Equal("Wybierz lotnisko wylotu i przylotu.", await Error(c, "/api/month?from=WAW&month=2027-01"));
+    }
+
+    [Fact]
+    public async Task Day_errors_are_readable()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        Assert.Equal("Ta data już minęła – wybierz dziś albo później.", await Error(c, "/api/day/WAW?date=2026-12-14"));
+        Assert.Equal("Podaj datę (rrrr-mm-dd).", await Error(c, "/api/day/WAW?date=jutro"));
+        Assert.Equal("Linie sprzedają loty najwyżej na rok do przodu.", await Error(c, "/api/day/WAW?date=2028-01-01"));
+    }
+
+    [Fact]
+    public async Task Weekend_mixes_ryanair_pairs_and_wizz_both_ways()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        var weekends = await Json(c, "/api/weekends");
+        Assert.Equal("2026-12-18", weekends[0].GetProperty("friday").GetString());
+
+        var j = await UntilReady(c, "/api/weekend/WAW?friday=2027-01-15");
+        Assert.Equal("2027-01-18", j.GetProperty("weekend").GetProperty("monday").GetString());
+        var trips = j.GetProperty("trips").EnumerateArray().ToList();
+        var totals = trips.Select(t => t.GetProperty("totalPln").GetDecimal()).ToList();
+        Assert.Equal(totals.Order(), totals);
+        var bts = trips.Single(t => t.GetProperty("out").GetProperty("to").GetProperty("iata").GetString() == "BTS");
+        Assert.Equal(133.76m, bts.GetProperty("totalPln").GetDecimal());
+        Assert.Contains("isReturn=true", bts.GetProperty("returnLink").GetString());
+
+        var bcn = trips.Single(t => t.GetProperty("out").GetProperty("to").GetProperty("iata").GetString() == "BCN");
+        Assert.True(bcn.GetProperty("totalPln").GetDecimal() <= 378m);             // Wizz pt 259 + nd 119 albo taniej z Ryanairem
+        Assert.True(bcn.GetProperty("hoursThere").GetDouble() >= 6);
+
+        Assert.Equal("Podaj piątek rozpoczynający weekend (rrrr-mm-dd).", await Error(c, "/api/weekend/WAW?friday=2027-01-16"));
+        Assert.Equal("Ten weekend już minął.", await Error(c, "/api/weekend/WAW?friday=2026-12-11"));
+    }
+}
