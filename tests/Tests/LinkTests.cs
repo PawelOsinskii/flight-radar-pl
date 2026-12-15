@@ -32,6 +32,6 @@ public class LinkTests
         Assert.StartsWith("https://www.google.com/travel/flights?hl=en&curr=PLN&q=", link);
         Assert.Contains(Uri.EscapeDataString("Flights from WAW to LIS on 2027-01-16 one way"), link);
         Assert.Equal("LOT", Airlines.Info("lo").Name);
-        Assert.Equal("XQ", Airlines.Info("xq").Name);
+        Assert.Equal("ZZ", Airlines.Info("zz").Name);   // unknown airline – its code
     }
 }
