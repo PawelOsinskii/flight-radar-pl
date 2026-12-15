@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { api } from './api'
-import { country, flag, isoDate, longDay, nextSaturday, pln } from './format'
+import { country, flag, isoDate, longDay, nextSaturday, pln, today } from './format'
 import { FareRow } from './FareRow'
 import { MapView, type MapPoint } from './MapView'
 import type { Airport } from './types'
@@ -32,7 +32,7 @@ export function DayView({ origin, onPrices }: { origin: Airport; onPrices: (to: 
     <>
       <div className="filters">
         <label>Dzień wylotu
-          <input type="date" value={date} min={isoDate(new Date())} onChange={e => setDate(e.target.value)} aria-label="Dzień wylotu" />
+          <input type="date" value={date} min={isoDate(today())} onChange={e => setDate(e.target.value)} aria-label="Dzień wylotu" />
         </label>
         <label>Najwyżej (zł)
           <input type="number" min={0} step={50} value={maxPrice} placeholder="bez limitu" onChange={e => setMaxPrice(e.target.value)} aria-label="Najwyżej (zł)" />

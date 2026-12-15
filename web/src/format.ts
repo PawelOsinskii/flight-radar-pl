@@ -25,7 +25,12 @@ export const time = (iso: string | null) => (iso ? iso.slice(11, 16) : '')
 export const isoDate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
-export function nextSaturday(from = new Date()) {
+/** „Dziś” według serwera (w trybie pokazowym stała data zapisanych cen). */
+let serverToday: string | null = null
+export const setToday = (d: string) => { serverToday = d }
+export const today = () => serverToday ? new Date(`${serverToday}T12:00:00`) : new Date()
+
+export function nextSaturday(from = today()) {
   const d = new Date(from)
   d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7))
   return isoDate(d)

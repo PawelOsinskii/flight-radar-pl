@@ -10,6 +10,7 @@ async function get<T>(url: string): Promise<T> {
 }
 
 export const api = {
+  health: () => get<{ ok: boolean; today: string; demo: boolean }>('/api/health'),
   search: (q: string) => get<Airport[]>(`/api/airports?q=${encodeURIComponent(q)}`),
   airport: (code: string) => get<{ airport: Airport; cityAirports: Airport[] }>(`/api/airports/${code}`),
   routes: (code: string) => get<RoutesResult>(`/api/routes/${code}`),

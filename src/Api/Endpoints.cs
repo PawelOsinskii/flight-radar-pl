@@ -24,7 +24,12 @@ public static class Endpoints
     {
         var api = app.MapGroup("/api");
 
-        api.MapGet("/health", () => Results.Ok(new { ok = true }));
+        api.MapGet("/health", (TimeProvider clock, IConfiguration cfg) => Results.Ok(new
+        {
+            ok = true,
+            today = DateOnly.FromDateTime(clock.GetLocalNow().Date).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            demo = cfg.GetValue<bool>("Demo"),
+        }));
 
         api.MapGet("/airports", (string? q, AirportBook book) => book.Search(q).Select(Dto));
 

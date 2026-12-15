@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AirportPicker } from './AirportPicker'
 import { api } from './api'
+import { setToday } from './format'
 import { DayView } from './DayView'
 import { RoutesView } from './RoutesView'
 import { RouteView } from './RouteView'
@@ -23,7 +24,11 @@ export default function App() {
     api.airport(a.iata).then(i => setCityAirports(i.cityAirports)).catch(() => setCityAirports([a]))
   }, [])
 
+  const [ready, setReady] = useState(false)
+  const [demo, setDemo] = useState(false)
+
   useEffect(() => {
+    api.health().then(h => { setToday(h.today); setDemo(h.demo) }).catch(() => {}).finally(() => setReady(true))
     api.airport(localStorage.getItem('origin') ?? 'WAW')
       .catch(() => api.airport('WAW'))
       .then(i => { setOriginState(i.airport); setCityAirports(i.cityAirports) })
@@ -47,7 +52,8 @@ export default function App() {
         ))}
       </nav>
       {error && <p className="error">{error}</p>}
-      {origin && (
+      {demo && <p className="note">Tryb pokazowy: zapisane ceny ze stycznia 2027 (najwięcej danych z Warszawy: 16.01, weekend 15–18.01, trasa do Barcelony).</p>}
+      {origin && ready && (
         <main>
           {tab === 'routes' && <RoutesView origin={origin} onPrices={showPrices} />}
           {tab === 'day' && <DayView origin={origin} onPrices={showPrices} />}

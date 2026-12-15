@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <Content Include="Data\**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\samples\airlines\**" LinkBase="Demo" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

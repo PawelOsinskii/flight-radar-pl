@@ -49,6 +49,7 @@ BZG,Bydgoszcz,Bydgoszcz
 BZR,Beziers,Béziers
 CAG,Cagliari,Cagliari
 CCF,Carcassonne,Carcassonne
+CDG,Paryż,Paryż-Charles de Gaulle
 CDT,Castellon,Castellon (Walencja)
 CFU,Korfu,Korfu
 CGN,Kolonia,Kolonia
@@ -57,14 +58,14 @@ CIA,Rzym,Rzym-Ciampino
 CIY,Comiso (Sycylia),Comiso (Sycylia)
 CLJ,Cluj,Cluj
 CND,Konstanca,Konstanca
-CPH,Copenhagen,Kopenhaga
+CPH,Kopenhaga,Kopenhaga
 CRA,Krajowa,Krajowa
 CRL,Charleroi,Bruksela-Charleroi
 CRV,Crotone,Crotone
 CTA,Katania,Catania
 CUF,Cuneo,Cuneo
 CWL,Cardiff,Cardiff
-DBV,Dubrovnik,Dubrownik
+DBV,Dubrownik,Dubrownik
 DEB,Debreczyn,Debreczyn
 DLE,Dole,Dole
 DLM,Dalaman,Dalaman
@@ -80,6 +81,7 @@ ERH,Errachidia,Errachidia
 ESB,Ankara,Ankara
 ESU,As-Sawira,Essaouira
 EVN,Erywań,Erywań
+EWR,Nowy Jork,Nowy Jork-Newark
 EXT,Exeter,Exeter
 FAO,Faro,Faro
 FCO,Rzym,Rzym-Fiumicino
@@ -90,6 +92,7 @@ FMM,Memmingen,Memmingen
 FMO,Münster,Münster
 FNC,Funchal,Madeira Funchal
 FNI,Nimes,Nîmes
+FRA,Frankfurt,Frankfurt
 FRL,Bolonia,Bologna Forlí-Ravenna
 FSC,Figari,Figari
 FUE,Fuerteventura,Fuerteventura
@@ -101,6 +104,7 @@ GOA,Genua,Genua
 GOT,Gothenburg,Göteborg-Landvetter
 GRO,Girona,Barcelona-Girona
 GRX,Grenada,Grenada
+GVA,Genewa,Genewa
 GYD,Baku,Baku
 HAM,Hamburg,Hamburg
 HAU,Haugesund,Haugesund
@@ -113,6 +117,7 @@ IBZ,Ibiza,Ibiza
 INI,Nisz,Nisz
 IST,Stambuł,Stambuł
 JED,Dżudda,Dżudda
+JFK,Nowy Jork,Nowy Jork-JFK
 JMK,Mykonos,Mykonos
 JSI,Skiathos,Skiathos
 JTR,Santorini,Santorini
@@ -135,9 +140,11 @@ LDE,Lourdes,Lourdes
 LDY,Derry,Derry
 LEI,Almeria,Almeria
 LGW,Londyn,Londyn-Gatwick
+LHR,Londyn,Londyn-Heathrow
 LIG,Limoges,Limoges
 LIL,Lille,Lille
-LIS,Lizbona,Lisbon
+LIN,Mediolan,Mediolan-Linate
+LIS,Lizbona,Lizbona
 LJU,Ljubljana,Ljubljana
 LMP,Lampedusa,Lampedusa
 LNZ,Linz,Linz
@@ -146,7 +153,7 @@ LPA,Gran Canaria,Gran Canaria
 LPL,Liverpool,Liverpool
 LRH,La Rochelle,La Rochelle
 LTN,Londyn,Londyn-Luton
-LUX,Luxembourg,Luksemburg
+LUX,Luksemburg,Luksemburg
 LUZ,Lublin,Lublin
 LWN,Gyumri,Gyumri
 LXS,Lemnos,Lemnos
@@ -161,6 +168,7 @@ MME,Newcastle,Teesside
 MMX,Malmo,Malmo
 MRS,Marsylia,Marsylia
 MST,Maastricht,Maastricht
+MUC,Monachium,Monachium
 MXP,Mediolan,Mediolan-Malpensa
 NAP,Neapol,Neapol
 NCE,Nicea,Nicea
@@ -179,6 +187,7 @@ OLB,Olbia,Olbia
 OMR,Oradea,Oradea
 OOS,Oslo (Wszystkie lotniska),Oslo (Wszystkie lotniska)
 OPO,Porto,Porto
+ORD,Chicago,Chicago-O'Hare
 ORK,Cork,Cork
 ORY,Paryż-Orly,Paryż-Orly
 OSI,Osijek,Osijek
@@ -225,6 +234,7 @@ RMU,Murcja,Murcia International
 ROM,Rzym (wszystkie lotniska),Rzym (wszystkie lotniska)
 RVN,Rovaniemi,Laponia Rovaniemi
 RZE,Rzeszów,Rzeszów
+SAW,Stambuł,Stambuł-Sabiha Gökçen
 SBZ,Sybin,Sybin
 SCN,Saarbrücken,Saarbrücken
 SCQ,Santiago,Santiago
@@ -292,4 +302,5 @@ XRY,Jerez (Kadyks),Jerez (Kadyks)
 ZAD,Zadar,Zadar
 ZAG,Zagrzeb,Zagrzeb
 ZAZ,Saragossa,Saragossa
+ZRH,Zurych,Zurych
 ZTH,Zakintos,Zakynthos

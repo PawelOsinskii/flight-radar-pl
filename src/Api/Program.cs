@@ -17,7 +17,14 @@ builder.Services.AddSingleton<TimeProvider>(fixedToday is { Length: > 0 }
 builder.Services.AddSingleton(_ => AirportBook.FromCsv(
     new StreamReader(Path.Combine(AppContext.BaseDirectory, "Data", "airports.csv")),
     new StreamReader(Path.Combine(AppContext.BaseDirectory, "Data", "names-pl.csv"))));
-builder.Services.AddHttpClient<IWeb, Web>(c => c.Timeout = TimeSpan.FromSeconds(25));
+// --Demo true: bez internetu, na zapisanych odpowiedziach linii z samples/airlines (testy w przeglądarce, zrzuty ekranu)
+if (builder.Configuration.GetValue<bool>("Demo"))
+{
+    builder.Services.AddSingleton<IWeb>(new DemoWeb(Path.Combine(AppContext.BaseDirectory, "Demo")));
+    if (fixedToday is not { Length: > 0 })
+        builder.Services.AddSingleton<TimeProvider>(new FixedDayClock(new DateOnly(2026, 12, 15)));
+}
+else builder.Services.AddHttpClient<IWeb, Web>(c => c.Timeout = TimeSpan.FromSeconds(25));
 builder.Services.AddScoped<CacheStore>();
 builder.Services.AddScoped<Notes>();
 builder.Services.AddScoped<Rates>();

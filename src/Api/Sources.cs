@@ -7,10 +7,16 @@ using Microsoft.EntityFrameworkCore;
 namespace Api;
 
 /// <summary>Uwagi dla użytkownika z jednego wyszukiwania („Wizz Air nie odpowiada – pokazuję zapisane ceny”).</summary>
-public sealed class Notes
+public sealed class Notes(ILogger<Notes> logger)
 {
     readonly List<string> items = [];
     public void Add(string note) { lock (items) if (!items.Contains(note)) items.Add(note); }
+    /// <summary>Uwaga dla użytkownika i przyczyna w logu serwera.</summary>
+    public void Add(string note, Exception e)
+    {
+        logger.LogWarning("{Note} ({Type}: {Message})", note, e.GetType().Name, e.Message);
+        Add(note);
+    }
     public IReadOnlyList<string> All { get { lock (items) return items.ToList(); } }
 }
 
@@ -131,7 +137,7 @@ public sealed class Ryanair(CacheStore cache, IWeb web, PriceLog log, Notes note
         try { return await cache.GetOrLoad(key, ttl, () => web.Get(url)); }
         // lotnisko, z którego Ryanair nie lata – zapamiętane jak zwykła odpowiedź, żeby nie pytać przy każdym wyszukiwaniu
         catch (WebFailure e) when (quietWhenMissing && e.Status is 400 or 404) { return await cache.GetOrLoad(key, ttl, () => Task.FromResult("[]")); }
-        catch (Exception) { notes.Add("Ryanair nie odpowiada – część wyników może brakować."); return null; }
+        catch (Exception e) { notes.Add("Ryanair nie odpowiada – część wyników może brakować.", e); return null; }
     }
 }
 
@@ -157,9 +163,9 @@ public sealed class Wizz(CacheStore cache, IWeb web, PriceLog log, Notes notes, 
                 await web.Get($"https://be.wizzair.com/{await Version()}/Api/asset/map?languageCode=pl-pl"));
             return WizzJson.Routes(hit.Body);
         }
-        catch (Exception)
+        catch (Exception e)
         {
-            notes.Add("Wizz Air nie odpowiada – bez tras i cen Wizz Air.");
+            notes.Add("Wizz Air nie odpowiada – bez tras i cen Wizz Air.", e);
             return [];
         }
     }

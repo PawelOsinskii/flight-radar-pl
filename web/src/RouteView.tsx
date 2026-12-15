@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
 import { AirportPicker } from './AirportPicker'
 import { api } from './api'
-import { isoDate, longDay, monthName, place, pln } from './format'
+import { isoDate, longDay, monthName, place, pln, today } from './format'
 import { FareRow } from './FareRow'
 import type { Airport, Fare, Stats } from './types'
 import { usePolling } from './usePolling'
 
 function months() {
-  const d = new Date()
+  const d = today()
   return Array.from({ length: 12 }, (_, i) => isoDate(new Date(d.getFullYear(), d.getMonth() + i, 1)).slice(0, 7))
 }
 
