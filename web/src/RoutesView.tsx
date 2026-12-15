@@ -6,7 +6,7 @@ import type { Airport, Destination, RoutesResult } from './types'
 
 const MIXED = '#7c3aed'
 
-/** „Dokąd stąd”: wszystkie loty bezpośrednie z miasta (oba lotniska), na mapie i na liście według krajów. */
+/** "Where from here": every direct destination from a city (all its airports), on a map and listed by country. */
 export function RoutesView({ origin, onPrices }: { origin: Airport; onPrices: (to: Airport) => void }) {
   const [data, setData] = useState<RoutesResult | null>(null)
   const [error, setError] = useState('')
@@ -38,33 +38,33 @@ export function RoutesView({ origin, onPrices }: { origin: Airport; onPrices: (t
     const names = [...new Set(d.airlines.map(a => a.name))]
     return {
       airport: d.airport, color: names.length > 1 ? MIXED : d.airlines[0].color,
-      title: `${d.airport.city} (${d.airport.iata}) · ${d.km} km<br>${d.airlines.map(a => `${a.name} z ${a.from}`).join('<br>')}`,
+      title: `${d.airport.city} (${d.airport.iata}) · ${d.km} km<br>${d.airlines.map(a => `${a.name} from ${a.from}`).join('<br>')}`,
       onClick: () => onPrices(d.airport),
     }
   }), [shown, onPrices])
 
   if (error) return <p className="error">{error}</p>
-  if (!data) return <p className="muted">Szukam połączeń z {origin.city}…</p>
+  if (!data) return <p className="muted">Looking for routes from {origin.city}…</p>
 
   const byCountry = Map.groupBy(shown, d => d.airport.country)
 
   return (
     <>
       <div className="filters">
-        <label>Kraj
-          <select value={countryCode} onChange={e => setCountry(e.target.value)} aria-label="Kraj">
-            <option value="">wszystkie ({countries.reduce((s, c) => s + c[1], 0)})</option>
+        <label>Country
+          <select value={countryCode} onChange={e => setCountry(e.target.value)} aria-label="Country">
+            <option value="">all ({countries.reduce((s, c) => s + c[1], 0)})</option>
             {countries.map(([c, n]) => <option key={c} value={c}>{flag(c)} {country(c)} ({n})</option>)}
           </select>
         </label>
-        <label>Linia
-          <select value={airline} onChange={e => setAirline(e.target.value)} aria-label="Linia">
-            <option value="">wszystkie</option>
+        <label>Airline
+          <select value={airline} onChange={e => setAirline(e.target.value)} aria-label="Airline">
+            <option value="">all</option>
             {airlines.map(([n, c]) => <option key={n} value={n}>{n} ({c})</option>)}
           </select>
         </label>
-        <p className="summary"><b>{shown.length}</b> {shown.length === 1 ? 'kierunek' : 'kierunków'} bezpośrednio
-          z {data.airports.map(a => a.iata).join(' + ')}</p>
+        <p className="summary"><b>{shown.length}</b> {shown.length === 1 ? 'destination' : 'destinations'} direct
+          from {data.airports.map(a => a.iata).join(' + ')}</p>
       </div>
       {data.notes.map(n => <p key={n} className="note">⚠️ {n}</p>)}
       <MapView origins={data.airports} points={points} />
@@ -73,8 +73,8 @@ export function RoutesView({ origin, onPrices }: { origin: Airport; onPrices: (t
           const c = data.destinations.flatMap(d => d.airlines).find(a => a.name === n)!.color
           return <span key={n}><i style={{ background: c }} /> {n}</span>
         })}
-        <span><i style={{ background: MIXED }} /> kilka linii</span>
-        <span className="muted">Kliknij kierunek, żeby zobaczyć ceny. Na razie Ryanair i Wizz Air. Nazwy miast po polsku z list linii.</span>
+        <span><i style={{ background: MIXED }} /> several airlines</span>
+        <span className="muted">Click a destination to see prices. Currently Ryanair and Wizz Air.</span>
       </p>
       {[...byCountry].sort((a, b) => country(a[0]).localeCompare(country(b[0]), 'pl')).map(([c, list]) => (
         <section key={c} className="card">
@@ -96,12 +96,12 @@ function DestRow({ d, onPrices }: { d: Destination; onPrices: (to: Airport) => v
         <div className="badges">
           {d.airlines.map(a => (
             <span key={a.code + a.from} className="badge" style={{ borderColor: a.color }}>
-              {a.name} z {a.from}{a.since ? ` · od ${day(a.since)}` : ''}
+              {a.name} from {a.from}{a.since ? ` · from ${day(a.since)}` : ''}
             </span>
           ))}
         </div>
       </div>
-      <button type="button" onClick={() => onPrices(d.airport)}>Ceny →</button>
+      <button type="button" onClick={() => onPrices(d.airport)}>Prices →</button>
     </li>
   )
 }

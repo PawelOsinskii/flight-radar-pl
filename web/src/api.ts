@@ -4,7 +4,7 @@ async function get<T>(url: string): Promise<T> {
   const r = await fetch(url)
   if (!r.ok) {
     const body = await r.json().catch(() => null)
-    throw new Error(body?.error ?? `Błąd serwera (${r.status})`)
+    throw new Error(body?.error ?? `Server error (${r.status})`)
   }
   return r.json()
 }

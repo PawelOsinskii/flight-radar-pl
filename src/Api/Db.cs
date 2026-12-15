@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Api;
 
-/// <summary>Zapisana odpowiedź linii – żeby nie pytać ich serwerów częściej niż trzeba.</summary>
+/// <summary>A saved airline response – so their servers are not asked more often than needed.</summary>
 public class CacheEntry
 {
     public string Key { get; set; } = "";
@@ -10,7 +10,7 @@ public class CacheEntry
     public DateTime FetchedAtUtc { get; set; }
 }
 
-/// <summary>Historia cen (zł) – z niej liczona typowa cena trasy.</summary>
+/// <summary>Price history (PLN) – the typical price of a route is computed from it.</summary>
 public class PriceRow
 {
     public long Id { get; set; }

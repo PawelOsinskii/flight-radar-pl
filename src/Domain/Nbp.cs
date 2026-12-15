@@ -4,7 +4,7 @@ namespace Domain;
 
 public static class Nbp
 {
-    /// <summary>Tabela A NBP (api.nbp.pl/api/exchangerates/tables/A) → kod waluty → kurs średni w zł.</summary>
+    /// <summary>NBP table A (api.nbp.pl/api/exchangerates/tables/A) → currency code → average rate in PLN.</summary>
     public static Dictionary<string, decimal> Rates(string json)
     {
         using var doc = JsonDocument.Parse(json);

@@ -11,7 +11,7 @@ function months() {
   return Array.from({ length: 12 }, (_, i) => isoDate(new Date(d.getFullYear(), d.getMonth() + i, 1)).slice(0, 7))
 }
 
-/** Kalendarz cen trasy na miesiąc w obie strony, z oceną każdego dnia na tle typowej ceny. */
+/** A month-long price calendar for a route in both directions, each day rated against the typical price. */
 export function RouteView({ origin, dest, setDest, setOrigin }: {
   origin: Airport; dest: Airport | null; setDest: (a: Airport) => void; setOrigin: (a: Airport) => void
 }) {
@@ -22,17 +22,17 @@ export function RouteView({ origin, dest, setDest, setOrigin }: {
   return (
     <>
       <div className="filters">
-        <AirportPicker label="Dokąd" value={dest} onChange={setDest} placeholder="np. Barcelona, LIS" />
-        <label>Miesiąc
-          <select value={month} onChange={e => setMonth(e.target.value)} aria-label="Miesiąc">
+        <AirportPicker label="To" value={dest} onChange={setDest} placeholder="e.g. Barcelona, LIS" />
+        <label>Month
+          <select value={month} onChange={e => setMonth(e.target.value)} aria-label="Month">
             {months().map(m => <option key={m} value={m}>{monthName(m)}</option>)}
           </select>
         </label>
-        {dest && <button type="button" onClick={() => { const o = origin; setOrigin(dest); setDest(o) }} title="Zamień kierunek">⇄ zamień</button>}
+        {dest && <button type="button" onClick={() => { const o = origin; setOrigin(dest); setDest(o) }} title="Swap direction">⇄ swap</button>}
       </div>
-      {!dest && <p className="muted">Wybierz, dokąd chcesz lecieć – albo kliknij kierunek na mapie w zakładce „Dokąd”.</p>}
+      {!dest && <p className="muted">Pick where you want to fly – or click a destination on the map in "Where from here".</p>}
       {error && <p className="error">{error}</p>}
-      {loading && <p className="muted">Sprawdzam ceny na {monthName(month)}…</p>}
+      {loading && <p className="muted">Checking prices for {monthName(month)}…</p>}
       {data && dest && (
         <>
           {data.notes.map(n => <p key={n} className="note">⚠️ {n}</p>)}
@@ -63,10 +63,10 @@ function Calendar({ title, month, fares, stats }: { title: string; month: string
     <section className="card">
       <h2>{title}</h2>
       {stats
-        ? <p className="small stats">Najtaniej <b className="great-text">{pln(stats.min)}</b> · typowo <b>{pln(stats.median)}</b> (zwykle {pln(stats.p25)}–{pln(stats.p75)}) · najdrożej {pln(stats.max)} <span className="muted">– z {stats.count} cen w tym miesiącu</span></p>
-        : <p className="muted">Brak lotów bezpośrednich Ryanair i Wizz Air w tym miesiącu.</p>}
+        ? <p className="small stats">Cheapest <b className="great-text">{pln(stats.min)}</b> · typically <b>{pln(stats.median)}</b> (usually {pln(stats.p25)}–{pln(stats.p75)}) · most expensive {pln(stats.max)} <span className="muted">– from {stats.count} prices this month</span></p>
+        : <p className="muted">No direct Ryanair or Wizz Air flights this month.</p>}
       <div className="calendar" role="grid" aria-label={title}>
-        {['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd'].map(d => <div key={d} className="dow">{d}</div>)}
+        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <div key={d} className="dow">{d}</div>)}
         {cells.map((d, i) => {
           if (!d) return <div key={`x${i}`} />
           const list = byDay.get(d)
@@ -74,7 +74,7 @@ function Calendar({ title, month, fares, stats }: { title: string; month: string
           return (
             <button key={d} type="button" role="gridcell" disabled={!best}
               className={`cell ${best ? best.rating.verdict.toLowerCase() : 'none'} ${picked === d ? 'picked' : ''}`}
-              onClick={() => setPicked(picked === d ? null : d)} aria-label={`${longDay(d)}${best ? `, od ${pln(best.pln)}` : ', brak lotów'}`}>
+              onClick={() => setPicked(picked === d ? null : d)} aria-label={`${longDay(d)}${best ? `, from ${pln(best.pln)}` : ', no flights'}`}>
               <span className="n">{Number(d.slice(8))}</span>
               {best && <b>{pln(best.pln)}</b>}
               {list && <span className="dots">{[...new Set(list.map(f => f.color))].map(c => <i key={c} style={{ background: c }} />)}</span>}

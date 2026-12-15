@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 /**
- * Pobiera dane i dopytuje co 2,5 s, dopóki serwer ma coś w kolejce (pending > 0) – ceny Wizz Air dochodzą w tle.
+ * Loads data and re-asks every 2.5 s while the server still has work queued (pending > 0) – prices arrive in the background.
  * Zmiana klucza zaczyna od nowa.
  */
 export function usePolling<T extends { pending: number }>(key: string | null, load: () => Promise<T>) {

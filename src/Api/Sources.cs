@@ -6,12 +6,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Api;
 
-/// <summary>Uwagi dla użytkownika z jednego wyszukiwania („Wizz Air nie odpowiada – pokazuję zapisane ceny”).</summary>
+/// <summary>Notes for the user from one search ("Wizz Air is not responding – showing saved prices").</summary>
 public sealed class Notes(ILogger<Notes> logger)
 {
     readonly List<string> items = [];
     public void Add(string note) { lock (items) if (!items.Contains(note)) items.Add(note); }
-    /// <summary>Uwaga dla użytkownika i przyczyna w logu serwera.</summary>
+    /// <summary>A note for the user, and the cause in the server log.</summary>
     public void Add(string note, Exception e)
     {
         logger.LogWarning("{Note} ({Type}: {Message})", note, e.GetType().Name, e.Message);
@@ -34,13 +34,13 @@ public sealed class Rates(CacheStore cache, IWeb web, Notes notes)
         }
         catch (Exception)
         {
-            notes.Add("Brak kursów NBP – ceny w obcej walucie bez przeliczenia na złote.");
+            notes.Add("No NBP exchange rates – foreign-currency prices are not converted to PLN.");
             return loaded = new Dictionary<string, decimal>();
         }
     }
 }
 
-/// <summary>Historia cen: każda świeżo pobrana cena trafia do bazy (w zł) i służy do oceny „dobra cena / drogo”.</summary>
+/// <summary>Price history: every freshly fetched price is saved (in PLN) and used for the good / expensive rating.</summary>
 public sealed class PriceLog(Db db, Rates rates)
 {
     public async Task Save(IEnumerable<Fare> fares, DateTime observedUtc)
@@ -55,7 +55,7 @@ public sealed class PriceLog(Db db, Rates rates)
         await db.SaveChangesAsync();
     }
 
-    /// <summary>Ceny z miasta startu w dniach wokół daty (okno porównania ±30 dni).</summary>
+    /// <summary>Prices from the origin city on days around the date (±30-day comparison window).</summary>
     public async Task<List<PriceSample>> From(IEnumerable<string> fromKeys, DateOnly first, DateOnly last)
     {
         var keys = fromKeys.Distinct().ToList();
@@ -79,7 +79,7 @@ public sealed class Ryanair(CacheStore cache, IWeb web, PriceLog log, Notes note
         return body is null ? [] : RyanairJson.Routes(body.Body, airport);
     }
 
-    /// <summary>Najtańszy lot do każdego kierunku z lotniska w danym dniu.</summary>
+    /// <summary>The cheapest flight to every destination from the airport on the given day.</summary>
     public async Task<List<Fare>> Day(string airport, DateOnly day)
     {
         var hit = await Load($"fr:day:{airport}:{D(day)}", TimeSpan.FromHours(3),
@@ -90,18 +90,18 @@ public sealed class Ryanair(CacheStore cache, IWeb web, PriceLog log, Notes note
     public static readonly TimeSpan MonthTtl = TimeSpan.FromHours(6);
     public static string MonthKey(string from, string to, DateOnly month) => $"fr:month:{from}:{to}:{month:yyyy-MM}";
 
-    /// <summary>Czy kalendarz miesiąca trasy jest już zapisany (do oceny cen).</summary>
+    /// <summary>Whether the route's month calendar is already saved (for price ratings).</summary>
     public async Task<bool> HasMonth(string from, string to, DateOnly month) =>
         await cache.Peek(MonthKey(from, to, new DateOnly(month.Year, month.Month, 1)), MonthTtl) is not null;
 
-    /// <summary>Pobranie w tle; false – Ryanair nie odpowiedział.</summary>
+    /// <summary>Background fetch; false – Ryanair didn't answer.</summary>
     public async Task<bool> FetchMonth(string from, string to, DateOnly month)
     {
         await Month(from, to, month);
         return await HasMonth(from, to, month);
     }
 
-    /// <summary>Cena na każdy dzień miesiąca na trasie.</summary>
+    /// <summary>A price for every day of the month on the route.</summary>
     public async Task<List<Fare>> Month(string from, string to, DateOnly month)
     {
         var first = new DateOnly(month.Year, month.Month, 1);
@@ -110,7 +110,7 @@ public sealed class Ryanair(CacheStore cache, IWeb web, PriceLog log, Notes note
         return await Fares(hit, h => RyanairJson.PerDay(h.Body, from, to, At(h)));
     }
 
-    /// <summary>Najtańsze pary tam (pt–sob) i z powrotem (nd–pon) do każdego kierunku.</summary>
+    /// <summary>The cheapest out (Fri–Sat) and back (Sun–Mon) pair to every destination.</summary>
     public async Task<List<(Fare Out, Fare Back)>> Weekend(string airport, WeekendWindow w)
     {
         var hit = await Load($"fr:weekend:{airport}:{D(w.Friday)}", TimeSpan.FromHours(3),
@@ -135,9 +135,9 @@ public sealed class Ryanair(CacheStore cache, IWeb web, PriceLog log, Notes note
     async Task<CacheStore.Hit?> Load(string key, TimeSpan ttl, string url, bool quietWhenMissing = false)
     {
         try { return await cache.GetOrLoad(key, ttl, () => web.Get(url)); }
-        // lotnisko, z którego Ryanair nie lata – zapamiętane jak zwykła odpowiedź, żeby nie pytać przy każdym wyszukiwaniu
+        // an airport Ryanair doesn't fly from – remembered like a normal answer so it isn't asked on every search
         catch (WebFailure e) when (quietWhenMissing && e.Status is 400 or 404) { return await cache.GetOrLoad(key, ttl, () => Task.FromResult("[]")); }
-        catch (Exception e) { notes.Add("Ryanair nie odpowiada – część wyników może brakować.", e); return null; }
+        catch (Exception e) { notes.Add("Ryanair is not responding – some results may be missing.", e); return null; }
     }
 }
 
@@ -165,12 +165,12 @@ public sealed class Wizz(CacheStore cache, IWeb web, PriceLog log, Notes notes, 
         }
         catch (Exception e)
         {
-            notes.Add("Wizz Air nie odpowiada – bez tras i cen Wizz Air.", e);
+            notes.Add("Wizz Air is not responding – no Wizz Air routes or prices.", e);
             return [];
         }
     }
 
-    /// <summary>Ceny na każdy dzień miesiąca w obie strony (jedno zapytanie, tak jak na ich stronie). Od dziś, nie z przeszłości.</summary>
+    /// <summary>Prices for every day of the month both ways (one request, as their website does). From today on, never the past.</summary>
     public async Task<List<Fare>> Month(string from, string to, DateOnly month)
     {
         var today = DateOnly.FromDateTime(clock.GetLocalNow().Date);
@@ -188,7 +188,7 @@ public sealed class Wizz(CacheStore cache, IWeb web, PriceLog log, Notes notes, 
         return fares;
     }
 
-    /// <summary>Miesiąc tylko z zapisanych odpowiedzi (null – trzeba dopiero pobrać).</summary>
+    /// <summary>The month from saved responses only (null – it still has to be fetched).</summary>
     public async Task<List<Fare>?> Cached(string from, string to, DateOnly month)
     {
         var hit = await cache.Peek(MonthKey(from, to, new DateOnly(month.Year, month.Month, 1)), MonthTtl);
@@ -206,9 +206,9 @@ public sealed class Wizz(CacheStore cache, IWeb web, PriceLog log, Notes notes, 
 }
 
 /// <summary>
-/// Kolejka kalendarzy miesiąca do pobrania w tle: Wizz Air (ceny tras) i Ryanair (ceny do oceny „dobra cena / drogo”).
-/// Wyszukiwanie od razu pokazuje to, co już jest, reszta dochodzi; strona dopytuje, ile jeszcze zostało.
-/// Każda linia ma swoją kolejkę – jedno zapytanie naraz do danej linii, z przerwami.
+/// Queue of month calendars fetched in the background: Wizz Air (route prices) and Ryanair (prices for the good / expensive rating).
+/// A search shows what is already there at once, the rest arrives later; the page polls how much is left.
+/// Each airline has its own queue – one request at a time per airline, with pauses.
 /// </summary>
 public sealed class FetchQueue
 {
@@ -222,7 +222,7 @@ public sealed class FetchQueue
     readonly ConcurrentDictionary<string, DateTime> failed = new();
     public static readonly TimeSpan RetryAfter = TimeSpan.FromHours(1);
 
-    /// <summary>Dodaje miesiąc trasy do pobrania. false – niedawno nie odpowiedział, nie czekamy na niego.</summary>
+    /// <summary>Queues a route month for fetching. false – it failed recently, so we don't wait for it.</summary>
     public bool Enqueue(string airline, string from, string to, DateOnly month)
     {
         var job = new Job(airline, from, to, new DateOnly(month.Year, month.Month, 1));

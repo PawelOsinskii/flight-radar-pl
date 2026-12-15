@@ -1,21 +1,21 @@
 namespace Domain;
 
-/// <summary>Zaobserwowana cena (zł) jednego dnia lotu na trasie między miastami (klucze Metro).</summary>
+/// <summary>An observed price (PLN) for one flight day on a city-to-city route (Metro keys).</summary>
 public record PriceSample(string Airline, string FromKey, string ToKey, DateOnly Day, decimal Pln, DateTimeOffset ObservedAt);
 
 public record PriceStats(int Count, decimal Min, decimal P25, decimal Median, decimal P75, decimal Max);
 
 public enum Verdict { Unknown, Great, Good, Typical, Expensive }
 
-/// <summary>Ocena ceny: CheaperThan – w ilu procentach zaobserwowanych cen ta jest niższa.</summary>
+/// <summary>A price rating: CheaperThan – the share (%) of observed prices this one is lower than.</summary>
 public record PriceRating(Verdict Verdict, int CheaperThan, PriceStats? Stats);
 
 public static class Prices
 {
-    /// <summary>Najmniej cen, od których ocena ma sens.</summary>
+    /// <summary>The fewest prices for a rating to make sense.</summary>
     public const int MinSamples = 8;
 
-    /// <summary>Okno dni wokół daty lotu, z którego bierzemy ceny do porównania.</summary>
+    /// <summary>The window of days around the flight date that comparable prices come from.</summary>
     public const int WindowDays = 30;
 
     public static PriceStats? Stats(IEnumerable<decimal> prices)
@@ -25,7 +25,7 @@ public static class Prices
         return new PriceStats(s.Count, s[0], Percentile(s, 0.25), Percentile(s, 0.5), Percentile(s, 0.75), s[^1]);
     }
 
-    /// <summary>Percentyl z interpolacją liniową, zaokrąglony do grosza; lista posortowana rosnąco.</summary>
+    /// <summary>A percentile with linear interpolation, rounded to 0.01; the list is sorted ascending.</summary>
     public static decimal Percentile(IReadOnlyList<decimal> sorted, double p)
     {
         if (sorted.Count == 1) return sorted[0];
@@ -37,8 +37,8 @@ public static class Prices
     }
 
     /// <summary>
-    /// Ceny do porównania: ta sama trasa (miasto → miasto), dni lotu ±30 dni od daty; z kilku obserwacji tego samego dnia
-    /// i linii liczy się najnowsza (cena sprzed tygodnia nie waży tyle co dzisiejsza, ale nie dubluje dnia).
+    /// Comparable prices: the same route (city → city), flight days within ±30 days of the date; of several observations of the same day
+    /// and airline the newest one counts (an older price must not count twice for the same day).
     /// </summary>
     public static IReadOnlyList<decimal> Comparable(IEnumerable<PriceSample> samples, string from, string to, DateOnly day)
     {

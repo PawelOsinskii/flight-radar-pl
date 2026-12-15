@@ -5,10 +5,10 @@ namespace Tests;
 public class WeekendTests
 {
     [Theory]
-    [InlineData("2026-12-16", "2026-12-18")] // środa → ten piątek
-    [InlineData("2026-12-18", "2026-12-18")] // piątek → dziś
-    [InlineData("2026-12-19", "2026-12-18")] // sobota → bieżący weekend (wylot dziś)
-    [InlineData("2026-12-20", "2026-12-25")] // niedziela → następny
+    [InlineData("2026-12-16", "2026-12-18")] // Wednesday → this Friday
+    [InlineData("2026-12-18", "2026-12-18")] // Friday → today
+    [InlineData("2026-12-19", "2026-12-18")] // Saturday → the current weekend (fly today)
+    [InlineData("2026-12-20", "2026-12-25")] // Sunday → the next one
     public void Next_weekends_start_on_friday(string today, string friday)
     {
         var w = Weekend.Upcoming(DateOnly.Parse(today), 3);
@@ -33,23 +33,23 @@ public class WeekendTests
             F("FR", "WMI", "BGY", "2027-01-15 18:00", 120, arr: "2027-01-15 20:05"),
             F("W6", "WAW", "MXP", "2027-01-16 06:00", 90, arr: "2027-01-16 08:10"),
             F("FR", "WMI", "STN", "2027-01-16 07:00", 50, arr: "2027-01-16 08:40"),
-            F("FR", "WMI", "CIA", "2027-01-16 07:00", 40),                         // brak powrotu z Rzymu
+            F("FR", "WMI", "CIA", "2027-01-16 07:00", 40),                         // no return from Rome
         };
         var backs = new[]
         {
             F("FR", "BGY", "WMI", "2027-01-18 08:00", 100),
-            F("W6", "MXP", "WAW", "2027-01-17 20:00", 30, "EUR", null, "09:00", "20:00"), // 127,50 zł
+            F("W6", "MXP", "WAW", "2027-01-17 20:00", 30, "EUR", null, "09:00", "20:00"), // PLN 127.50
             F("W6", "LTN", "WAW", "2027-01-17 12:00", 300),
-            F("FR", "STN", "KRK", "2027-01-17 12:00", 10),                         // do innego miasta
+            F("FR", "STN", "KRK", "2027-01-17 12:00", 10),                         // to another city
         };
         var trips = Weekend.Combine(outs, backs, "WAW", Pln);
         Assert.Equal(["MXP", "STN"], trips.Select(t => t.Out.To));
-        Assert.Equal(350m, trips[1].TotalPln);               // Londyn: tam STN, z powrotem z innego lotniska (LTN)
+        Assert.Equal(350m, trips[1].TotalPln);               // London: out to STN, back from another airport (LTN)
         var milan = trips[0];
-        // Mediolan: tam Wizz Air 90 zł (WAW → MXP), z powrotem Ryanair 100 zł (BGY → WMI) – taniej niż każda linia osobno
+        // Milan: out Wizz Air PLN 90 (WAW → MXP), back Ryanair PLN 100 (BGY → WMI) – cheaper than either airline alone
         Assert.Equal(190m, milan.TotalPln);
         Assert.Equal(("W6", "FR"), (milan.Out.Airline, milan.Back.Airline));
-        Assert.Equal(47.8, milan.HoursThere);                // od przylotu 08:10 w sobotę do wylotu 08:00 w poniedziałek
+        Assert.Equal(47.8, milan.HoursThere);                // from landing 08:10 on Saturday to departure 08:00 on Monday
     }
 
     [Fact]
@@ -58,8 +58,8 @@ public class WeekendTests
         var outs = new[] { F("W6", "WAW", "MXP", "2027-01-16 06:00", 90, arr: "2027-01-16 08:10") };
         var backs = new[] { F("W6", "MXP", "WAW", "2027-01-17 09:00", 30, "EUR", null, "09:00", "20:00") };
         var t = Assert.Single(Weekend.Combine(outs, backs, "WAW", Pln));
-        Assert.Equal(217.50m, t.TotalPln);                    // 90 zł + 30 € × 4,25
-        Assert.Equal(35.8, t.HoursThere);                    // do ostatniego wylotu 20:00 w niedzielę
+        Assert.Equal(217.50m, t.TotalPln);                    // PLN 90 + EUR 30 × 4.25
+        Assert.Equal(35.8, t.HoursThere);                    // to the last departure 20:00 on Sunday
     }
 
     [Fact]

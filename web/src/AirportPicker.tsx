@@ -3,7 +3,7 @@ import { api } from './api'
 import { country, flag, place } from './format'
 import type { Airport } from './types'
 
-/** Wyszukiwarka lotniska: kod, miasto (także po polsku: „walencja”) albo nazwa. */
+/** Airport search: IATA code, city (also in Polish, e.g. "walencja") or airport name. */
 export function AirportPicker({ label, value, onChange, placeholder }: {
   label: string; value: Airport | null; onChange: (a: Airport) => void; placeholder?: string
 }) {
@@ -23,13 +23,13 @@ export function AirportPicker({ label, value, onChange, placeholder }: {
     <div className="picker">
       <label>
         {label}
-        <input value={text} placeholder={placeholder ?? 'miasto albo kod, np. Walencja, DUB'} aria-label={label}
+        <input value={text} placeholder={placeholder ?? 'city or code, e.g. Valencia, DUB'} aria-label={label}
           onFocus={e => { setOpen(true); e.target.select() }}
           onChange={e => { setText(e.target.value); setOpen(true) }}
           onBlur={() => setTimeout(() => { setOpen(false); setText(value ? place(value) : '') }, 150)} />
       </label>
       {open && found.length > 0 && (
-        <ul className="suggestions" role="listbox" aria-label={`${label} – podpowiedzi`}>
+        <ul className="suggestions" role="listbox" aria-label={`${label} – suggestions`}>
           {found.map(a => (
             <li key={a.iata}>
               <button type="button" role="option" aria-selected={false} onMouseDown={e => e.preventDefault()}

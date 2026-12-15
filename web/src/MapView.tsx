@@ -7,7 +7,7 @@ export type MapPoint = { airport: Airport; color: string; label?: string; title:
 
 const valid = (a: Airport) => !(a.lat === 0 && a.lon === 0)
 
-/** Łuk między lotniskami (łagodnie wygięty – linie do bliskich miast nie zlewają się w jedną). */
+/** Gently curved arc between airports, so lines to nearby cities don't merge into one. */
 function arc(a: Airport, b: Airport): L.LatLngExpression[] {
   const [x1, y1, x2, y2] = [a.lon, a.lat, b.lon, b.lat]
   const [mx, my] = [(x1 + x2) / 2, (y1 + y2) / 2]
@@ -23,7 +23,7 @@ function arc(a: Airport, b: Airport): L.LatLngExpression[] {
   return pts
 }
 
-/** Mapa OpenStreetMap: lotnisko startu, kierunki z łukami w kolorze linii, opcjonalnie cena na pinezce. */
+/** OpenStreetMap map: origin airport, destinations with arcs in airline colours, optionally a price on the pin. */
 export function MapView({ origins, points, height = 420 }: { origins: Airport[]; points: MapPoint[]; height?: number }) {
   const el = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
@@ -65,5 +65,5 @@ export function MapView({ origins, points, height = 420 }: { origins: Airport[];
     else if (bounds.length === 1) m.setView(bounds[0], 6)
   }, [origins, points])
 
-  return <div ref={el} className="map" style={{ height }} role="region" aria-label="Mapa połączeń" />
+  return <div ref={el} className="map" style={{ height }} role="region" aria-label="Route map" />
 }

@@ -1,6 +1,6 @@
 namespace Domain;
 
-/// <summary>Weekend: wylot w piątek albo sobotę, powrót w niedzielę albo poniedziałek.</summary>
+/// <summary>A weekend: out on Friday or Saturday, back on Sunday or Monday.</summary>
 public record WeekendWindow(DateOnly Friday)
 {
     public DateOnly Saturday => Friday.AddDays(1);
@@ -8,12 +8,12 @@ public record WeekendWindow(DateOnly Friday)
     public DateOnly Monday => Friday.AddDays(3);
 }
 
-/// <summary>Wyjazd tam i z powrotem; linie mogą być różne (tam Ryanair, z powrotem Wizz Air).</summary>
+/// <summary>A round trip; the airlines may differ (out with Ryanair, back with Wizz Air).</summary>
 public record Trip(Fare Out, Fare Back, decimal TotalPln, double HoursThere);
 
 public static class Weekend
 {
-    /// <summary>Najbliższe weekendy. W sobotę – jeszcze bieżący (wylot dziś), od niedzieli – następny.</summary>
+    /// <summary>The upcoming weekends. On Saturday – still the current one (fly today), from Sunday – the next one.</summary>
     public static IReadOnlyList<WeekendWindow> Upcoming(DateOnly today, int count = 6)
     {
         var offset = ((int)DayOfWeek.Friday - (int)today.DayOfWeek + 7) % 7;
@@ -22,9 +22,9 @@ public static class Weekend
     }
 
     /// <summary>
-    /// Łączy loty tam (z miasta startu) z lotami z powrotem (do tego samego miasta, z tego samego miasta docelowego),
-    /// także różnymi liniami i z różnych lotnisk miasta. Powrót musi być co najmniej minHours po przylocie.
-    /// Dla każdego kierunku zostaje najtańsza para; wynik od najtańszego.
+    /// Pairs outbound flights (from the origin city) with return flights (back to the same city, from the same destination city),
+    /// also across airlines and different airports of a city. The return must be at least minHours after arrival.
+    /// The cheapest pair per destination is kept; the result is sorted cheapest first.
     /// </summary>
     public static IReadOnlyList<Trip> Combine(IEnumerable<Fare> outs, IEnumerable<Fare> backs, string origin,
         Func<Fare, decimal?> pln, double minHours = 6)
@@ -54,6 +54,6 @@ public static class Weekend
         return res.OrderBy(t => t.TotalPln).ToList();
     }
 
-    /// <summary>Wizz Air podaje wszystkie godziny dnia – do pobytu liczymy najpóźniejszy powrót tego dnia.</summary>
+    /// <summary>Wizz Air gives all departure times of the day – the time there counts to the latest return that day.</summary>
     static DateTime Latest(Fare f) => f.Times is { Count: > 0 } t ? f.Day.ToDateTime(t.Max()) : f.Departure;
 }

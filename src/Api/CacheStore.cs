@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Api;
 
-/// <summary>Odpowiedzi linii zapisane w bazie z czasem pobrania. Gdy serwer nie odpowiada – zostaje ostatnia zapisana wersja.</summary>
+/// <summary>Airline responses saved in the database with the time they were fetched. If the server doesn't answer, the last saved copy is used.</summary>
 public sealed class CacheStore(Db db, TimeProvider clock)
 {
     public record Hit(string Body, bool Fresh, DateTime FetchedAtUtc);

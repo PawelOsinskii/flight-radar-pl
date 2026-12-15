@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Api;
 
-/// <summary>Zapytania do stron linii. Interfejs pozwala w testach podstawić zapisane odpowiedzi (bez internetu).</summary>
+/// <summary>Requests to airline websites. The interface lets tests plug in saved responses (no internet).</summary>
 public interface IWeb
 {
     Task<string> Get(string url, CancellationToken ct = default);
@@ -12,8 +12,8 @@ public interface IWeb
 }
 
 /// <summary>
-/// Grzecznie: jedno zapytanie naraz do danego serwera i co najmniej 0,8 s przerwy, zwykła przeglądarkowa identyfikacja.
-/// Aplikacja jest do prywatnego użytku – kilka wyszukiwań dziennie.
+/// Politely: one request at a time per server with at least a 0.8 s pause, a normal browser user agent.
+/// The app is for personal use – a few searches a day.
 /// </summary>
 public sealed class Web(HttpClient http) : IWeb
 {
@@ -59,7 +59,7 @@ public sealed class Web(HttpClient http) : IWeb
     }
 }
 
-public sealed class WebFailure(string host, int status) : Exception($"{host} odpowiedział kodem {status}")
+public sealed class WebFailure(string host, int status) : Exception($"{host} answered with status {status}")
 {
     public int Status { get; } = status;
 }

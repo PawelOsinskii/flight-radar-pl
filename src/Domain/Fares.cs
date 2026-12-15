@@ -2,7 +2,7 @@ namespace Domain;
 
 public enum FareSource { Ryanair, WizzAir, Travelpayouts }
 
-/// <summary>Lot z ceną. Wizz Air podaje najniższą cenę dnia i wszystkie godziny wylotów (Times), Ryanair – konkretny lot.</summary>
+/// <summary>A flight with a price. Wizz Air gives the lowest price of the day and all departure times (Times), Ryanair – one specific flight.</summary>
 public record Fare(
     string Airline, string From, string To, DateTime Departure, DateTime? Arrival, string? FlightNumber,
     decimal Price, string Currency, FareSource Source, DateTimeOffset FetchedAt, IReadOnlyList<TimeOnly>? Times = null)
@@ -10,12 +10,12 @@ public record Fare(
     public DateOnly Day => DateOnly.FromDateTime(Departure);
 }
 
-/// <summary>Połączenie bezpośrednie linii (bez cen). Since – data otwarcia nowej trasy, jeśli linia ją podaje.</summary>
+/// <summary>A direct route of an airline (no prices). Since – the start date of a new route, if the airline gives one.</summary>
 public record RouteLink(string From, string To, string Airline, DateOnly? Since = null);
 
 public static class Money
 {
-    /// <summary>Kwota w złotych po kursie średnim NBP (tabela A: 1 jednostka waluty = rates[waluta] zł). Brak kursu → null.</summary>
+    /// <summary>The amount in PLN at the NBP average rate (table A: 1 unit of currency = rates[currency] PLN). No rate → null.</summary>
     public static decimal? Pln(decimal amount, string currency, IReadOnlyDictionary<string, decimal> rates)
     {
         if (currency.Equals("PLN", StringComparison.OrdinalIgnoreCase)) return amount;

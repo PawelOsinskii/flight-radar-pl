@@ -1,6 +1,6 @@
 namespace Tests;
 
-/// <summary>Zapisane prawdziwe odpowiedzi linii (publiczne dane: trasy i ceny) – testy nie łączą się z internetem.</summary>
+/// <summary>Real airline responses saved once (public data: routes and prices) – tests never go online.</summary>
 public static class Fixture
 {
     public static string Read(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));

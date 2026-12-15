@@ -27,20 +27,20 @@ public static class Airlines
     public static bool IsWizz(string code) => code.ToUpperInvariant() is "W6" or "W4" or "W9";
 
     /// <summary>
-    /// Link do wyszukiwania na stronie linii z wypełnioną trasą i datą (Ryanair, Wizz Air). Inne linie – Google Flights
-    /// z tą samą trasą i datą (pokazuje oferty wszystkich linii i prowadzi do strony przewoźnika).
+    /// A link to the search on the airline's own site with the route and date filled in (Ryanair, Wizz Air). Other airlines – Google Flights
+    /// with the same route and date (it shows every airline's offers and leads to the carrier's site).
     /// </summary>
     public static string BookingLink(string airline, string from, string to, DateOnly date, DateOnly? back = null)
     {
         var d = date.ToString("yyyy-MM-dd");
         var b = back?.ToString("yyyy-MM-dd");
         if (IsRyanair(airline))
-            return "https://www.ryanair.com/pl/pl/trip/flights/select?adults=1&teens=0&children=0&infants=0" +
+            return "https://www.ryanair.com/gb/en/trip/flights/select?adults=1&teens=0&children=0&infants=0" +
                    $"&dateOut={d}&dateIn={b}&isConnectedFlight=false&discount=0&isReturn={(back is null ? "false" : "true")}" +
                    $"&promoCode=&originIata={from}&destinationIata={to}";
         if (IsWizz(airline))
-            return $"https://www.wizzair.com/pl-pl/booking/select-flight/{from}/{to}/{d}/{b ?? "null"}/1/0/0/null";
+            return $"https://www.wizzair.com/en-gb/booking/select-flight/{from}/{to}/{d}/{b ?? "null"}/1/0/0/null";
         var q = back is null ? $"Flights from {from} to {to} on {d} one way" : $"Flights from {from} to {to} on {d} returning {b}";
-        return "https://www.google.com/travel/flights?hl=pl&curr=PLN&q=" + Uri.EscapeDataString(q);
+        return "https://www.google.com/travel/flights?hl=en&curr=PLN&q=" + Uri.EscapeDataString(q);
     }
 }

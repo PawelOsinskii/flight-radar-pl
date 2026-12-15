@@ -6,7 +6,7 @@ import { MapView, type MapPoint } from './MapView'
 import type { Airport } from './types'
 import { usePolling } from './usePolling'
 
-/** „Dokąd w ten dzień”: wszystkie wyloty z miasta w wybranym dniu, od najtańszego. */
+/** "On a chosen day": every departure from the city that day, cheapest first. */
 export function DayView({ origin, onPrices }: { origin: Airport; onPrices: (to: Airport) => void }) {
   const [date, setDate] = useState(nextSaturday())
   const [maxPrice, setMaxPrice] = useState('')
@@ -31,31 +31,31 @@ export function DayView({ origin, onPrices }: { origin: Airport; onPrices: (to: 
   return (
     <>
       <div className="filters">
-        <label>Dzień wylotu
-          <input type="date" value={date} min={isoDate(today())} onChange={e => setDate(e.target.value)} aria-label="Dzień wylotu" />
+        <label>Departure date
+          <input type="date" value={date} min={isoDate(today())} onChange={e => setDate(e.target.value)} aria-label="Departure date" />
         </label>
-        <label>Najwyżej (zł)
-          <input type="number" min={0} step={50} value={maxPrice} placeholder="bez limitu" onChange={e => setMaxPrice(e.target.value)} aria-label="Najwyżej (zł)" />
+        <label>Max price (PLN)
+          <input type="number" min={0} step={50} value={maxPrice} placeholder="no limit" onChange={e => setMaxPrice(e.target.value)} aria-label="Max price (PLN)" />
         </label>
-        <label>Kraj
-          <select value={countryCode} onChange={e => setCountry(e.target.value)} aria-label="Kraj">
-            <option value="">wszystkie</option>
+        <label>Country
+          <select value={countryCode} onChange={e => setCountry(e.target.value)} aria-label="Country">
+            <option value="">all</option>
             {countries.map(c => <option key={c} value={c}>{flag(c)} {country(c)}</option>)}
           </select>
         </label>
       </div>
       {error && <p className="error">{error}</p>}
-      {loading && <p className="muted">Szukam lotów na {longDay(date)}…</p>}
+      {loading && <p className="muted">Looking for flights on {longDay(date)}…</p>}
       {data && (
         <>
-          <p className="summary"><b>{shown.length}</b> lotów {longDay(data.date)} z {data.airports.map(a => a.iata).join(' + ')}</p>
-          {data.pending > 0 && <p className="progress" role="status">⏳ Dociągam ceny Wizz Air i kalendarze cen Ryanair (do oceny „dobra cena / drogo”) – zostało {data.pending}. Pierwszy raz w miesiącu trwa to 1–2 min, potem od razu.</p>}
+          <p className="summary"><b>{shown.length}</b> flights on {longDay(data.date)} from {data.airports.map(a => a.iata).join(' + ')}</p>
+          {data.pending > 0 && <p className="progress" role="status">⏳ Fetching Wizz Air prices and Ryanair price calendars (for the good / expensive rating) – {data.pending} left. The first time in a month takes 1–2 min, then it's instant.</p>}
           {data.notes.map(n => <p key={n} className="note">⚠️ {n}</p>)}
           <MapView origins={data.airports} points={points} />
-          <ul className="fares" aria-label="Loty">
+          <ul className="fares" aria-label="Flights">
             {shown.map(f => <FareRow key={`${f.airline}${f.from.iata}${f.to.iata}${f.departure}`} f={f} onPrices={() => onPrices(f.to)} />)}
           </ul>
-          {shown.length === 0 && data.pending === 0 && <p className="muted">Brak lotów spełniających warunki.</p>}
+          {shown.length === 0 && data.pending === 0 && <p className="muted">No flights match the filters.</p>}
         </>
       )}
     </>

@@ -4,16 +4,16 @@ using System.Text.RegularExpressions;
 
 namespace Domain;
 
-/// <summary>Odczyt odpowiedzi wyszukiwarki Wizz Air (be.wizzair.com – ta sama, której używa ich strona).</summary>
+/// <summary>Parsing of the Wizz Air search responses (be.wizzair.com – the same backend their website uses).</summary>
 public static partial class WizzJson
 {
-    /// <summary>Numer wersji API ze strony głównej (apiUrl:"https://be.wizzair.com/29.32.1/Api").</summary>
+    /// <summary>The API version from the home page (apiUrl:"https://be.wizzair.com/29.32.1/Api").</summary>
     public static string? ApiVersion(string html) => VersionRx().Match(html) is { Success: true } m ? m.Groups[1].Value : null;
 
     [GeneratedRegex(@"be\.wizzair\.com/(\d+(?:\.\d+)+)/Api")]
     private static partial Regex VersionRx();
 
-    /// <summary>/Api/asset/map – wszystkie lotniska Wizz Air i ich połączenia bezpośrednie.</summary>
+    /// <summary>/Api/asset/map – every Wizz Air airport and its direct routes.</summary>
     public static List<RouteLink> Routes(string json)
     {
         using var doc = JsonDocument.Parse(json);
@@ -37,7 +37,7 @@ public static partial class WizzJson
         return res;
     }
 
-    /// <summary>/Api/search/timetable – najniższa cena na każdy dzień i godziny wylotów (w obie strony, jeśli o nie pytano).</summary>
+    /// <summary>/Api/search/timetable – the lowest price for every day and the departure times (both ways, if asked).</summary>
     public static List<Fare> Timetable(string json, DateTimeOffset fetchedAt)
     {
         using var doc = JsonDocument.Parse(json);

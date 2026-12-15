@@ -28,19 +28,25 @@ public class AirportTests
         Assert.Equal(expected, string.Join(',', Book.Search(query).Select(a => a.Iata).OrderBy(x => x)));
 
     [Fact]
-    public void Polish_names_from_airline_lists_replace_english_ones_and_both_are_searchable()
+    public void Airline_names_are_shown_and_polish_names_are_searchable()
     {
         var book = AirportBook.FromCsv(new StringReader("""
             iata,name,city,country,lat,lon,size
             FCO,Leonardo da Vinci–Fiumicino Airport,Rome,IT,41.8,12.25,large
             CIA,Ciampino–G. B. Pastine International Airport,Rome,IT,41.8,12.59,medium
+            WMI,Warsaw Modlin Airport,Nowy Dwór Mazowiecki,PL,52.45,20.65,large
+            RZE,Rzeszów-Jasionka Airport,Rzeszów,PL,50.11,22.02,medium
             """), new StringReader("""
-            iata,city,airport
-            FCO,Rzym,Rzym-Fiumicino
-            CIA,Rzym,Rzym-Ciampino
+            iata,city_en,airport_en,city_pl,airport_pl
+            FCO,Rome,Rome Fiumicino,Rzym,Rzym-Fiumicino
+            CIA,Rome,Rome Ciampino,Rzym,Rzym-Ciampino
+            WMI,Warsaw,Warsaw Modlin,Warszawa,Warszawa-Modlin
+            RZE,Rzeszow,Rzeszow,Rzeszów,Rzeszów
             """));
         var fco = book.Find("FCO")!;
-        Assert.Equal(("Rzym", "Rzym-Fiumicino", "Rome"), (fco.City, fco.Name, fco.CityEn));
+        Assert.Equal(("Rome", "Rome Fiumicino", "Rzym"), (fco.City, fco.Name, fco.CityPl));
+        Assert.Equal(("Warsaw", "Warsaw Modlin"), (book.Find("WMI")!.City, book.Find("WMI")!.Name));   // not "Nowy Dwór Mazowiecki"
+        Assert.Equal(("Rzeszów", "Rzeszów"), (book.Find("RZE")!.City, book.Find("RZE")!.Name));       // diacritics kept
         Assert.Equal("CIA,FCO", string.Join(',', book.Search("rzym").Select(a => a.Iata).OrderBy(x => x)));
         Assert.Equal("CIA,FCO", string.Join(',', book.Search("Rome").Select(a => a.Iata).OrderBy(x => x)));
         Assert.Equal("FCO", book.Search("fiumicino")[0].Iata);

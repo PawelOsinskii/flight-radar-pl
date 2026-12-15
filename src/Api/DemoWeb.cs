@@ -3,9 +3,9 @@ using System.Collections.Concurrent;
 namespace Api;
 
 /// <summary>
-/// Tryb pokazowy i testy: zapisane prawdziwe odpowiedzi linii (samples/airlines) zamiast internetu.
-/// Dzień „dziś” to 15.12.2026; pełne dane ma styczeń 2027 z Warszawy (np. 16.01, weekend 15–18.01, trasa do Barcelony).
-/// Liczy zapytania i pozwala „zepsuć” wybrane adresy – do testów.
+/// Demo mode and tests: real airline responses saved once (samples/airlines) instead of the internet.
+/// "Today" is 15 Dec 2026; full data covers January 2027 from Warsaw (e.g. 16 Jan, the weekend of 15–18 Jan, the Barcelona route).
+/// Counts requests and can "break" chosen addresses – for tests.
 /// </summary>
 public sealed class DemoWeb(string dir) : IWeb
 {
@@ -35,7 +35,7 @@ public sealed class DemoWeb(string dir) : IWeb
             return Ok($$"""<html><script>window.cfg={apiUrl:"https://be.wizzair.com/{{v}}/Api"}</script></html>""");
         }
         if (url.Contains("/Api/asset/map")) return Ok(Read("wizz-map.json"));
-        throw new InvalidOperationException("Nieoczekiwany adres w teście: " + url);
+        throw new InvalidOperationException("Unexpected address in a test: " + url);
     }
 
     public Task<string> PostJson(string url, string json, IReadOnlyDictionary<string, string>? headers = null, CancellationToken ct = default)

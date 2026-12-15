@@ -50,7 +50,7 @@ public class PriceTests
             new(airline, Metro.Key(from), Metro.Key(to), day.AddDays(dayShift), pln, at);
         var samples = new[]
         {
-            S("WMI", "BGY", 0, 300, t1), S("WMI", "BGY", 0, 150, t2),   // ten sam dzień – liczy się nowsza (150)
+            S("WMI", "BGY", 0, 300, t1), S("WMI", "BGY", 0, 150, t2),   // the same day – the newer one counts (150)
             S("WAW", "MXP", 3, 200, t2),                                    // inne lotniska tych samych miast
             S("WAW", "BGY", 0, 180, t2, "W6"),                              // inna linia tego dnia – osobno
             S("WMI", "BGY", 31, 999, t2),                                   // poza oknem 30 dni

@@ -1,9 +1,10 @@
 import type { Airport, Verdict } from './types'
 
-const plnFmt = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 0 })
-export const pln = (v: number | null | undefined) => (v == null ? '–' : `${plnFmt.format(Math.round(v))} zł`)
+const plnFmt = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 })
+/** Prices are kept in Polish złoty (PLN), converted at the NBP rate. */
+export const pln = (v: number | null | undefined) => (v == null ? '–' : `PLN ${plnFmt.format(Math.round(v))}`)
 
-const regions = new Intl.DisplayNames(['pl'], { type: 'region' })
+const regions = new Intl.DisplayNames(['en'], { type: 'region' })
 export const country = (code: string) => {
   try { return code ? regions.of(code.toUpperCase()) ?? code : '' } catch { return code }
 }
@@ -13,9 +14,9 @@ export const flag = (code: string) =>
 
 export const place = (a: Airport) => `${a.city || a.name} (${a.iata})`
 
-const dayFmt = new Intl.DateTimeFormat('pl-PL', { weekday: 'short', day: 'numeric', month: 'short' })
-const longFmt = new Intl.DateTimeFormat('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' })
-const monthFmt = new Intl.DateTimeFormat('pl-PL', { month: 'long', year: 'numeric' })
+const dayFmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+const longFmt = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+const monthFmt = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' })
 const local = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso)
 export const day = (iso: string) => dayFmt.format(local(iso))
 export const longDay = (iso: string) => longFmt.format(local(iso))
@@ -25,7 +26,7 @@ export const time = (iso: string | null) => (iso ? iso.slice(11, 16) : '')
 export const isoDate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
-/** „Dziś” według serwera (w trybie pokazowym stała data zapisanych cen). */
+/** "Today" according to the server (in demo mode: the fixed date of the saved prices). */
 let serverToday: string | null = null
 export const setToday = (d: string) => { serverToday = d }
 export const today = () => serverToday ? new Date(`${serverToday}T12:00:00`) : new Date()
@@ -37,10 +38,10 @@ export function nextSaturday(from = today()) {
 }
 
 export const verdictLabel: Record<Verdict, string> = {
-  Great: '🔥 świetna cena', Good: '👍 dobra cena', Typical: 'typowa cena', Expensive: '💸 drogo', Unknown: 'za mało danych',
+  Great: '🔥 great price', Good: '👍 good price', Typical: 'typical price', Expensive: '💸 expensive', Unknown: 'not enough data',
 }
 
 export const ago = (utc: string) => {
   const h = Math.round((Date.now() - new Date(utc.endsWith('Z') ? utc : `${utc}Z`).getTime()) / 3_600_000)
-  return h < 1 ? 'przed chwilą' : h < 24 ? `${h} godz. temu` : `${Math.round(h / 24)} dni temu`
+  return h < 1 ? 'just now' : h < 24 ? `${h} h ago` : `${Math.round(h / 24)} days ago`
 }

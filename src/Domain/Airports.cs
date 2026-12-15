@@ -1,9 +1,12 @@
 namespace Domain;
 
-/// <summary>Lotnisko. City i Name po polsku, jeśli je znamy (z list Ryanair i Wizz Air); CityEn i NameEn – z OurAirports (też do wyszukiwania).</summary>
-public record Airport(string Iata, string Name, string City, string Country, double Lat, double Lon, string Size, string? CityEn = null, string? NameEn = null);
+/// <summary>
+/// An airport. City and Name in English (as the airlines write them, keeping diacritics from OurAirports where the names match);
+/// CityPl and NamePl – Polish names from the Polish airline sites, used only for search ("walencja" finds Valencia).
+/// </summary>
+public record Airport(string Iata, string Name, string City, string Country, double Lat, double Lon, string Size, string? CityPl = null, string? NamePl = null);
 
-/// <summary>Lotniska z OurAirports (kod IATA, regularne loty) – wyszukiwanie po kodzie, mieście (także po polsku) i nazwie.</summary>
+/// <summary>Airports from OurAirports (IATA code, scheduled service) – search by code, city (English or Polish) and airport name.</summary>
 public sealed class AirportBook
 {
     readonly Dictionary<string, Airport> byIata;
@@ -15,15 +18,18 @@ public sealed class AirportBook
 
     public Airport? Find(string? iata) => iata is null ? null : byIata.GetValueOrDefault(iata.Trim());
 
-    /// <summary>CSV: iata,name,city,country,lat,lon,size; opcjonalnie polskie nazwy: iata,city,airport (nagłówki w pierwszej linii).</summary>
-    public static AirportBook FromCsv(TextReader reader, TextReader? polishNames = null)
+    /// <summary>
+    /// airports CSV: iata,name,city,country,lat,lon,size (OurAirports);
+    /// optional names CSV: iata,city_en,airport_en,city_pl,airport_pl (airline airport lists). Both with a header line.
+    /// </summary>
+    public static AirportBook FromCsv(TextReader reader, TextReader? names = null)
     {
-        var pl = new Dictionary<string, (string City, string Airport)>(StringComparer.OrdinalIgnoreCase);
-        if (polishNames is not null)
+        var known = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+        if (names is not null)
         {
-            polishNames.ReadLine();
-            while (polishNames.ReadLine() is { } line)
-                if (Csv.Split(line) is { Count: >= 3 } p && p[1].Length > 0) pl[p[0]] = (p[1], p[2]);
+            names.ReadLine();
+            while (names.ReadLine() is { } line)
+                if (Csv.Split(line) is { Count: >= 5 } n) known[n[0]] = [.. n];
         }
         var list = new List<Airport>();
         reader.ReadLine();
@@ -33,14 +39,22 @@ public sealed class AirportBook
             if (f.Count < 7) continue;
             var lat = double.Parse(f[4], System.Globalization.CultureInfo.InvariantCulture);
             var lon = double.Parse(f[5], System.Globalization.CultureInfo.InvariantCulture);
-            list.Add(pl.TryGetValue(f[0], out var n)
-                ? new Airport(f[0], n.Airport, n.City, f[3], lat, lon, f[6], f[2], f[1])
-                : new Airport(f[0], f[1], f[2], f[3], lat, lon, f[6]));
+            string name = f[1], city = f[2];
+            string? cityPl = null, namePl = null;
+            if (known.TryGetValue(f[0], out var n))
+            {
+                // airline spelling (Warsaw Modlin, not "Nowy Dwór Mazowiecki"), but keep OurAirports diacritics when it is the same name (Rzeszów)
+                if (n[1].Length > 0) city = Text.Normalize(n[1]) == Text.Normalize(f[2]) ? f[2] : n[1];
+                if (n[2].Length > 0) name = Text.Normalize(n[2]) == Text.Normalize(city) ? city : n[2];
+                cityPl = n[3].Length > 0 ? n[3] : null;
+                namePl = n[4].Length > 0 ? n[4] : null;
+            }
+            list.Add(new Airport(f[0], name, city, f[3], lat, lon, f[6], cityPl, namePl));
         }
         return new AirportBook(list);
     }
 
-    /// <summary>Polskie nazwy miast → nazwa w danych (angielska).</summary>
+    /// <summary>Polish city names → the English city name in the data (for airports without a Polish name on file).</summary>
     static readonly Dictionary<string, string> PolishCities = new()
     {
         ["warszawa"] = "warsaw", ["krakow"] = "krakow", ["wroclaw"] = "wroclaw", ["gdansk"] = "gdansk", ["poznan"] = "poznan",
@@ -70,8 +84,8 @@ public sealed class AirportBook
         var scored = new List<(Airport A, int Score)>();
         foreach (var a in byIata.Values)
         {
-            string[] cities = [Text.Normalize(a.City), Text.Normalize(a.CityEn)];
-            string[] names = [Text.Normalize(a.Name), Text.Normalize(a.NameEn)];
+            string[] cities = [Text.Normalize(a.City), Text.Normalize(a.CityPl)];
+            string[] names = [Text.Normalize(a.Name), Text.Normalize(a.NamePl)];
             var score =
                 a.Iata.Equals(q, StringComparison.OrdinalIgnoreCase) ? 100 :
                 city is not null && (cities.Contains(city) || names.Any(n => n.Contains(city))) ? 90 :
@@ -86,7 +100,7 @@ public sealed class AirportBook
     }
 }
 
-/// <summary>Lotniska jednego miasta – „Warszawa” to Chopin i Modlin. Loty do dowolnego z nich liczą się jako to samo miasto.</summary>
+/// <summary>Airports of one city – "Warsaw" is Chopin and Modlin. A flight to either counts as the same city.</summary>
 public static class Metro
 {
     static readonly string[][] Groups =
@@ -99,11 +113,11 @@ public static class Metro
     static readonly Dictionary<string, string[]> ByIata =
         Groups.SelectMany(g => g.Select(i => (i, g))).ToDictionary(x => x.i, x => x.g);
 
-    /// <summary>Wszystkie lotniska miasta: „WAW” → WAW, WMI. Lotnisko spoza grup – tylko ono.</summary>
+    /// <summary>All airports of the city: "WAW" → WAW, WMI. An airport outside the groups – just itself.</summary>
     public static IReadOnlyList<string> Airports(string iata) =>
         ByIata.TryGetValue(iata.ToUpperInvariant(), out var g) ? g : [iata.ToUpperInvariant()];
 
-    /// <summary>Wspólny klucz miasta: „WMI” i „WAW” → „WAW”.</summary>
+    /// <summary>Common city key: "WMI" and "WAW" → "WAW".</summary>
     public static string Key(string iata) =>
         ByIata.TryGetValue(iata.ToUpperInvariant(), out var g) ? g[0] : iata.ToUpperInvariant();
 
@@ -112,7 +126,7 @@ public static class Metro
 
 public static class Geo
 {
-    /// <summary>Odległość po kole wielkim w km.</summary>
+    /// <summary>Great-circle distance in km.</summary>
     public static double Km(double lat1, double lon1, double lat2, double lon2)
     {
         const double R = 6371;

@@ -67,10 +67,10 @@ public static class Endpoints
         {
             if (City(book, code) is not { } city) return Error($"Nie znam lotniska {code}.", 404);
             if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
-                return Error("Podaj datę (rrrr-mm-dd).");
+                return Error("Give a date (yyyy-mm-dd).");
             var today = Today(clock);
-            if (day < today) return Error("Ta data już minęła – wybierz dziś albo później.");
-            if (day > today.AddDays(365)) return Error("Linie sprzedają loty najwyżej na rok do przodu.");
+            if (day < today) return Error("That date has passed – pick today or later.");
+            if (day > today.AddDays(365)) return Error("Airlines sell flights at most a year ahead.");
 
             var codes = city.Select(a => a.Iata).ToHashSet();
             var fares = new List<Fare>();
@@ -78,7 +78,7 @@ public static class Endpoints
             foreach (var a in city)
             {
                 fares.AddRange(await ryanair.Day(a.Iata, day));
-                // kalendarz miesiąca każdej trasy – ok. 30 cen do oceny „dobra cena / drogo”
+                // the month calendar of every route – about 30 prices for the good / expensive rating
                 foreach (var r in await ryanair.Routes(a.Iata))
                     if (!await ryanair.HasMonth(a.Iata, r.To, day) && queue.Enqueue("FR", a.Iata, r.To, day)) pending++;
             }
@@ -98,12 +98,12 @@ public static class Endpoints
             PriceLog log, Rates rates, Notes notes, TimeProvider clock) =>
         {
             if (from is null || to is null || City(book, from) is not { } fromCity || City(book, to) is not { } toCity)
-                return Error("Wybierz lotnisko wylotu i przylotu.");
-            if (Metro.SameCity(from, to)) return Error("Wylot i przylot to to samo miasto.");
+                return Error("Pick the departure and arrival airport.");
+            if (Metro.SameCity(from, to)) return Error("Departure and arrival are the same city.");
             if (!DateOnly.TryParseExact(month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var first))
-                return Error("Podaj miesiąc (rrrr-mm).");
+                return Error("Give a month (yyyy-mm).");
             var today = Today(clock);
-            if (first.AddMonths(1) <= today) return Error("Ten miesiąc już minął.");
+            if (first.AddMonths(1) <= today) return Error("That month has passed.");
 
             var fromCodes = fromCity.Select(a => a.Iata).ToHashSet();
             var toCodes = toCity.Select(a => a.Iata).ToHashSet();
@@ -128,7 +128,7 @@ public static class Endpoints
             var o = Prepare(outbound);
             var i = Prepare(inbound);
             if (o.Count == 0 && i.Count == 0)
-                notes.Add("Ryanair i Wizz Air nie latają bezpośrednio na tej trasie w tym miesiącu.");
+                notes.Add("Ryanair and Wizz Air don't fly this route directly this month.");
             return Results.Ok(new MonthResult(Dto(fromCity[0]), Dto(toCity[0]), first.ToString("yyyy-MM"), o, i,
                 Prices.Stats(o.Select(f => f.Pln).OfType<decimal>()), Prices.Stats(i.Select(f => f.Pln).OfType<decimal>()), 0, notes.All));
         });
@@ -145,8 +145,8 @@ public static class Endpoints
             if (friday is not null)
             {
                 if (!DateOnly.TryParseExact(friday, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var f) || f.DayOfWeek != DayOfWeek.Friday)
-                    return Error("Podaj piątek rozpoczynający weekend (rrrr-mm-dd).");
-                if (f.AddDays(1) < today) return Error("Ten weekend już minął.");
+                    return Error("Give the Friday the weekend starts on (yyyy-mm-dd).");
+                if (f.AddDays(1) < today) return Error("That weekend has passed.");
                 window = new WeekendWindow(f);
             }
             var codes = city.Select(a => a.Iata).ToHashSet();
@@ -180,7 +180,7 @@ public static class Endpoints
     static async Task<List<Fare>> SafeWizzMonth(Wizz wizz, Notes notes, string from, string to, DateOnly month)
     {
         try { return await wizz.Month(from, to, month); }
-        catch (Exception) { notes.Add("Wizz Air nie odpowiada – pokazuję tylko Ryanaira."); return []; }
+        catch (Exception) { notes.Add("Wizz Air is not responding – showing Ryanair only."); return []; }
     }
 
     static async Task<FareMapper> Mapper(AirportBook book, Rates rates, PriceLog log, IEnumerable<string> fromKeys, DateOnly first, DateOnly last) =>

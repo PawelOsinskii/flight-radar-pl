@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Baza (zapisane odpowiedzi linii i historia cen) na Twoim komputerze: %LOCALAPPDATA%\FlightRadar\flights.db
+// Database (saved airline responses and price history) on your computer: %LOCALAPPDATA%\FlightRadar\flights.db
 var dbPath = builder.Configuration["DbPath"] ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FlightRadar", "flights.db");
 Directory.CreateDirectory(Path.GetDirectoryName(dbPath)!);
 builder.Services.AddDbContext<Db>(o => o.UseSqlite($"Data Source={dbPath}"));
@@ -16,8 +16,8 @@ builder.Services.AddSingleton<TimeProvider>(fixedToday is { Length: > 0 }
 
 builder.Services.AddSingleton(_ => AirportBook.FromCsv(
     new StreamReader(Path.Combine(AppContext.BaseDirectory, "Data", "airports.csv")),
-    new StreamReader(Path.Combine(AppContext.BaseDirectory, "Data", "names-pl.csv"))));
-// --Demo true: bez internetu, na zapisanych odpowiedziach linii z samples/airlines (testy w przeglądarce, zrzuty ekranu)
+    new StreamReader(Path.Combine(AppContext.BaseDirectory, "Data", "names.csv"))));
+// --Demo true: no internet, saved airline responses from samples/airlines (browser tests, screenshots)
 if (builder.Configuration.GetValue<bool>("Demo"))
 {
     builder.Services.AddSingleton<IWeb>(new DemoWeb(Path.Combine(AppContext.BaseDirectory, "Demo")));

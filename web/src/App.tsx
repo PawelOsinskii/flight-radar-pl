@@ -9,7 +9,7 @@ import type { Airport } from './types'
 import { WeekendView } from './WeekendView'
 
 type Tab = 'routes' | 'day' | 'weekend' | 'route'
-const TABS: [Tab, string][] = [['routes', '🗺️ Dokąd stąd'], ['day', '📅 W wybrany dzień'], ['weekend', '🏖️ Weekend'], ['route', '🔎 Ceny trasy']]
+const TABS: [Tab, string][] = [['routes', '🗺️ Where from here'], ['day', '📅 On a chosen day'], ['weekend', '🏖️ Weekend'], ['route', '🔎 Route prices']]
 
 export default function App() {
   const [origin, setOriginState] = useState<Airport | null>(null)
@@ -42,8 +42,8 @@ export default function App() {
       <header>
         <h1>✈️ Flight Radar</h1>
         <div className="origin">
-          <AirportPicker label="Skąd lecę" value={origin} onChange={setOrigin} />
-          {cityAirports.length > 1 && <small>Razem lotniska miasta: {cityAirports.map(a => `${a.name} (${a.iata})`).join(', ')}</small>}
+          <AirportPicker label="Flying from" value={origin} onChange={setOrigin} />
+          {cityAirports.length > 1 && <small>All city airports together: {cityAirports.map(a => `${a.name} (${a.iata})`).join(', ')}</small>}
         </div>
       </header>
       <nav className="tabs" role="tablist">
@@ -52,7 +52,7 @@ export default function App() {
         ))}
       </nav>
       {error && <p className="error">{error}</p>}
-      {demo && <p className="note">Tryb pokazowy: zapisane ceny ze stycznia 2027 (najwięcej danych z Warszawy: 16.01, weekend 15–18.01, trasa do Barcelony).</p>}
+      {demo && <p className="note">Demo mode: saved prices for January 2027 (most data from Warsaw: 16 Jan, the weekend of 15–18 Jan, the Barcelona route).</p>}
       {origin && ready && (
         <main>
           {tab === 'routes' && <RoutesView origin={origin} onPrices={showPrices} />}
@@ -62,8 +62,8 @@ export default function App() {
         </main>
       )}
       <footer>
-        Ceny z wyszukiwarek Ryanair i Wizz Air, kupujesz zawsze na stronie linii. Ocena ceny – z historii zapisanej na tym komputerze.
-        · <a href="https://github.com/PawelOsinskii/flight-radar-pl">kod na GitHubie</a>
+        Prices from the Ryanair and Wizz Air search, you always book on the airline's site. Price ratings come from the history saved on this computer.
+        · <a href="https://github.com/PawelOsinskii/flight-radar-pl">source on GitHub</a>
       </footer>
     </div>
   )

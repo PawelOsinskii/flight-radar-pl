@@ -3,10 +3,10 @@ using System.Text.Json;
 
 namespace Domain;
 
-/// <summary>Odczyt publicznych odpowiedzi Ryanaira (wyszukiwarka tras i najtańszych lotów na ryanair.com).</summary>
+/// <summary>Parsing of Ryanair's public responses (the route and cheapest-fare search used on ryanair.com).</summary>
 public static class RyanairJson
 {
-    /// <summary>/api/views/locate/searchWidget/routes/pl/airport/{X} – połączenia bezpośrednie z lotniska.</summary>
+    /// <summary>/api/views/locate/searchWidget/routes/pl/airport/{X} – direct routes from the airport.</summary>
     public static List<RouteLink> Routes(string json, string from)
     {
         using var doc = JsonDocument.Parse(json);
@@ -23,7 +23,7 @@ public static class RyanairJson
         return res;
     }
 
-    /// <summary>/farfnd/v4/oneWayFares – najtańszy lot do każdego kierunku w podanych dniach.</summary>
+    /// <summary>/farfnd/v4/oneWayFares – the cheapest flight to every destination on the given days.</summary>
     public static List<Fare> OneWay(string json, DateTimeOffset fetchedAt)
     {
         using var doc = JsonDocument.Parse(json);
@@ -34,7 +34,7 @@ public static class RyanairJson
         return res;
     }
 
-    /// <summary>/farfnd/v4/roundTripFares – najtańsza para tam i z powrotem do każdego kierunku.</summary>
+    /// <summary>/farfnd/v4/roundTripFares – the cheapest out-and-back pair to every destination.</summary>
     public static List<(Fare Out, Fare Back)> RoundTrips(string json, DateTimeOffset fetchedAt)
     {
         using var doc = JsonDocument.Parse(json);
@@ -46,7 +46,7 @@ public static class RyanairJson
         return res;
     }
 
-    /// <summary>/farfnd/v4/oneWayFares/{from}/{to}/cheapestPerDay – cena na każdy dzień miesiąca (bez dni wyprzedanych).</summary>
+    /// <summary>/farfnd/v4/oneWayFares/{from}/{to}/cheapestPerDay – a price for every day of the month (sold-out days skipped).</summary>
     public static List<Fare> PerDay(string json, string from, string to, DateTimeOffset fetchedAt)
     {
         using var doc = JsonDocument.Parse(json);

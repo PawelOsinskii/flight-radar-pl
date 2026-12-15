@@ -5,7 +5,7 @@ namespace Domain;
 
 public static class Text
 {
-    /// <summary>Małe litery bez polskich i innych znaków diakrytycznych: „Łódź” → „lodz”.</summary>
+    /// <summary>Lower case without Polish and other diacritics: "Łódź" → "lodz".</summary>
     public static string Normalize(string? s)
     {
         if (string.IsNullOrWhiteSpace(s)) return "";

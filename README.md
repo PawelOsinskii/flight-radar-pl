@@ -10,10 +10,6 @@ where you can go for the weekend, and a month-long price calendar for a route.
 Every price is rated against the history of prices on that route, so you know when it's a deal and when you would overpay.
 Booking always happens on the airline's own website – the app links straight to a prefilled search there.
 
-> 🇵🇱 **Po polsku:** wybierasz lotnisko (Warszawa, Walencja, Dublin…) i widzisz na mapie wszystkie loty bezpośrednie,
-> loty w wybrany dzień, wyjazdy na weekend i kalendarz cen trasy. Przy każdej cenie ocena „🔥 świetna / 👍 dobra / typowa / 💸 drogo”
-> na tle typowych cen tej trasy. Bilety kupujesz na stronie linii – link otwiera od razu gotowe wyszukiwanie. Projekt do użytku prywatnego.
-
 ![Destinations from Warsaw on a map](docs/screenshots/routes.png)
 
 ## Features
@@ -26,7 +22,7 @@ Booking always happens on the airline's own website – the app links straight t
 | 🔎 **Route price calendar** | A month of prices in both directions, each day coloured by how good the price is, with *cheapest / typical / usual range / most expensive*. One click swaps the direction. |
 | 💸 **Price rating** | Every fetched price is saved. A price is compared with prices on the same city route ±30 days: cheaper than 80% of them → *great*, 55% → *good*, above the 75th percentile → *expensive*. |
 | 🔗 **Book on the airline's site** | Ryanair and Wizz Air links open a prefilled search (date, route, return) on ryanair.com / wizzair.com. Other airlines → Google Flights. |
-| 🇵🇱 **Polish UI** | Polish city names (Rzym, Walencja, Londyn…), search in Polish or English, prices in PLN (NBP exchange rates), light & dark mode, works on a phone. |
+| 📱 **Everywhere** | Search airports in English or Polish ("Rome" or "Rzym"), prices in PLN converted at NBP rates, light & dark mode, works on a phone. |
 
 | Day view | Weekend | Route calendar | Phone (dark) |
 |---|---|---|---|
@@ -36,14 +32,15 @@ Booking always happens on the airline's own website – the app links straight t
 
 | What | Source |
 |---|---|
-| Airports | [OurAirports](https://ourairports.com/data/) (public domain) – 4 000+ airports with scheduled service; Polish names from Ryanair and Wizz Air airport lists |
+| Airports | [OurAirports](https://ourairports.com/data/) (public domain) – 4 000+ airports with scheduled service; city and airport names as the airlines write them (Ryanair, Wizz Air), Polish names for search |
 | Routes & prices | The public search endpoints used by **ryanair.com** and **wizzair.com** (routes, cheapest fare per day, round trips, timetables) |
 | Exchange rates | [NBP](https://api.nbp.pl/) table A |
 | Map | [Leaflet](https://leafletjs.com/) + OpenStreetMap tiles |
 
 Personal, non-commercial, low-volume use: one request at a time per airline with a pause between them, and every response
 is cached (routes 24 h, fares 3–6 h), so the same search never asks the airline twice.
-LOT and other carriers have no public price API – they are planned via route lists + a free price-cache API.
+Other European carriers (easyJet, LOT, Norwegian, SAS, Eurowings, Vueling, Transavia…) either block automated requests or offer
+their fares only to contracted partners, so they are planned via a free price-cache API (Travelpayouts) with links to Google Flights.
 
 ## Tech stack
 
