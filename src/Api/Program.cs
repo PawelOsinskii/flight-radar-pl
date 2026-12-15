@@ -3,6 +3,8 @@ using Domain;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+// API keys (e.g. Travelpayouts:Token) live only in user-secrets on this computer – also when run outside Development (start.cmd)
+builder.Configuration.AddUserSecrets<Program>(optional: true);
 
 // Database (saved airline responses and price history) on your computer: %LOCALAPPDATA%\FlightRadar\flights.db
 var dbPath = builder.Configuration["DbPath"] ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FlightRadar", "flights.db");
