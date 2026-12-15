@@ -81,11 +81,25 @@ public sealed class Ryanair(CacheStore cache, IWeb web, PriceLog log, Notes note
         return await Fares(hit, h => RyanairJson.OneWay(h.Body, At(h)));
     }
 
+    public static readonly TimeSpan MonthTtl = TimeSpan.FromHours(6);
+    public static string MonthKey(string from, string to, DateOnly month) => $"fr:month:{from}:{to}:{month:yyyy-MM}";
+
+    /// <summary>Czy kalendarz miesiąca trasy jest już zapisany (do oceny cen).</summary>
+    public async Task<bool> HasMonth(string from, string to, DateOnly month) =>
+        await cache.Peek(MonthKey(from, to, new DateOnly(month.Year, month.Month, 1)), MonthTtl) is not null;
+
+    /// <summary>Pobranie w tle; false – Ryanair nie odpowiedział.</summary>
+    public async Task<bool> FetchMonth(string from, string to, DateOnly month)
+    {
+        await Month(from, to, month);
+        return await HasMonth(from, to, month);
+    }
+
     /// <summary>Cena na każdy dzień miesiąca na trasie.</summary>
     public async Task<List<Fare>> Month(string from, string to, DateOnly month)
     {
         var first = new DateOnly(month.Year, month.Month, 1);
-        var hit = await Load($"fr:month:{from}:{to}:{first:yyyy-MM}", TimeSpan.FromHours(6),
+        var hit = await Load(MonthKey(from, to, first), MonthTtl,
             $"{Farfnd}/oneWayFares/{from}/{to}/cheapestPerDay?outboundMonthOfDate={D(first)}&currency=PLN");
         return await Fares(hit, h => RyanairJson.PerDay(h.Body, from, to, At(h)));
     }
@@ -115,7 +129,8 @@ public sealed class Ryanair(CacheStore cache, IWeb web, PriceLog log, Notes note
     async Task<CacheStore.Hit?> Load(string key, TimeSpan ttl, string url, bool quietWhenMissing = false)
     {
         try { return await cache.GetOrLoad(key, ttl, () => web.Get(url)); }
-        catch (WebFailure e) when (quietWhenMissing && e.Status is 400 or 404) { return null; }
+        // lotnisko, z którego Ryanair nie lata – zapamiętane jak zwykła odpowiedź, żeby nie pytać przy każdym wyszukiwaniu
+        catch (WebFailure e) when (quietWhenMissing && e.Status is 400 or 404) { return await cache.GetOrLoad(key, ttl, () => Task.FromResult("[]")); }
         catch (Exception) { notes.Add("Ryanair nie odpowiada – część wyników może brakować."); return null; }
     }
 }
@@ -185,50 +200,59 @@ public sealed class Wizz(CacheStore cache, IWeb web, PriceLog log, Notes notes, 
 }
 
 /// <summary>
-/// Kolejka tras Wizz Air do pobrania w tle (jedna trasa naraz, z przerwami) – wyszukiwanie od razu pokazuje Ryanaira
-/// i zapisane ceny Wizz Air, reszta dochodzi, a strona dopytuje, ile jeszcze zostało.
+/// Kolejka kalendarzy miesiąca do pobrania w tle: Wizz Air (ceny tras) i Ryanair (ceny do oceny „dobra cena / drogo”).
+/// Wyszukiwanie od razu pokazuje to, co już jest, reszta dochodzi; strona dopytuje, ile jeszcze zostało.
+/// Każda linia ma swoją kolejkę – jedno zapytanie naraz do danej linii, z przerwami.
 /// </summary>
-public sealed class WizzQueue
+public sealed class FetchQueue
 {
-    readonly Channel<(string From, string To, DateOnly Month)> channel = Channel.CreateUnbounded<(string, string, DateOnly)>();
+    public record Job(string Airline, string From, string To, DateOnly Month)
+    {
+        public string Key => Airline == "FR" ? Ryanair.MonthKey(From, To, Month) : Wizz.MonthKey(From, To, Month);
+    }
+
+    readonly Dictionary<string, Channel<Job>> channels = new() { ["FR"] = Channel.CreateUnbounded<Job>(), ["W6"] = Channel.CreateUnbounded<Job>() };
     readonly ConcurrentDictionary<string, byte> queued = new();
     readonly ConcurrentDictionary<string, DateTime> failed = new();
     public static readonly TimeSpan RetryAfter = TimeSpan.FromHours(1);
 
-    /// <summary>Dodaje trasę do pobrania. false – trasa niedawno nie odpowiedziała, nie czekamy na nią.</summary>
-    public bool Enqueue(string from, string to, DateOnly month)
+    /// <summary>Dodaje miesiąc trasy do pobrania. false – niedawno nie odpowiedział, nie czekamy na niego.</summary>
+    public bool Enqueue(string airline, string from, string to, DateOnly month)
     {
-        var first = new DateOnly(month.Year, month.Month, 1);
-        var key = Wizz.MonthKey(from, to, first);
-        if (failed.TryGetValue(key, out var at) && DateTime.UtcNow - at < RetryAfter) return false;
-        if (queued.TryAdd(key, 0)) channel.Writer.TryWrite((from, to, first));
+        var job = new Job(airline, from, to, new DateOnly(month.Year, month.Month, 1));
+        if (failed.TryGetValue(job.Key, out var at) && DateTime.UtcNow - at < RetryAfter) return false;
+        if (queued.TryAdd(job.Key, 0)) channels[airline].Writer.TryWrite(job);
         return true;
     }
 
-    public void Failed(string from, string to, DateOnly month) => failed[Wizz.MonthKey(from, to, month)] = DateTime.UtcNow;
-
-    public ChannelReader<(string From, string To, DateOnly Month)> Reader => channel.Reader;
-    public void Done(string from, string to, DateOnly month) => queued.TryRemove(Wizz.MonthKey(from, to, month), out _);
-    public int Count => queued.Count;
+    public IEnumerable<(string Airline, ChannelReader<Job> Reader)> Readers => channels.Select(c => (c.Key, c.Value.Reader));
+    public void Done(Job job) => queued.TryRemove(job.Key, out _);
+    public void Failed(Job job) => failed[job.Key] = DateTime.UtcNow;
 }
 
-public sealed class WizzWorker(WizzQueue queue, IServiceScopeFactory scopes, ILogger<WizzWorker> logger) : BackgroundService
+public sealed class FetchWorker(FetchQueue queue, IServiceScopeFactory scopes, ILogger<FetchWorker> logger) : BackgroundService
 {
-    protected override async Task ExecuteAsync(CancellationToken stop)
+    protected override Task ExecuteAsync(CancellationToken stop) =>
+        Task.WhenAll(queue.Readers.Select(r => Loop(r.Reader, stop)));
+
+    async Task Loop(ChannelReader<FetchQueue.Job> reader, CancellationToken stop)
     {
-        await foreach (var (from, to, month) in queue.Reader.ReadAllAsync(stop))
+        await foreach (var job in reader.ReadAllAsync(stop))
         {
             try
             {
                 using var scope = scopes.CreateScope();
-                await scope.ServiceProvider.GetRequiredService<Wizz>().Month(from, to, month);
+                var ok = job.Airline == "FR"
+                    ? await scope.ServiceProvider.GetRequiredService<Ryanair>().FetchMonth(job.From, job.To, job.Month)
+                    : (await scope.ServiceProvider.GetRequiredService<Wizz>().Month(job.From, job.To, job.Month)) is not null;
+                if (!ok) queue.Failed(job);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                queue.Failed(from, to, month);
-                logger.LogWarning("Wizz Air {From}-{To} {Month}: {Error}", from, to, month, e.Message);
+                queue.Failed(job);
+                logger.LogWarning("{Airline} {From}-{To} {Month}: {Error}", job.Airline, job.From, job.To, job.Month, e.Message);
             }
-            finally { queue.Done(from, to, month); }
+            finally { queue.Done(job); }
         }
     }
 }

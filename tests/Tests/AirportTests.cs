@@ -28,6 +28,25 @@ public class AirportTests
         Assert.Equal(expected, string.Join(',', Book.Search(query).Select(a => a.Iata).OrderBy(x => x)));
 
     [Fact]
+    public void Polish_names_from_airline_lists_replace_english_ones_and_both_are_searchable()
+    {
+        var book = AirportBook.FromCsv(new StringReader("""
+            iata,name,city,country,lat,lon,size
+            FCO,Leonardo da Vinci–Fiumicino Airport,Rome,IT,41.8,12.25,large
+            CIA,Ciampino–G. B. Pastine International Airport,Rome,IT,41.8,12.59,medium
+            """), new StringReader("""
+            iata,city,airport
+            FCO,Rzym,Rzym-Fiumicino
+            CIA,Rzym,Rzym-Ciampino
+            """));
+        var fco = book.Find("FCO")!;
+        Assert.Equal(("Rzym", "Rzym-Fiumicino", "Rome"), (fco.City, fco.Name, fco.CityEn));
+        Assert.Equal("CIA,FCO", string.Join(',', book.Search("rzym").Select(a => a.Iata).OrderBy(x => x)));
+        Assert.Equal("CIA,FCO", string.Join(',', book.Search("Rome").Select(a => a.Iata).OrderBy(x => x)));
+        Assert.Equal("FCO", book.Search("fiumicino")[0].Iata);
+    }
+
+    [Fact]
     public void Exact_code_comes_first_and_too_short_query_finds_nothing()
     {
         Assert.Equal("DUB", Book.Search("DUB")[0].Iata);

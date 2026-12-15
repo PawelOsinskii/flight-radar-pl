@@ -14,7 +14,9 @@ builder.Services.AddSingleton<TimeProvider>(fixedToday is { Length: > 0 }
     ? new FixedDayClock(DateOnly.Parse(fixedToday, System.Globalization.CultureInfo.InvariantCulture))
     : TimeProvider.System);
 
-builder.Services.AddSingleton(_ => AirportBook.FromCsv(new StreamReader(Path.Combine(AppContext.BaseDirectory, "Data", "airports.csv"))));
+builder.Services.AddSingleton(_ => AirportBook.FromCsv(
+    new StreamReader(Path.Combine(AppContext.BaseDirectory, "Data", "airports.csv")),
+    new StreamReader(Path.Combine(AppContext.BaseDirectory, "Data", "names-pl.csv"))));
 builder.Services.AddHttpClient<IWeb, Web>(c => c.Timeout = TimeSpan.FromSeconds(25));
 builder.Services.AddScoped<CacheStore>();
 builder.Services.AddScoped<Notes>();
@@ -22,8 +24,8 @@ builder.Services.AddScoped<Rates>();
 builder.Services.AddScoped<PriceLog>();
 builder.Services.AddScoped<Ryanair>();
 builder.Services.AddScoped<Wizz>();
-builder.Services.AddSingleton<WizzQueue>();
-builder.Services.AddHostedService<WizzWorker>();
+builder.Services.AddSingleton<FetchQueue>();
+builder.Services.AddHostedService<FetchWorker>();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 
 var app = builder.Build();

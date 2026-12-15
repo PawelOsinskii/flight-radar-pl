@@ -57,7 +57,7 @@ public static class Endpoints
             return Results.Ok(new RoutesResult(city.Select(Dto).ToList(), destinations, notes.All));
         });
 
-        api.MapGet("/day/{code}", async (string code, string? date, AirportBook book, Ryanair ryanair, Wizz wizz, WizzQueue queue,
+        api.MapGet("/day/{code}", async (string code, string? date, AirportBook book, Ryanair ryanair, Wizz wizz, FetchQueue queue,
             PriceLog log, Rates rates, Notes notes, TimeProvider clock) =>
         {
             if (City(book, code) is not { } city) return Error($"Nie znam lotniska {code}.", 404);
@@ -69,12 +69,18 @@ public static class Endpoints
 
             var codes = city.Select(a => a.Iata).ToHashSet();
             var fares = new List<Fare>();
-            foreach (var a in city) fares.AddRange(await ryanair.Day(a.Iata, day));
             var pending = 0;
+            foreach (var a in city)
+            {
+                fares.AddRange(await ryanair.Day(a.Iata, day));
+                // kalendarz miesiąca każdej trasy – ok. 30 cen do oceny „dobra cena / drogo”
+                foreach (var r in await ryanair.Routes(a.Iata))
+                    if (!await ryanair.HasMonth(a.Iata, r.To, day) && queue.Enqueue("FR", a.Iata, r.To, day)) pending++;
+            }
             foreach (var r in (await wizz.Routes()).Where(r => codes.Contains(r.From) && (r.Since is null || r.Since <= day)))
             {
                 var month = await wizz.Cached(r.From, r.To, day);
-                if (month is null) { if (queue.Enqueue(r.From, r.To, day)) pending++; continue; }
+                if (month is null) { if (queue.Enqueue("W6", r.From, r.To, day)) pending++; continue; }
                 fares.AddRange(month.Where(f => f.Day == day && codes.Contains(f.From)));
             }
             var map = await Mapper(book, rates, log, [Metro.Key(code)], day, day);
@@ -126,7 +132,7 @@ public static class Endpoints
             Weekend.Upcoming(Today(clock), 10).Select(w => new WeekendDto(w.Friday, w.Saturday, w.Sunday, w.Monday)));
 
         api.MapGet("/weekend/{code}", async (string code, string? friday, double? minHours, AirportBook book, Ryanair ryanair,
-            Wizz wizz, WizzQueue queue, PriceLog log, Rates rates, Notes notes, TimeProvider clock) =>
+            Wizz wizz, FetchQueue queue, PriceLog log, Rates rates, Notes notes, TimeProvider clock) =>
         {
             if (City(book, code) is not { } city) return Error($"Nie znam lotniska {code}.", 404);
             var today = Today(clock);
@@ -149,7 +155,7 @@ public static class Endpoints
                 foreach (var m in months)
                 {
                     var fares = await wizz.Cached(r.From, r.To, m);
-                    if (fares is null) { if (queue.Enqueue(r.From, r.To, m)) pending++; continue; }
+                    if (fares is null) { if (queue.Enqueue("W6", r.From, r.To, m)) pending++; continue; }
                     outs.AddRange(fares.Where(f => codes.Contains(f.From) && (f.Day == window.Friday || f.Day == window.Saturday) && f.Day >= today));
                     backs.AddRange(fares.Where(f => codes.Contains(f.To) && (f.Day == window.Sunday || f.Day == window.Monday)));
                 }

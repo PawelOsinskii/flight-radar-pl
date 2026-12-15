@@ -1,6 +1,7 @@
 namespace Domain;
 
-public record Airport(string Iata, string Name, string City, string Country, double Lat, double Lon, string Size);
+/// <summary>Lotnisko. City i Name po polsku, jeśli je znamy (z list Ryanair i Wizz Air); CityEn i NameEn – z OurAirports (też do wyszukiwania).</summary>
+public record Airport(string Iata, string Name, string City, string Country, double Lat, double Lon, string Size, string? CityEn = null, string? NameEn = null);
 
 /// <summary>Lotniska z OurAirports (kod IATA, regularne loty) – wyszukiwanie po kodzie, mieście (także po polsku) i nazwie.</summary>
 public sealed class AirportBook
@@ -14,18 +15,27 @@ public sealed class AirportBook
 
     public Airport? Find(string? iata) => iata is null ? null : byIata.GetValueOrDefault(iata.Trim());
 
-    /// <summary>CSV: iata,name,city,country,lat,lon,size (nagłówek w pierwszej linii).</summary>
-    public static AirportBook FromCsv(TextReader reader)
+    /// <summary>CSV: iata,name,city,country,lat,lon,size; opcjonalnie polskie nazwy: iata,city,airport (nagłówki w pierwszej linii).</summary>
+    public static AirportBook FromCsv(TextReader reader, TextReader? polishNames = null)
     {
+        var pl = new Dictionary<string, (string City, string Airport)>(StringComparer.OrdinalIgnoreCase);
+        if (polishNames is not null)
+        {
+            polishNames.ReadLine();
+            while (polishNames.ReadLine() is { } line)
+                if (Csv.Split(line) is { Count: >= 3 } p && p[1].Length > 0) pl[p[0]] = (p[1], p[2]);
+        }
         var list = new List<Airport>();
         reader.ReadLine();
         while (reader.ReadLine() is { } line)
         {
             var f = Csv.Split(line);
             if (f.Count < 7) continue;
-            list.Add(new Airport(f[0], f[1], f[2], f[3],
-                double.Parse(f[4], System.Globalization.CultureInfo.InvariantCulture),
-                double.Parse(f[5], System.Globalization.CultureInfo.InvariantCulture), f[6]));
+            var lat = double.Parse(f[4], System.Globalization.CultureInfo.InvariantCulture);
+            var lon = double.Parse(f[5], System.Globalization.CultureInfo.InvariantCulture);
+            list.Add(pl.TryGetValue(f[0], out var n)
+                ? new Airport(f[0], n.Airport, n.City, f[3], lat, lon, f[6], f[2], f[1])
+                : new Airport(f[0], f[1], f[2], f[3], lat, lon, f[6]));
         }
         return new AirportBook(list);
     }
@@ -60,14 +70,14 @@ public sealed class AirportBook
         var scored = new List<(Airport A, int Score)>();
         foreach (var a in byIata.Values)
         {
-            var c = Text.Normalize(a.City);
-            var n = Text.Normalize(a.Name);
+            string[] cities = [Text.Normalize(a.City), Text.Normalize(a.CityEn)];
+            string[] names = [Text.Normalize(a.Name), Text.Normalize(a.NameEn)];
             var score =
                 a.Iata.Equals(q, StringComparison.OrdinalIgnoreCase) ? 100 :
-                city is not null && (c == city || n.Contains(city)) ? 90 :
-                c == q ? 85 :
-                c.StartsWith(q) ? 70 :
-                n.Contains(q) ? 50 : 0;
+                city is not null && (cities.Contains(city) || names.Any(n => n.Contains(city))) ? 90 :
+                cities.Contains(q) ? 85 :
+                cities.Any(c => c.Length > 0 && c.StartsWith(q)) ? 70 :
+                names.Any(n => n.Length > 0 && n.Contains(q)) ? 50 : 0;
             if (score == 0) continue;
             score += a.Size switch { "large" => 6, "medium" => 3, _ => 0 };
             scored.Add((a, score));

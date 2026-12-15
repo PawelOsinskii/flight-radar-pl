@@ -23,7 +23,8 @@ public sealed class FakeWeb : IWeb
         if (url.Contains("/searchWidget/routes/")) throw new WebFailure("www.ryanair.com", 404);
         if (url.Contains("oneWayFares?departureAirportIataCode=WMI&outboundDepartureDateFrom=2027-01-16")) return Ok(Fixture.Read("ryanair-oneway.json"));
         if (url.Contains("oneWayFares?")) return Ok("""{"fares":[]}""");
-        if (url.Contains("/cheapestPerDay")) return Ok(Fixture.Read("ryanair-perday.json"));
+        if (url.Contains("/oneWayFares/WMI/BGY/cheapestPerDay")) return Ok(Fixture.Read("ryanair-perday.json"));
+        if (url.Contains("/cheapestPerDay")) return Ok("""{"outbound":{"fares":[]}}""");
         if (url.Contains("roundTripFares?departureAirportIataCode=WMI&outboundDepartureDateFrom=2027-01-15")) return Ok(Fixture.Read("ryanair-roundtrip.json"));
         if (url.Contains("roundTripFares?")) return Ok("""{"fares":[]}""");
         if (url.Contains("www.wizzair.com/pl-pl"))

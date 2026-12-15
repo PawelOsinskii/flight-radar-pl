@@ -1,0 +1,295 @@
+iata,city,airport
+AAR,Aarhus,Aarhus
+ABZ,Aberdeen,Aberdeen
+ACE,Lanzarote,Lanzarote
+AES,Ålesund,Ålesund
+AGA,Agadir,Agadir
+AGP,Malaga,Malaga
+AHO,Alghero,Alghero
+ALC,Alicante,Alicante
+ALY,Alexandria,Alexandria
+AMM,Amman,Amman Jordania
+AMS,Amsterdam,Amsterdam
+AOI,Ankona,Ankona
+ARN,Sztokholm,Sztokholm Arlanda
+ATH,Ateny,Ateny
+AUH,Abu Zabi,Abu Zabi
+AYT,Antalya,Antalya
+BBU,Bukareszt,Bucharest Baneasa
+BCM,Bacău,Bacău
+BCN,Barcelona,Barcelona-El Prat
+BDS,Brindisi,Brindisi
+BEG,Belgrad,Belgrad
+BEM,Beni Mellal,Beni Mellal
+BER,Berlin,Berlin Brandenburg
+BFS,Belfast,Belfast-International
+BGO,Bergen,Bergen
+BGY,Bergamo,Mediolan-Bergamo
+BHX,Birmingham,Birmingham
+BIO,Bilbao,Bilbao
+BIQ,Biarritz,Biarritz
+BJV,Bodrum,Bodrum
+BLL,Billund,Billund
+BLQ,Bolonia,Bolonia
+BNX,Banja Luka,Banja Luka
+BOD,Bordeaux,Bordeaux
+BOH,Bournemouth,Bournemouth
+BOJ,Burgas,Burgas
+BRE,Brema,Brema
+BRI,Bari,Bari
+BRQ,Brno,Brno
+BRS,Bristol,Bristol
+BRU,Bruksela,Bruksela Zaventem
+BSL,Bazylea,Bazylea
+BTS,Bratysława,Bratysława
+BUD,Budapeszt,Budapeszt
+BVA,Paryż,Paryż-Beauvais
+BVE,Brive,Brive
+BZG,Bydgoszcz,Bydgoszcz
+BZR,Beziers,Béziers
+CAG,Cagliari,Cagliari
+CCF,Carcassonne,Carcassonne
+CDT,Castellon,Castellon (Walencja)
+CFU,Korfu,Korfu
+CGN,Kolonia,Kolonia
+CHQ,Chania,Chania (Kreta)
+CIA,Rzym,Rzym-Ciampino
+CIY,Comiso (Sycylia),Comiso (Sycylia)
+CLJ,Cluj,Cluj
+CND,Konstanca,Konstanca
+CPH,Copenhagen,Kopenhaga
+CRA,Krajowa,Krajowa
+CRL,Charleroi,Bruksela-Charleroi
+CRV,Crotone,Crotone
+CTA,Katania,Catania
+CUF,Cuneo,Cuneo
+CWL,Cardiff,Cardiff
+DBV,Dubrovnik,Dubrownik
+DEB,Debreczyn,Debreczyn
+DLE,Dole,Dole
+DLM,Dalaman,Dalaman
+DTM,Dortmund,Dortmund
+DUB,Dublin,Dublin
+DXB,Dubaj,Dubaj
+EDI,Edynburg,Edynburg
+EFL,Kefalinia,Kefalinia
+EGC,Bergerac,Bergerac
+EIN,Eindhoven,Eindhoven
+EMA,East Midlands,East Midlands
+ERH,Errachidia,Errachidia
+ESB,Ankara,Ankara
+ESU,As-Sawira,Essaouira
+EVN,Erywań,Erywań
+EXT,Exeter,Exeter
+FAO,Faro,Faro
+FCO,Rzym,Rzym-Fiumicino
+FDH,Friedrichshafen,Friedrichshafen
+FEZ,Fez,Fez
+FKB,Karlsruhe,Karlsruhe / Baden-Baden
+FMM,Memmingen,Memmingen
+FMO,Münster,Münster
+FNC,Funchal,Madeira Funchal
+FNI,Nimes,Nîmes
+FRL,Bolonia,Bologna Forlí-Ravenna
+FSC,Figari,Figari
+FUE,Fuerteventura,Fuerteventura
+GDN,Gdańsk,Gdańsk
+GHV,Braszow,Braszow
+GLA,Glasgow,Glasgow
+GNB,Grenoble,Grenoble
+GOA,Genua,Genua
+GOT,Gothenburg,Göteborg-Landvetter
+GRO,Girona,Barcelona-Girona
+GRX,Grenada,Grenada
+GYD,Baku,Baku
+HAM,Hamburg,Hamburg
+HAU,Haugesund,Haugesund
+HEL,Helsinki,Helsinki
+HER,Heraklion,Heraklion Kreta
+HHN,Frankfurt,Frankfurt-Hahn
+HRG,Hurghada,Hurghada
+IAS,IASI,Iasi
+IBZ,Ibiza,Ibiza
+INI,Nisz,Nisz
+IST,Stambuł,Stambuł
+JED,Dżudda,Dżudda
+JMK,Mykonos,Mykonos
+JSI,Skiathos,Skiathos
+JTR,Santorini,Santorini
+KEF,Reykjavík,Reykjavík
+KGS,Kos,Kos
+KIR,Kerry,Kerry
+KLU,Klagenfurt,Klagenfurt
+KLX,Kalamata,Kalamata
+KRK,Kraków,Kraków
+KSC,Kosice,Koszyce
+KSF,KASSEL,Kassel-Calden
+KTW,Katowice,Katowice
+KUN,Kowno,Kowno
+KUT,Kutaisi,Kutaisi
+LBA,Leeds,Leeds/Bradford
+LBC,Hamburg,Lubeka
+LCA,Larnaka,Larnaka
+LCJ,Łódź,Łódź
+LDE,Lourdes,Lourdes
+LDY,Derry,Derry
+LEI,Almeria,Almeria
+LGW,Londyn,Londyn-Gatwick
+LIG,Limoges,Limoges
+LIL,Lille,Lille
+LIS,Lizbona,Lisbon
+LJU,Ljubljana,Ljubljana
+LMP,Lampedusa,Lampedusa
+LNZ,Linz,Linz
+LON,Londyn (wszystkie lotniska),Londyn (wszystkie lotniska)
+LPA,Gran Canaria,Gran Canaria
+LPL,Liverpool,Liverpool
+LRH,La Rochelle,La Rochelle
+LTN,Londyn,Londyn-Luton
+LUX,Luxembourg,Luksemburg
+LUZ,Lublin,Lublin
+LWN,Gyumri,Gyumri
+LXS,Lemnos,Lemnos
+LYS,Lyon,Lyon
+MAD,Madryt,Madryt
+MAH,Minorka,Minorka
+MAN,Manchester,Manchester
+MIL,Mediolan (wszystkie lotniska),Mediolan (wszystkie lotniska)
+MLA,Malta,Malta
+MLH,Bazylea-Miluza-Fryburg,Bazylea-Miluza-Fryburg
+MME,Newcastle,Teesside
+MMX,Malmo,Malmo
+MRS,Marsylia,Marsylia
+MST,Maastricht,Maastricht
+MXP,Mediolan,Mediolan-Malpensa
+NAP,Neapol,Neapol
+NCE,Nicea,Nicea
+NCL,Newcastle,Newcastle
+NDR,Nador,Nador
+NLM,Eindhoven / Maastricht,Eindhoven / Maastricht
+NOC,Knock,Knock Irlandia Zachodnia
+NQY,Newquay,Newquay
+NRN,Dusseldorf,Düsseldorf-Weeze
+NTE,Nantes,Nantes
+NUE,Norymberga,Nuremberg
+NWI,Norwich,Norwich
+NYO,Sztokholm,Sztokholm-Skavsta
+OHD,Ochryda,Ochryda
+OLB,Olbia,Olbia
+OMR,Oradea,Oradea
+OOS,Oslo (Wszystkie lotniska),Oslo (Wszystkie lotniska)
+OPO,Porto,Porto
+ORK,Cork,Cork
+ORY,Paryż-Orly,Paryż-Orly
+OSI,Osijek,Osijek
+OSL,Oslo,Oslo
+OSR,Ostrawa,Ostrawa
+OTP,Bukareszt,Bucharest (Otopeni)
+OUD,Wadżda,Wadżda
+OVD,Asturia,Asturia
+OZZ,Ouarzazate,Ouarzazate
+PAD,Paderborn,Paderborn
+PAR,Paryż (wszystkie lotniska),Paryż (wszystkie lotniska)
+PDV,Płowdiw,Płowdiw
+PED,Pardubice,Pardubice
+PEG,Perugia,Perugia
+PFO,Pafos,Pafos
+PGF,Perpignan,Perpignan
+PIK,Glasgow,Glasgow-Prestwick
+PIS,Poitiers,Poitiers
+PLQ,Palanga,Palanga
+PMF,Parma,Parma
+PMI,Palma,Palma
+PMO,Palermo,Palermo
+POZ,Poznań,Poznań
+PRG,Praga,Praga
+PRN,Prisztina,Prisztina
+PSA,Piza,Piza
+PSR,Pescara,Pescara
+PUY,Pula,Pula
+PVK,Preveza,Preveza - Aktion
+QSR,Salerno,Salerno Costa d'Amalfi
+RAK,Marrakesz,Marrakesz
+RBA,Rabat,Rabat
+RDO,Warszawa Radom,Warszawa Radom
+RDZ,Rodez,Rodez
+REG,Reggio Calabria,Reggio Calabria
+REU,Reus,Barcelona-Reus
+RHO,Rodos,Rodos
+RIX,Ryga,Ryga
+RJK,Rijeka,Rijeka
+RMF,Marsa Alam,Marsa Alam
+RMI,Rimini,Rimini
+RMO,Kiszyniów,Kiszyniów
+RMU,Murcja,Murcia International
+ROM,Rzym (wszystkie lotniska),Rzym (wszystkie lotniska)
+RVN,Rovaniemi,Laponia Rovaniemi
+RZE,Rzeszów,Rzeszów
+SBZ,Sybin,Sybin
+SCN,Saarbrücken,Saarbrücken
+SCQ,Santiago,Santiago
+SCV,Suczawa,Suczawa
+SDR,Santander,Santander
+SFT,Skelleftea,Skelleftea
+SJJ,Sarajevo,Sarajevo
+SKG,Saloniki,Saloniki
+SKP,Skopje,Skopje
+SNN,Shannon,Shannon
+SOF,Sofia,Sofia
+SPU,Split,Split
+SPX,Kair (Sfinks),Kair (Sfinks)
+SSH,Szarm el-Szejk,Szarm el-Szejk
+STN,Londyn,Londyn-Stansted
+STO,Sztokholm (wszystkie lotniska),Sztokholm (wszystkie lotniska)
+STR,Stuttgart,Stuttgart
+SUF,Lamezia,Lamezia
+SUJ,Satu Mare,Satu Mare
+SVG,Stavanger,Stavanger
+SVQ,Sewilla,Sewilla
+SZG,Salzburg,Salzburg
+SZY,Olsztyn,Olsztyn - Mazury
+SZZ,Szczecin,Szczecin
+TAT,Poprad-Zakopane-Tatry,Poprad-Zakopane-Tatry
+TFN,Północna Teneryfa (Wyspy Kanaryjskie),Północna Teneryfa (Wyspy Kanaryjskie)
+TFS,Teneryfa,Teneryfa-Południe
+TGD,Podgorica,Podgorica
+TGM,Târgu Mureş,Târgu Mureş
+TIA,Tirana,Tirana
+TKU,Turku,Turku
+TLL,Tallinn,Tallinn
+TLS,Tuluza,Tuluza
+TLV,Tel Awiw,Tel Awiw
+TNG,Tanger,Tanger
+TOS,Tromso,Tromso
+TPS,Trapani,Trapani-Marsala
+TRD,Trondheim,Trondheim
+TRF,Sandefjord,Oslo-Torp
+TRN,Turyn,Turyn
+TRS,Triest,Triest
+TSF,Wenecja,Wenecja-Treviso
+TSR,Timişoara,Timişoara
+TTU,Tétouan,Tétouan
+TUF,Tours,Tours-Val de Loire
+TZL,Tuzla,Tuzla
+VAR,Varna,Varna
+VCE,Wenecja,Wenecja M.Polo
+VEN,Wenecja (wszystkie lotniska),Wenecja (wszystkie lotniska)
+VIE,Wiedeń,Wiedeń
+VIL,Dakhla,Dakhla
+VIT,Vitoria-Gasteiz,Vitoria
+VLC,Walencja,Walencja
+VNO,Wilno,Wilno
+VOL,Wolos,Wolos
+VRN,Werona,Werona
+VST,Sztokholm,Sztokholm-Västerås
+VXO,Växjö,Växjö-Småland
+WAW,Warszawa,Warszawa-Chopina
+WMI,Warszawa,Warszawa-Modlin
+WRO,Wrocław,Wrocław
+WSW,Warsaw Any,Warsaw Any
+XCR,Paryż,Paryż-Vatry
+XRY,Jerez (Kadyks),Jerez (Kadyks)
+ZAD,Zadar,Zadar
+ZAG,Zagrzeb,Zagrzeb
+ZAZ,Saragossa,Saragossa
+ZTH,Zakintos,Zakynthos

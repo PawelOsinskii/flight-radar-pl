@@ -1,0 +1,69 @@
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
+import { useEffect, useRef } from 'react'
+import type { Airport } from './types'
+
+export type MapPoint = { airport: Airport; color: string; label?: string; title: string; onClick?: () => void }
+
+const valid = (a: Airport) => !(a.lat === 0 && a.lon === 0)
+
+/** Łuk między lotniskami (łagodnie wygięty – linie do bliskich miast nie zlewają się w jedną). */
+function arc(a: Airport, b: Airport): L.LatLngExpression[] {
+  const [x1, y1, x2, y2] = [a.lon, a.lat, b.lon, b.lat]
+  const [mx, my] = [(x1 + x2) / 2, (y1 + y2) / 2]
+  const [dx, dy] = [x2 - x1, y2 - y1]
+  const [cx, cy] = [mx - dy * 0.15, my + dx * 0.15]
+  const pts: L.LatLngExpression[] = []
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24
+    const x = (1 - t) ** 2 * x1 + 2 * (1 - t) * t * cx + t ** 2 * x2
+    const y = (1 - t) ** 2 * y1 + 2 * (1 - t) * t * cy + t ** 2 * y2
+    pts.push([y, x])
+  }
+  return pts
+}
+
+/** Mapa OpenStreetMap: lotnisko startu, kierunki z łukami w kolorze linii, opcjonalnie cena na pinezce. */
+export function MapView({ origins, points, height = 420 }: { origins: Airport[]; points: MapPoint[]; height?: number }) {
+  const el = useRef<HTMLDivElement>(null)
+  const map = useRef<L.Map | null>(null)
+  const layer = useRef<L.LayerGroup | null>(null)
+
+  useEffect(() => {
+    const m = L.map(el.current!, { worldCopyJump: true, attributionControl: true }).setView([50, 15], 4)
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 12, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(m)
+    layer.current = L.layerGroup().addTo(m)
+    map.current = m
+    return () => { m.remove(); map.current = null }
+  }, [])
+
+  useEffect(() => {
+    const m = map.current
+    const g = layer.current
+    if (!m || !g) return
+    g.clearLayers()
+    const start = origins.filter(valid)
+    const bounds: L.LatLngExpression[] = start.map(a => [a.lat, a.lon])
+    for (const p of points.filter(p => valid(p.airport))) {
+      const from = start[0]
+      if (from) L.polyline(arc(from, p.airport), { color: p.color, weight: 1.5, opacity: 0.55, interactive: false }).addTo(g)
+      const at: L.LatLngExpression = [p.airport.lat, p.airport.lon]
+      const marker = p.label
+        ? L.marker(at, { icon: L.divIcon({ className: 'pin', html: `<span style="--c:${p.color}">${p.label}</span>`, iconSize: undefined }) })
+        : L.circleMarker(at, { radius: 5, color: '#fff', weight: 1.5, fillColor: p.color, fillOpacity: 1 })
+      marker.bindTooltip(p.title)
+      if (p.onClick) marker.on('click', p.onClick)
+      marker.addTo(g)
+      bounds.push(at)
+    }
+    for (const a of start)
+      L.circleMarker([a.lat, a.lon], { radius: 8, color: '#fff', weight: 2, fillColor: '#111827', fillOpacity: 1 })
+        .bindTooltip(`${a.city} – ${a.name} (${a.iata})`).addTo(g)
+    if (bounds.length > 1) m.fitBounds(L.latLngBounds(bounds), { padding: [30, 30], maxZoom: 7 })
+    else if (bounds.length === 1) m.setView(bounds[0], 6)
+  }, [origins, points])
+
+  return <div ref={el} className="map" style={{ height }} role="region" aria-label="Mapa połączeń" />
+}

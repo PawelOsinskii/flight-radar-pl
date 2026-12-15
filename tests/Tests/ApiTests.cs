@@ -72,7 +72,8 @@ public class ApiTests
         var c = f.CreateClient();
         var first = await Json(c, "/api/day/WAW?date=2027-01-16");
         Assert.Equal(17, first.GetProperty("fares").GetArrayLength());           // Ryanair od razu
-        Assert.Equal(3, first.GetProperty("pending").GetInt32());                // 3 trasy Wizz Air w kolejce
+        // w kolejce: 3 trasy Wizz Air (ceny) i 51 kalendarzy Ryanair z Modlina (do oceny cen)
+        Assert.Equal(3 + 51, first.GetProperty("pending").GetInt32());
 
         var j = await UntilReady(c, "/api/day/WAW?date=2027-01-16");
         var fares = j.GetProperty("fares").EnumerateArray().ToList();
@@ -102,7 +103,7 @@ public class ApiTests
         await UntilReady(c, "/api/day/WAW?date=2027-01-16");
         var before = f.Web.Calls.Count;
         await UntilReady(c, "/api/day/WAW?date=2027-01-16");
-        Assert.Equal(before, f.Web.Calls.Count);
+        Assert.True(before == f.Web.Calls.Count, string.Join("\n", f.Web.Calls.Skip(before)));
         // inny dzień tego samego miesiąca: Ryanair pyta o nowy dzień, Wizz Air ma już cały miesiąc
         await UntilReady(c, "/api/day/WAW?date=2027-01-23");
         Assert.DoesNotContain(f.Web.Calls.Skip(before), x => x.StartsWith("POST"));
@@ -149,12 +150,17 @@ public class ApiTests
         var w = o.Where(x => x.GetProperty("airline").GetString() == "W6").ToList();
         Assert.Equal(31, w.Count);
         Assert.Equal(31, j.GetProperty("inbound").EnumerateArray().Count(x => x.GetProperty("airline").GetString() == "W6"));
-        Assert.Contains(o, x => x.GetProperty("airline").GetString() == "FR");   // Ryanair z Modlina
         var dates = o.Select(x => x.GetProperty("departure").GetDateTime()).ToList();
         Assert.Equal(dates.Order(), dates);
         var stats = j.GetProperty("outboundStats");
-        Assert.True(stats.GetProperty("count").GetInt32() >= 59);
-        Assert.True(stats.GetProperty("min").GetDecimal() <= 109m);
+        Assert.Equal(31, stats.GetProperty("count").GetInt32());
+
+        // Ryanair: kalendarz Modlin → Bergamo (28 dni z ceną), najtaniej 156,11 zł
+        var bgy = await Json(c, "/api/month?from=WAW&to=BGY&month=2027-01");
+        var fr = bgy.GetProperty("outbound").EnumerateArray().Where(x => x.GetProperty("airline").GetString() == "FR").ToList();
+        Assert.Equal(28, fr.Count);
+        Assert.All(fr, x => Assert.Equal("WMI", x.GetProperty("from").GetProperty("iata").GetString()));
+        Assert.Contains(fr, x => x.GetProperty("price").GetDecimal() == 156.11m);
     }
 
     [Fact]
