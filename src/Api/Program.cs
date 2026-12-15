@@ -3,8 +3,6 @@ using Domain;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
-// API keys (e.g. Travelpayouts:Token) live only in user-secrets on this computer – also when run outside Development (start.cmd)
-builder.Configuration.AddUserSecrets<Program>(optional: true);
 
 // Database (saved airline responses and price history) on your computer: %LOCALAPPDATA%\FlightRadar\flights.db
 var dbPath = builder.Configuration["DbPath"] ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FlightRadar", "flights.db");
@@ -33,6 +31,11 @@ builder.Services.AddScoped<Rates>();
 builder.Services.AddScoped<PriceLog>();
 builder.Services.AddScoped<Ryanair>();
 builder.Services.AddScoped<Wizz>();
+// API keys live only in user-secrets on this computer (also read when started by start.cmd); settings or the command line win
+builder.Services.AddSingleton(new TravelpayoutsToken(builder.Configuration["Travelpayouts:Token"]
+    ?? new ConfigurationBuilder().AddUserSecrets<Program>(optional: true).Build()["Travelpayouts:Token"]
+    ?? (builder.Configuration.GetValue<bool>("Demo") ? "demo" : null)));
+builder.Services.AddScoped<Travelpayouts>();
 builder.Services.AddSingleton<FetchQueue>();
 builder.Services.AddHostedService<FetchWorker>();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));

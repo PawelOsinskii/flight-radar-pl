@@ -19,6 +19,19 @@ public static class Airlines
         new AirlineInfo("IB", "Iberia", "#D7192D"), new AirlineInfo("TP", "TAP Air Portugal", "#00A88E"),
         new AirlineInfo("OS", "Austrian", "#E2001A"), new AirlineInfo("LX", "SWISS", "#E30613"),
         new AirlineInfo("A3", "Aegean", "#0D4C92"), new AirlineInfo("FI", "Icelandair", "#003A70"),
+        new AirlineInfo("E4", "Enter Air", "#E30613"), new AirlineInfo("E6", "Eurowings Europe", "#A6005C"),
+        new AirlineInfo("2L", "Helvetic Airways", "#7A1E2C"), new AirlineInfo("RR", "Buzz (Ryanair)", "#073590"),
+        new AirlineInfo("XC", "Corendon", "#C8102E"), new AirlineInfo("XQ", "SunExpress", "#F7A800"),
+        new AirlineInfo("QR", "Qatar Airways", "#5C0632"), new AirlineInfo("EY", "Etihad", "#BD8B13"),
+        new AirlineInfo("G9", "Air Arabia", "#E31E24"), new AirlineInfo("CA", "Air China", "#E30613"),
+        new AirlineInfo("BT", "airBaltic", "#A4BE19"), new AirlineInfo("RO", "TAROM", "#00205B"),
+        new AirlineInfo("JU", "Air Serbia", "#002F6C"), new AirlineInfo("OU", "Croatia Airlines", "#0039A6"),
+        new AirlineInfo("KM", "KM Malta Airlines", "#C8102E"), new AirlineInfo("AY", "Finnair", "#0B1560"),
+        new AirlineInfo("EI", "Aer Lingus", "#006272"), new AirlineInfo("LS", "Jet2", "#D2112C"),
+        new AirlineInfo("HV", "Transavia", "#00D66C"), new AirlineInfo("TO", "Transavia France", "#00D66C"),
+        new AirlineInfo("V7", "Volotea", "#5B2A86"), new AirlineInfo("X3", "TUI fly", "#D40E14"),
+        new AirlineInfo("DE", "Condor", "#FDB913"), new AirlineInfo("EK", "Emirates", "#D71921"),
+        new AirlineInfo("FZ", "flydubai", "#1B3E6F"), new AirlineInfo("J2", "Azerbaijan Airlines", "#00B5E2"),
     }.ToDictionary(a => a.Code, StringComparer.OrdinalIgnoreCase);
 
     public static AirlineInfo Info(string code) => Known.GetValueOrDefault(code) ?? new AirlineInfo(code.ToUpperInvariant(), code.ToUpperInvariant(), "#6B7280");

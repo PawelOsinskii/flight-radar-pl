@@ -74,7 +74,7 @@ export function RoutesView({ origin, onPrices }: { origin: Airport; onPrices: (t
           return <span key={n}><i style={{ background: c }} /> {n}</span>
         })}
         <span><i style={{ background: MIXED }} /> several airlines</span>
-        <span className="muted">Click a destination to see prices. Currently Ryanair and Wizz Air.</span>
+        <span className="muted">Click a destination to see prices. Ryanair and Wizz Air live from their sites, other airlines from Aviasales searches (Travelpayouts).</span>
       </p>
       {[...byCountry].sort((a, b) => country(a[0]).localeCompare(country(b[0]), 'pl')).map(([c, list]) => (
         <section key={c} className="card">

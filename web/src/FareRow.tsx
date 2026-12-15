@@ -21,7 +21,9 @@ export function FareRow({ f, onPrices, showPlace = true }: { f: Fare; onPrices?:
         <div className="small"><Times f={f} /></div>
         <div className="small">
           <span className="badge" style={{ borderColor: f.color }}>{f.airlineName}</span>
-          <span className="muted"> price from {ago(f.fetchedAtUtc)}{f.currency !== 'PLN' ? ` · ${f.price} ${f.currency}` : ''}</span>
+          <span className="muted"> {f.source === 'Travelpayouts'
+            ? <span title="The cheapest price seen in Aviasales searches – it may have changed since.">seen on Aviasales, {ago(f.fetchedAtUtc)}</span>
+            : <>price from {ago(f.fetchedAtUtc)}</>}{f.currency !== 'PLN' ? ` · ${f.price} ${f.currency}` : ''}</span>
         </div>
       </div>
       <div className="fare-side">

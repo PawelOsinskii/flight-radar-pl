@@ -34,13 +34,15 @@ Booking always happens on the airline's own website – the app links straight t
 |---|---|
 | Airports | [OurAirports](https://ourairports.com/data/) (public domain) – 4 000+ airports with scheduled service; city and airport names as the airlines write them (Ryanair, Wizz Air), Polish names for search |
 | Routes & prices | The public search endpoints used by **ryanair.com** and **wizzair.com** (routes, cheapest fare per day, round trips, timetables) |
+| Other airlines | [Travelpayouts Data API](https://support.travelpayouts.com/hc/en-us/articles/203956163) (free token) – the cheapest direct flight per day seen in Aviasales searches: LOT, TAP, Norwegian, easyJet… Used for destinations, route calendars and flights on a day; links go to Google Flights. Optional – without a token the app uses Ryanair and Wizz Air only. |
 | Exchange rates | [NBP](https://api.nbp.pl/) table A |
 | Map | [Leaflet](https://leafletjs.com/) + OpenStreetMap tiles |
 
 Personal, non-commercial, low-volume use: one request at a time per airline with a pause between them, and every response
 is cached (routes 24 h, fares 3–6 h), so the same search never asks the airline twice.
-Other European carriers (easyJet, LOT, Norwegian, SAS, Eurowings, Vueling, Transavia…) either block automated requests or offer
-their fares only to contracted partners, so they are planned via a free price-cache API (Travelpayouts) with links to Google Flights.
+
+Why not every airline directly? Other European carriers (easyJet, LOT, Norwegian, SAS, Eurowings, Vueling, Transavia…) either
+block automated requests or offer their fares only to contracted partners – so their prices come from the Travelpayouts cache.
 
 ## Tech stack
 
@@ -71,6 +73,13 @@ Requirements: .NET 10 SDK, Node.js 22.
 ```
 
 The database (cache and price history) lives in `%LOCALAPPDATA%\FlightRadar` – outside the repository.
+
+Other airlines (optional): sign up at [travelpayouts.com](https://www.travelpayouts.com/) (free), join the Aviasales program
+and store your API token locally – it never goes into the repository:
+
+```powershell
+dotnet user-secrets set "Travelpayouts:Token" "<your token>" --project src\Api
+```
 
 ```powershell
 dotnet test                                   # xUnit

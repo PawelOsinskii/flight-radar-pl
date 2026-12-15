@@ -1,0 +1,1969 @@
+{
+ "data": {
+  "ACE": {
+   "0": {
+    "airline": "E4",
+    "departure_at": "2027-01-16T09:00:00+01:00",
+    "return_at": "2027-01-23T14:15:00Z",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 1507,
+    "flight_number": 7031,
+    "duration": 715,
+    "duration_to": 370,
+    "duration_back": 345
+   }
+  },
+  "AGA": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-03-10T12:30:00+01:00",
+    "return_at": "2027-03-16T16:50:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 428,
+    "flight_number": 1599,
+    "duration": 605,
+    "duration_to": 310,
+    "duration_back": 295
+   }
+  },
+  "AGP": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-11T13:10:00+01:00",
+    "return_at": "2027-01-16T10:55:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 222,
+    "flight_number": 1335,
+    "duration": 480,
+    "duration_to": 245,
+    "duration_back": 235
+   }
+  },
+  "AHO": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-04-04T11:15:00+02:00",
+    "return_at": "2027-04-08T09:05:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 332,
+    "flight_number": 9835,
+    "duration": 320,
+    "duration_to": 160,
+    "duration_back": 160
+   }
+  },
+  "ALA": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-05-11T22:40:00+02:00",
+    "return_at": "2027-06-09T09:20:00+06:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 2352,
+    "flight_number": 197,
+    "duration": 820,
+    "duration_to": 380,
+    "duration_back": 440
+   }
+  },
+  "ALC": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-01-13T12:15:00+01:00",
+    "return_at": "2027-01-19T07:25:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 204,
+    "flight_number": 6073,
+    "duration": 410,
+    "duration_to": 210,
+    "duration_back": 200
+   }
+  },
+  "AMS": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-01-31T16:45:00+01:00",
+    "return_at": "2027-02-04T14:20:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 664,
+    "flight_number": 267,
+    "duration": 245,
+    "duration_to": 130,
+    "duration_back": 115
+   }
+  },
+  "ANK": {
+   "0": {
+    "airline": "PC",
+    "departure_at": "2027-01-24T12:15:00+01:00",
+    "return_at": "2027-01-31T10:45:00+03:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 925,
+    "flight_number": 1744,
+    "duration": 325,
+    "duration_to": 160,
+    "duration_back": 165
+   }
+  },
+  "ATH": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-11T05:15:00+01:00",
+    "return_at": "2027-01-16T16:45:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 201,
+    "flight_number": 1413,
+    "duration": 320,
+    "duration_to": 160,
+    "duration_back": 160
+   }
+  },
+  "AUH": {
+   "0": {
+    "airline": "EY",
+    "departure_at": "2027-02-23T10:30:00+01:00",
+    "return_at": "2027-03-01T02:55:00+04:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 2533,
+    "flight_number": 160,
+    "duration": 725,
+    "duration_to": 340,
+    "duration_back": 385
+   }
+  },
+  "AYT": {
+   "0": {
+    "airline": "XC",
+    "departure_at": "2027-03-06T16:25:00+01:00",
+    "return_at": "2027-03-13T14:15:00+03:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 555,
+    "flight_number": 3105,
+    "duration": 415,
+    "duration_to": 205,
+    "duration_back": 210
+   }
+  },
+  "BAK": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-02-15T23:00:00+01:00",
+    "return_at": "2027-02-23T11:50:00+04:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 748,
+    "flight_number": 721,
+    "duration": 540,
+    "duration_to": 255,
+    "duration_back": 285
+   }
+  },
+  "BCN": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-01-11T16:05:00+01:00",
+    "return_at": "2027-01-14T20:50:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 173,
+    "flight_number": 4083,
+    "duration": 365,
+    "duration_to": 185,
+    "duration_back": 180
+   }
+  },
+  "BDS": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-06-27T18:25:00+02:00",
+    "return_at": "2027-07-06T22:35:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 441,
+    "flight_number": 2421,
+    "duration": 275,
+    "duration_to": 140,
+    "duration_back": 135
+   }
+  },
+  "BEG": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-11-24T11:35:00+01:00",
+    "return_at": "2027-12-01T13:55:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 722,
+    "flight_number": 571,
+    "duration": 200,
+    "duration_to": 100,
+    "duration_back": 100
+   }
+  },
+  "BER": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-03-22T09:25:00+01:00",
+    "return_at": "2027-03-26T18:40:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 675,
+    "flight_number": 387,
+    "duration": 150,
+    "duration_to": 80,
+    "duration_back": 70
+   }
+  },
+  "BGO": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-04-02T05:40:00+02:00",
+    "return_at": "2027-04-04T08:40:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 269,
+    "flight_number": 1435,
+    "duration": 265,
+    "duration_to": 135,
+    "duration_back": 130
+   }
+  },
+  "BIO": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-07T15:40:00+01:00",
+    "return_at": "2027-01-09T19:55:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 290,
+    "flight_number": 1455,
+    "duration": 390,
+    "duration_to": 205,
+    "duration_back": 185
+   }
+  },
+  "BJS": {
+   "0": {
+    "airline": "CA",
+    "departure_at": "2027-04-05T19:15:00+02:00",
+    "return_at": "2027-04-19T13:10:00+08:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 4036,
+    "flight_number": 738,
+    "duration": 1110,
+    "duration_to": 525,
+    "duration_back": 585
+   }
+  },
+  "BKK": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-05-06T15:15:00+02:00",
+    "return_at": "2027-05-12T08:25:00+07:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 3057,
+    "flight_number": 65,
+    "duration": 1295,
+    "duration_to": 620,
+    "duration_back": 675
+   }
+  },
+  "BLL": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-08-27T17:30:00+02:00",
+    "return_at": "2027-08-29T20:00:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 761,
+    "flight_number": 467,
+    "duration": 205,
+    "duration_to": 110,
+    "duration_back": 95
+   }
+  },
+  "BLQ": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-17T18:20:00+01:00",
+    "return_at": "2027-01-18T16:10:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 153,
+    "flight_number": 1465,
+    "duration": 250,
+    "duration_to": 125,
+    "duration_back": 125
+   }
+  },
+  "BOJ": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-08-25T12:20:00+02:00",
+    "return_at": "2027-09-07T21:40:00+03:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 516,
+    "flight_number": 1255,
+    "duration": 260,
+    "duration_to": 135,
+    "duration_back": 125
+   }
+  },
+  "BRI": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-24T17:30:00+01:00",
+    "return_at": "2027-01-27T20:55:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 174,
+    "flight_number": 1339,
+    "duration": 260,
+    "duration_to": 125,
+    "duration_back": 135
+   }
+  },
+  "BRS": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2026-12-26T06:00:00+01:00",
+    "return_at": "2027-01-04T17:35:00Z",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 230,
+    "flight_number": 1575,
+    "duration": 320,
+    "duration_to": 160,
+    "duration_back": 160
+   }
+  },
+  "BRU": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-01-22T20:10:00+01:00",
+    "return_at": "2027-01-25T08:55:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 162,
+    "flight_number": 5813,
+    "duration": 245,
+    "duration_to": 125,
+    "duration_back": 120
+   }
+  },
+  "BTS": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-01-22T22:40:00+01:00",
+    "return_at": "2027-01-25T07:00:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 142,
+    "flight_number": 1623,
+    "duration": 170,
+    "duration_to": 85,
+    "duration_back": 85
+   }
+  },
+  "BUD": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-21T08:10:00+01:00",
+    "return_at": "2027-01-27T06:30:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 114,
+    "flight_number": 2468,
+    "duration": 145,
+    "duration_to": 80,
+    "duration_back": 65
+   }
+  },
+  "BUH": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-09T18:20:00+01:00",
+    "return_at": "2027-01-11T21:50:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 169,
+    "flight_number": 1583,
+    "duration": 225,
+    "duration_to": 115,
+    "duration_back": 110
+   }
+  },
+  "BZG": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2026-12-15T22:55:00+01:00",
+    "return_at": "2026-12-17T05:35:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 437,
+    "flight_number": 3995,
+    "duration": 100,
+    "duration_to": 50,
+    "duration_back": 50
+   }
+  },
+  "CAI": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-01-15T22:40:00+01:00",
+    "return_at": "2027-01-18T04:50:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 1028,
+    "flight_number": 1149,
+    "duration": 505,
+    "duration_to": 250,
+    "duration_back": 255
+   }
+  },
+  "CFU": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-04-14T13:30:00+02:00",
+    "return_at": "2027-04-21T17:15:00+03:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 362,
+    "flight_number": 1697,
+    "duration": 285,
+    "duration_to": 140,
+    "duration_back": 145
+   }
+  },
+  "CHI": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-02-09T16:40:00+01:00",
+    "return_at": "2027-02-15T21:50:00-06:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 2432,
+    "flight_number": 3,
+    "duration": 1160,
+    "duration_to": 615,
+    "duration_back": 545
+   }
+  },
+  "CHQ": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-03-28T09:40:00+02:00",
+    "return_at": "2027-04-02T10:25:00+03:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 362,
+    "flight_number": 7194,
+    "duration": 355,
+    "duration_to": 175,
+    "duration_back": 180
+   }
+  },
+  "CLJ": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-02-17T10:50:00+01:00",
+    "return_at": "2027-02-22T18:00:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 691,
+    "flight_number": 651,
+    "duration": 170,
+    "duration_to": 85,
+    "duration_back": 85
+   }
+  },
+  "CPH": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-01-16T23:20:00+01:00",
+    "return_at": "2027-01-24T06:05:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 154,
+    "flight_number": 8803,
+    "duration": 165,
+    "duration_to": 85,
+    "duration_back": 80
+   }
+  },
+  "CTA": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-01-11T09:35:00+01:00",
+    "return_at": "2027-01-12T08:20:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 169,
+    "flight_number": 1069,
+    "duration": 360,
+    "duration_to": 185,
+    "duration_back": 175
+   }
+  },
+  "CUN": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2026-12-20T08:15:00+01:00",
+    "return_at": "2026-12-27T16:50:00-05:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 9914,
+    "flight_number": 6505,
+    "duration": 1410,
+    "duration_to": 755,
+    "duration_back": 655
+   }
+  },
+  "DBV": {
+   "0": {
+    "airline": "RR",
+    "departure_at": "2027-03-30T17:05:00+02:00",
+    "return_at": "2027-04-03T15:35:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 220,
+    "flight_number": 925,
+    "duration": 250,
+    "duration_to": 125,
+    "duration_back": 125
+   }
+  },
+  "DEL": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-06-03T16:05:00+02:00",
+    "return_at": "2027-06-11T08:00:00+05:30",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 2435,
+    "flight_number": 71,
+    "duration": 930,
+    "duration_to": 440,
+    "duration_back": 490
+   }
+  },
+  "DLM": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-06-14T16:15:00+02:00",
+    "return_at": "2027-06-25T21:20:00+03:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 3616,
+    "flight_number": 6541,
+    "duration": 345,
+    "duration_to": 165,
+    "duration_back": 180
+   }
+  },
+  "DOH": {
+   "0": {
+    "airline": "QR",
+    "departure_at": "2027-02-01T09:00:00+01:00",
+    "return_at": "2027-02-05T09:10:00+03:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 3016,
+    "flight_number": 264,
+    "duration": 690,
+    "duration_to": 330,
+    "duration_back": 360
+   }
+  },
+  "DTM": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-14T06:15:00+01:00",
+    "return_at": "2027-01-18T19:20:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 242,
+    "flight_number": 1361,
+    "duration": 220,
+    "duration_to": 115,
+    "duration_back": 105
+   }
+  },
+  "DUB": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2026-12-23T07:35:00+01:00",
+    "return_at": "2027-01-05T17:20:00Z",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 218,
+    "flight_number": 4544,
+    "duration": 350,
+    "duration_to": 185,
+    "duration_back": 165
+   }
+  },
+  "DUS": {
+   "0": {
+    "airline": "E6",
+    "departure_at": "2027-09-06T15:55:00+02:00",
+    "return_at": "2027-09-12T13:25:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 585,
+    "flight_number": 9735,
+    "duration": 220,
+    "duration_to": 110,
+    "duration_back": 110
+   }
+  },
+  "DXB": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-11-12T07:30:00+01:00",
+    "return_at": "2027-11-20T18:00:00+04:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 2285,
+    "flight_number": 121,
+    "duration": 770,
+    "duration_to": 365,
+    "duration_back": 405
+   }
+  },
+  "EAP": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-03-12T05:40:00+01:00",
+    "return_at": "2027-03-14T08:15:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 235,
+    "flight_number": 1385,
+    "duration": 235,
+    "duration_to": 120,
+    "duration_back": 115
+   }
+  },
+  "EDI": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-01-01T06:15:00+01:00",
+    "return_at": "2027-01-03T08:10:00Z",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 842,
+    "flight_number": 4525,
+    "duration": 320,
+    "duration_to": 165,
+    "duration_back": 155
+   }
+  },
+  "EIN": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-01-15T17:05:00+01:00",
+    "return_at": "2027-01-17T14:45:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 364,
+    "flight_number": 4022,
+    "duration": 235,
+    "duration_to": 120,
+    "duration_back": 115
+   }
+  },
+  "EVN": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-02-12T23:00:00+01:00",
+    "return_at": "2027-02-27T06:40:00+04:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 771,
+    "flight_number": 729,
+    "duration": 460,
+    "duration_to": 215,
+    "duration_back": 245
+   }
+  },
+  "FAO": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-04-21T06:05:00+02:00",
+    "return_at": "2027-04-28T09:35:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 422,
+    "flight_number": 6247,
+    "duration": 490,
+    "duration_to": 245,
+    "duration_back": 245
+   }
+  },
+  "FNC": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-10T11:25:00+01:00",
+    "return_at": "2027-01-17T16:40:00Z",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 659,
+    "flight_number": 1535,
+    "duration": 640,
+    "duration_to": 330,
+    "duration_back": 310
+   }
+  },
+  "FRA": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-10-09T06:40:00+02:00",
+    "return_at": "2027-10-12T20:40:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 835,
+    "flight_number": 4897,
+    "duration": 205,
+    "duration_to": 105,
+    "duration_back": 100
+   }
+  },
+  "FUE": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-09T11:15:00+01:00",
+    "return_at": "2027-01-30T16:45:00Z",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 982,
+    "flight_number": 1331,
+    "duration": 670,
+    "duration_to": 345,
+    "duration_back": 325
+   }
+  },
+  "GDN": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-01-02T13:15:00+01:00",
+    "return_at": "2027-01-12T18:20:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 236,
+    "flight_number": 3837,
+    "duration": 115,
+    "duration_to": 55,
+    "duration_back": 60
+   }
+  },
+  "GOT": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2026-12-28T20:35:00+01:00",
+    "return_at": "2027-01-11T08:00:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 764,
+    "flight_number": 495,
+    "duration": 200,
+    "duration_to": 105,
+    "duration_back": 95
+   }
+  },
+  "GVA": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-12-01T07:20:00+01:00",
+    "return_at": "2027-12-04T19:45:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 898,
+    "flight_number": 417,
+    "duration": 270,
+    "duration_to": 140,
+    "duration_back": 130
+   }
+  },
+  "HAM": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-01-27T09:15:00+01:00",
+    "return_at": "2027-02-25T19:40:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 828,
+    "flight_number": 395,
+    "duration": 190,
+    "duration_to": 100,
+    "duration_back": 90
+   }
+  },
+  "HAN": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-05-28T15:05:00+02:00",
+    "return_at": "2027-06-05T08:25:00+07:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 3374,
+    "flight_number": 61,
+    "duration": 1305,
+    "duration_to": 630,
+    "duration_back": 675
+   }
+  },
+  "HEL": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2026-12-20T07:45:00+01:00",
+    "return_at": "2026-12-22T23:05:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 383,
+    "flight_number": 8907,
+    "duration": 220,
+    "duration_to": 110,
+    "duration_back": 110
+   }
+  },
+  "HER": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-06-17T16:05:00+02:00",
+    "return_at": "2027-06-26T10:05:00+03:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 765,
+    "flight_number": 1223,
+    "duration": 350,
+    "duration_to": 175,
+    "duration_back": 175
+   }
+  },
+  "HKT": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-02-16T14:50:00+01:00",
+    "return_at": "2027-03-03T09:25:00+07:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 7090,
+    "flight_number": 6511,
+    "duration": 1350,
+    "duration_to": 640,
+    "duration_back": 710
+   }
+  },
+  "HRG": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-12T16:05:00+01:00",
+    "return_at": "2027-01-19T22:05:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 677,
+    "flight_number": 1321,
+    "duration": 535,
+    "duration_to": 265,
+    "duration_back": 270
+   }
+  },
+  "IBZ": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-07-17T10:20:00+02:00",
+    "return_at": "2027-07-21T14:35:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 1025,
+    "flight_number": 449,
+    "duration": 390,
+    "duration_to": 200,
+    "duration_back": 190
+   }
+  },
+  "IEG": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-01-21T19:55:00+01:00",
+    "return_at": "2027-01-22T21:35:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 162,
+    "flight_number": 3985,
+    "duration": 120,
+    "duration_to": 60,
+    "duration_back": 60
+   }
+  },
+  "INN": {
+   "0": {
+    "airline": "OS",
+    "departure_at": "2027-01-23T11:55:00+01:00",
+    "return_at": "2027-01-30T14:35:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 1263,
+    "flight_number": 676,
+    "duration": 195,
+    "duration_to": 100,
+    "duration_back": 95
+   }
+  },
+  "IST": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-01-12T09:10:00+01:00",
+    "return_at": "2027-01-26T18:30:00+03:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 895,
+    "flight_number": 133,
+    "duration": 325,
+    "duration_to": 170,
+    "duration_back": 155
+   }
+  },
+  "IZM": {
+   "0": {
+    "airline": "XQ",
+    "departure_at": "2027-01-23T17:40:00+01:00",
+    "return_at": "2027-01-30T16:00:00+03:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 766,
+    "flight_number": 871,
+    "duration": 325,
+    "duration_to": 155,
+    "duration_back": 170
+   }
+  },
+  "JTR": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-08-14T05:45:00+02:00",
+    "return_at": "2027-08-28T10:10:00+03:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 1606,
+    "flight_number": 1229,
+    "duration": 340,
+    "duration_to": 170,
+    "duration_back": 170
+   }
+  },
+  "KRK": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2026-12-21T19:55:00+01:00",
+    "return_at": "2026-12-26T15:00:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 192,
+    "flight_number": 3921,
+    "duration": 105,
+    "duration_to": 55,
+    "duration_back": 50
+   }
+  },
+  "KTW": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-02-20T13:25:00+01:00",
+    "return_at": "2027-02-27T14:55:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 173,
+    "flight_number": 3883,
+    "duration": 100,
+    "duration_to": 50,
+    "duration_back": 50
+   }
+  },
+  "KUT": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-15T12:50:00+01:00",
+    "return_at": "2027-01-21T06:55:00+04:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 361,
+    "flight_number": 1575,
+    "duration": 435,
+    "duration_to": 210,
+    "duration_back": 225
+   }
+  },
+  "LAX": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-01-20T16:40:00+01:00",
+    "return_at": "2027-01-27T22:10:00-08:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 3427,
+    "flight_number": 23,
+    "duration": 1455,
+    "duration_to": 750,
+    "duration_back": 705
+   }
+  },
+  "LBA": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-01-23T18:40:00+01:00",
+    "return_at": "2027-01-24T06:05:00Z",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 157,
+    "flight_number": 7665,
+    "duration": 300,
+    "duration_to": 155,
+    "duration_back": 145
+   }
+  },
+  "LCA": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-14T06:55:00+01:00",
+    "return_at": "2027-01-17T12:10:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 242,
+    "flight_number": 1551,
+    "duration": 430,
+    "duration_to": 210,
+    "duration_back": 220
+   }
+  },
+  "LIS": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-02-22T13:20:00+01:00",
+    "return_at": "2027-03-01T17:05:00Z",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 410,
+    "flight_number": 2263,
+    "duration": 505,
+    "duration_to": 260,
+    "duration_back": 245
+   }
+  },
+  "LJU": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-01-16T14:50:00+01:00",
+    "return_at": "2027-01-27T13:45:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 735,
+    "flight_number": 617,
+    "duration": 195,
+    "duration_to": 100,
+    "duration_back": 95
+   }
+  },
+  "LON": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2026-12-22T16:20:00+01:00",
+    "return_at": "2027-01-04T18:30:00Z",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 156,
+    "flight_number": 1835,
+    "duration": 285,
+    "duration_to": 150,
+    "duration_back": 135
+   }
+  },
+  "LPA": {
+   "0": {
+    "airline": "E4",
+    "departure_at": "2027-01-05T09:40:00+01:00",
+    "return_at": "2027-01-12T15:05:00Z",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 2734,
+    "flight_number": 5005,
+    "duration": 735,
+    "duration_to": 380,
+    "duration_back": 355
+   }
+  },
+  "LPL": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-02-27T20:25:00+01:00",
+    "return_at": "2027-03-01T17:05:00Z",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 149,
+    "flight_number": 1108,
+    "duration": 320,
+    "duration_to": 160,
+    "duration_back": 160
+   }
+  },
+  "LUX": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-02-15T07:40:00+01:00",
+    "return_at": "2027-02-26T19:20:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 1040,
+    "flight_number": 251,
+    "duration": 240,
+    "duration_to": 130,
+    "duration_back": 110
+   }
+  },
+  "LYS": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-02-17T05:50:00+01:00",
+    "return_at": "2027-02-20T14:55:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 271,
+    "flight_number": 1309,
+    "duration": 290,
+    "duration_to": 150,
+    "duration_back": 140
+   }
+  },
+  "MAD": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-03-17T09:00:00+01:00",
+    "return_at": "2027-03-26T20:45:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 221,
+    "flight_number": 1063,
+    "duration": 435,
+    "duration_to": 225,
+    "duration_back": 210
+   }
+  },
+  "MAN": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-01-01T19:20:00+01:00",
+    "return_at": "2027-01-06T17:30:00Z",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 602,
+    "flight_number": 1591,
+    "duration": 310,
+    "duration_to": 155,
+    "duration_back": 155
+   }
+  },
+  "MIA": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-03-13T14:30:00+01:00",
+    "return_at": "2027-03-24T20:35:00-04:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 3193,
+    "flight_number": 33,
+    "duration": 1300,
+    "duration_to": 690,
+    "duration_back": 610
+   }
+  },
+  "MIL": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-01-14T13:00:00+01:00",
+    "return_at": "2027-01-18T08:55:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 139,
+    "flight_number": 3340,
+    "duration": 250,
+    "duration_to": 125,
+    "duration_back": 125
+   }
+  },
+  "MLA": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-02-27T17:45:00+01:00",
+    "return_at": "2027-03-05T09:10:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 182,
+    "flight_number": 4055,
+    "duration": 355,
+    "duration_to": 180,
+    "duration_back": 175
+   }
+  },
+  "MST": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-06-18T12:50:00+02:00",
+    "return_at": "2027-06-20T15:30:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 441,
+    "flight_number": 1271,
+    "duration": 235,
+    "duration_to": 120,
+    "duration_back": 115
+   }
+  },
+  "MUC": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-04-20T20:40:00+02:00",
+    "return_at": "2027-04-27T07:00:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 1090,
+    "flight_number": 355,
+    "duration": 195,
+    "duration_to": 100,
+    "duration_back": 95
+   }
+  },
+  "NAP": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-01-12T11:00:00+01:00",
+    "return_at": "2027-01-20T08:15:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 169,
+    "flight_number": 3159,
+    "duration": 280,
+    "duration_to": 140,
+    "duration_back": 140
+   }
+  },
+  "NCE": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-21T17:30:00+01:00",
+    "return_at": "2027-01-23T20:25:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 329,
+    "flight_number": 1349,
+    "duration": 295,
+    "duration_to": 155,
+    "duration_back": 140
+   }
+  },
+  "NQZ": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-01-18T23:00:00+01:00",
+    "return_at": "2027-01-26T10:55:00+06:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 1688,
+    "flight_number": 195,
+    "duration": 845,
+    "duration_to": 395,
+    "duration_back": 450
+   }
+  },
+  "NYC": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-01-28T16:40:00+01:00",
+    "return_at": "2027-02-15T22:35:00-05:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 2361,
+    "flight_number": 15,
+    "duration": 1085,
+    "duration_to": 585,
+    "duration_back": 500
+   }
+  },
+  "OLB": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-06-15T05:40:00+02:00",
+    "return_at": "2027-06-24T08:45:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 995,
+    "flight_number": 1357,
+    "duration": 305,
+    "duration_to": 155,
+    "duration_back": 150
+   }
+  },
+  "OMR": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-01-08T11:35:00+01:00",
+    "return_at": "2027-01-18T18:10:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 602,
+    "flight_number": 655,
+    "duration": 155,
+    "duration_to": 80,
+    "duration_back": 75
+   }
+  },
+  "OPO": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-01-10T19:20:00+01:00",
+    "return_at": "2027-01-17T14:15:00Z",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 319,
+    "flight_number": 7767,
+    "duration": 460,
+    "duration_to": 240,
+    "duration_back": 220
+   }
+  },
+  "OSL": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-25T07:05:00+01:00",
+    "return_at": "2027-01-31T09:40:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 175,
+    "flight_number": 1515,
+    "duration": 230,
+    "duration_to": 120,
+    "duration_back": 110
+   }
+  },
+  "PAR": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2026-12-21T06:00:00+01:00",
+    "return_at": "2027-01-08T17:00:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 182,
+    "flight_number": 1888,
+    "duration": 280,
+    "duration_to": 145,
+    "duration_back": 135
+   }
+  },
+  "PFO": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-01-11T07:00:00+01:00",
+    "return_at": "2027-01-14T19:30:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 183,
+    "flight_number": 4177,
+    "duration": 415,
+    "duration_to": 205,
+    "duration_back": 210
+   }
+  },
+  "PMI": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2026-12-22T06:05:00+01:00",
+    "return_at": "2026-12-31T10:10:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 237,
+    "flight_number": 4387,
+    "duration": 375,
+    "duration_to": 190,
+    "duration_back": 185
+   }
+  },
+  "PMO": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-01-10T18:15:00+01:00",
+    "return_at": "2027-01-15T21:20:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 139,
+    "flight_number": 4057,
+    "duration": 324,
+    "duration_to": 165,
+    "duration_back": 159
+   }
+  },
+  "POZ": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2026-12-31T20:35:00+01:00",
+    "return_at": "2027-01-01T18:20:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 410,
+    "flight_number": 3951,
+    "duration": 110,
+    "duration_to": 55,
+    "duration_back": 55
+   }
+  },
+  "PQC": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-01-21T18:55:00+01:00",
+    "return_at": "2027-02-05T13:45:00+07:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 7445,
+    "flight_number": 6591,
+    "duration": 1405,
+    "duration_to": 655,
+    "duration_back": 750
+   }
+  },
+  "PRG": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-02-26T17:35:00+01:00",
+    "return_at": "2027-03-01T19:40:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 562,
+    "flight_number": 525,
+    "duration": 155,
+    "duration_to": 80,
+    "duration_back": 75
+   }
+  },
+  "PSA": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-01-22T21:10:00+01:00",
+    "return_at": "2027-01-25T20:40:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 157,
+    "flight_number": 6147,
+    "duration": 260,
+    "duration_to": 130,
+    "duration_back": 130
+   }
+  },
+  "QSR": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-06-06T19:15:00+02:00",
+    "return_at": "2027-06-09T22:15:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 511,
+    "flight_number": 1317,
+    "duration": 285,
+    "duration_to": 145,
+    "duration_back": 140
+   }
+  },
+  "RAK": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-12T12:45:00+01:00",
+    "return_at": "2027-01-26T17:10:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 399,
+    "flight_number": 1597,
+    "duration": 575,
+    "duration_to": 290,
+    "duration_back": 285
+   }
+  },
+  "REK": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-25T20:50:00+01:00",
+    "return_at": "2027-01-28T00:55:00Z",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 489,
+    "flight_number": 1539,
+    "duration": 505,
+    "duration_to": 265,
+    "duration_back": 240
+   }
+  },
+  "RHO": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-04-17T06:05:00+02:00",
+    "return_at": "2027-04-20T14:45:00+03:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 438,
+    "flight_number": 7492,
+    "duration": 360,
+    "duration_to": 175,
+    "duration_back": 185
+   }
+  },
+  "RIX": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-02-20T15:35:00+01:00",
+    "return_at": "2027-02-22T06:05:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 648,
+    "flight_number": 781,
+    "duration": 165,
+    "duration_to": 80,
+    "duration_back": 85
+   }
+  },
+  "RMF": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-03-01T13:00:00+01:00",
+    "return_at": "2027-03-08T19:30:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 679,
+    "flight_number": 1317,
+    "duration": 570,
+    "duration_to": 280,
+    "duration_back": 290
+   }
+  },
+  "RMI": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-06-07T18:35:00+02:00",
+    "return_at": "2027-06-18T21:10:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 350,
+    "flight_number": 1321,
+    "duration": 240,
+    "duration_to": 120,
+    "duration_back": 120
+   }
+  },
+  "RMO": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-14T05:45:00+01:00",
+    "return_at": "2027-01-21T09:15:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 194,
+    "flight_number": 1421,
+    "duration": 230,
+    "duration_to": 115,
+    "duration_back": 115
+   }
+  },
+  "ROM": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-01-09T18:10:00+01:00",
+    "return_at": "2027-01-16T20:55:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 172,
+    "flight_number": 7026,
+    "duration": 275,
+    "duration_to": 140,
+    "duration_back": 135
+   }
+  },
+  "RVN": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-01-24T11:35:00+01:00",
+    "return_at": "2027-01-28T16:50:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 1217,
+    "flight_number": 477,
+    "duration": 325,
+    "duration_to": 165,
+    "duration_back": 160
+   }
+  },
+  "SCQ": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-02T05:45:00+01:00",
+    "return_at": "2027-01-05T10:10:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 394,
+    "flight_number": 1407,
+    "duration": 450,
+    "duration_to": 230,
+    "duration_back": 220
+   }
+  },
+  "SEL": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-02-01T15:15:00+01:00",
+    "return_at": "2027-02-15T12:15:00+09:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 3198,
+    "flight_number": 99,
+    "duration": 1465,
+    "duration_to": 675,
+    "duration_back": 790
+   }
+  },
+  "SFO": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-06-26T17:30:00+02:00",
+    "return_at": "2027-07-08T16:20:00-07:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 4201,
+    "flight_number": 37,
+    "duration": 1420,
+    "duration_to": 740,
+    "duration_back": 680
+   }
+  },
+  "SHA": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-11-09T15:15:00+01:00",
+    "return_at": "2027-11-24T11:20:00+08:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 3487,
+    "flight_number": 95,
+    "duration": 1495,
+    "duration_to": 670,
+    "duration_back": 825
+   }
+  },
+  "SHJ": {
+   "0": {
+    "airline": "G9",
+    "departure_at": "2027-03-04T11:45:00+01:00",
+    "return_at": "2027-03-07T07:25:00+04:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 2038,
+    "flight_number": 606,
+    "duration": 740,
+    "duration_to": 350,
+    "duration_back": 390
+   }
+  },
+  "SID": {
+   "0": {
+    "airline": "E4",
+    "departure_at": "2026-12-28T05:35:00+01:00",
+    "return_at": "2027-01-04T23:25:00-01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 2363,
+    "flight_number": 7003,
+    "duration": 940,
+    "duration_to": 485,
+    "duration_back": 455
+   }
+  },
+  "SKG": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-03-28T12:50:00+02:00",
+    "return_at": "2027-04-02T17:50:00+03:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 370,
+    "flight_number": 4389,
+    "duration": 275,
+    "duration_to": 135,
+    "duration_back": 140
+   }
+  },
+  "SKP": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-08-03T10:50:00+02:00",
+    "return_at": "2027-08-10T13:35:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 1087,
+    "flight_number": 591,
+    "duration": 245,
+    "duration_to": 125,
+    "duration_back": 120
+   }
+  },
+  "SNN": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2026-12-31T09:35:00+01:00",
+    "return_at": "2027-01-07T12:10:00Z",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 428,
+    "flight_number": 6320,
+    "duration": 370,
+    "duration_to": 190,
+    "duration_back": 180
+   }
+  },
+  "SOF": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-01-16T06:30:00+01:00",
+    "return_at": "2027-01-23T09:55:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 148,
+    "flight_number": 4035,
+    "duration": 235,
+    "duration_to": 120,
+    "duration_back": 115
+   }
+  },
+  "SPU": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-08-09T06:15:00+02:00",
+    "return_at": "2027-08-23T08:50:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 779,
+    "flight_number": 1243,
+    "duration": 225,
+    "duration_to": 115,
+    "duration_back": 110
+   }
+  },
+  "SSH": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-05T05:45:00+01:00",
+    "return_at": "2027-01-14T11:40:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 690,
+    "flight_number": 1319,
+    "duration": 525,
+    "duration_to": 260,
+    "duration_back": 265
+   }
+  },
+  "STO": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-02-26T12:55:00+01:00",
+    "return_at": "2027-02-27T20:55:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 145,
+    "flight_number": 1944,
+    "duration": 200,
+    "duration_to": 100,
+    "duration_back": 100
+   }
+  },
+  "STR": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-04-19T08:15:00+02:00",
+    "return_at": "2027-04-28T19:50:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 828,
+    "flight_number": 371,
+    "duration": 210,
+    "duration_to": 110,
+    "duration_back": 100
+   }
+  },
+  "SUF": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-06-14T06:30:00+02:00",
+    "return_at": "2027-06-23T15:45:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 612,
+    "flight_number": 1361,
+    "duration": 305,
+    "duration_to": 155,
+    "duration_back": 150
+   }
+  },
+  "SVQ": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-17T14:00:00+01:00",
+    "return_at": "2027-01-20T06:50:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 323,
+    "flight_number": 1351,
+    "duration": 465,
+    "duration_to": 235,
+    "duration_back": 230
+   }
+  },
+  "SZZ": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-01-15T13:10:00+01:00",
+    "return_at": "2027-01-17T21:10:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 377,
+    "flight_number": 3933,
+    "duration": 130,
+    "duration_to": 65,
+    "duration_back": 65
+   }
+  },
+  "TAS": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-01-27T15:50:00+01:00",
+    "return_at": "2027-02-20T03:15:00+05:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 1861,
+    "flight_number": 189,
+    "duration": 785,
+    "duration_to": 365,
+    "duration_back": 420
+   }
+  },
+  "TBS": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-03-29T22:45:00+02:00",
+    "return_at": "2027-04-07T04:10:00+04:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 819,
+    "flight_number": 725,
+    "duration": 455,
+    "duration_to": 220,
+    "duration_back": 235
+   }
+  },
+  "TCI": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-03-08T10:50:00+01:00",
+    "return_at": "2027-03-18T16:40:00Z",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 604,
+    "flight_number": 1495,
+    "duration": 700,
+    "duration_to": 365,
+    "duration_back": 335
+   }
+  },
+  "TGD": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-06-12T11:50:00+02:00",
+    "return_at": "2027-06-22T09:20:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 590,
+    "flight_number": 1249,
+    "duration": 230,
+    "duration_to": 115,
+    "duration_back": 115
+   }
+  },
+  "TIA": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-01-15T08:50:00+01:00",
+    "return_at": "2027-01-18T06:20:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 135,
+    "flight_number": 8414,
+    "duration": 260,
+    "duration_to": 130,
+    "duration_back": 130
+   }
+  },
+  "TLL": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-08T06:40:00+01:00",
+    "return_at": "2027-01-11T09:45:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 215,
+    "flight_number": 1365,
+    "duration": 200,
+    "duration_to": 100,
+    "duration_back": 100
+   }
+  },
+  "TOS": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2026-12-22T12:10:00+01:00",
+    "return_at": "2026-12-29T16:20:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 1286,
+    "flight_number": 491,
+    "duration": 375,
+    "duration_to": 190,
+    "duration_back": 185
+   }
+  },
+  "TYO": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-01-07T22:50:00+01:00",
+    "return_at": "2027-01-17T23:00:00+09:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 3544,
+    "flight_number": 79,
+    "duration": 1655,
+    "duration_to": 770,
+    "duration_back": 885
+   }
+  },
+  "VAR": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-07-10T14:10:00+02:00",
+    "return_at": "2027-08-05T17:45:00+03:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 972,
+    "flight_number": 1257,
+    "duration": 245,
+    "duration_to": 120,
+    "duration_back": 125
+   }
+  },
+  "VCE": {
+   "0": {
+    "airline": "W4",
+    "departure_at": "2027-01-10T08:40:00+01:00",
+    "return_at": "2027-01-11T06:15:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 137,
+    "flight_number": 1345,
+    "duration": 230,
+    "duration_to": 120,
+    "duration_back": 110
+   }
+  },
+  "VIE": {
+   "0": {
+    "airline": "OS",
+    "departure_at": "2027-02-06T17:00:00+01:00",
+    "return_at": "2027-02-07T13:00:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 424,
+    "flight_number": 678,
+    "duration": 155,
+    "duration_to": 80,
+    "duration_back": 75
+   }
+  },
+  "VLC": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-01-21T05:40:00+01:00",
+    "return_at": "2027-01-26T09:55:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 349,
+    "flight_number": 1337,
+    "duration": 415,
+    "duration_to": 215,
+    "duration_back": 200
+   }
+  },
+  "VNO": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-05-01T14:15:00+02:00",
+    "return_at": "2027-05-04T17:05:00+03:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 640,
+    "flight_number": 779,
+    "duration": 130,
+    "duration_to": 65,
+    "duration_back": 65
+   }
+  },
+  "WRO": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2026-12-31T07:10:00+01:00",
+    "return_at": "2027-01-03T21:30:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 217,
+    "flight_number": 3851,
+    "duration": 110,
+    "duration_to": 60,
+    "duration_back": 50
+   }
+  },
+  "YTO": {
+   "0": {
+    "airline": "LO",
+    "departure_at": "2027-01-12T17:00:00+01:00",
+    "return_at": "2027-01-31T22:35:00-05:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 2886,
+    "flight_number": 45,
+    "duration": 1085,
+    "duration_to": 575,
+    "duration_back": 510
+   }
+  },
+  "ZAD": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-05-16T17:25:00+02:00",
+    "return_at": "2027-05-22T08:45:00+02:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 350,
+    "flight_number": 5750,
+    "duration": 220,
+    "duration_to": 110,
+    "duration_back": 110
+   }
+  },
+  "ZAG": {
+   "0": {
+    "airline": "FR",
+    "departure_at": "2027-01-23T07:20:00+01:00",
+    "return_at": "2027-01-25T09:15:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 161,
+    "flight_number": 1288,
+    "duration": 200,
+    "duration_to": 100,
+    "duration_back": 100
+   }
+  },
+  "ZRH": {
+   "0": {
+    "airline": "2L",
+    "departure_at": "2027-01-06T19:45:00+01:00",
+    "return_at": "2027-01-13T17:00:00+01:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 602,
+    "flight_number": 1353,
+    "duration": 240,
+    "duration_to": 125,
+    "duration_back": 115
+   }
+  },
+  "ZTH": {
+   "0": {
+    "airline": "W6",
+    "departure_at": "2027-09-11T11:20:00+02:00",
+    "return_at": "2027-09-25T15:40:00+03:00",
+    "expires_at": "2026-12-15T21:09:15Z",
+    "price": 949,
+    "flight_number": 1231,
+    "duration": 320,
+    "duration_to": 165,
+    "duration_back": 155
+   }
+  }
+ },
+ "currency": "pln",
+ "success": true
+}

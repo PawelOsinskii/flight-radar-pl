@@ -15,7 +15,7 @@ public sealed class DemoWeb(string dir) : IWeb
     public string WizzVersion { get; set; } = "29.32.1";
     public bool WizzOldVersionFirst { get; set; }
 
-    public Task<string> Get(string url, CancellationToken ct = default)
+    public Task<string> Get(string url, IReadOnlyDictionary<string, string>? headers = null, CancellationToken ct = default)
     {
         Calls.Enqueue("GET " + url);
         foreach (var b in Broken) if (url.Contains(b)) throw new WebFailure(new Uri(url).Host, 500);
@@ -35,6 +35,11 @@ public sealed class DemoWeb(string dir) : IWeb
             return Ok($$"""<html><script>window.cfg={apiUrl:"https://be.wizzair.com/{{v}}/Api"}</script></html>""");
         }
         if (url.Contains("/Api/asset/map")) return Ok(Read("wizz-map.json"));
+        if (url.Contains("api.travelpayouts.com/v1/prices/direct?origin=WAW&")) return Ok(Read("tp-direct-waw.json"));
+        if (url.Contains("api.travelpayouts.com/v1/prices/direct")) return Ok("""{"success":true,"data":{}}""");
+        if (url.Contains("prices_for_dates?origin=WAW&destination=LIS&departure_at=2027-01&")) return Ok(Read("tp-waw-lis.json"));
+        if (url.Contains("prices_for_dates?origin=LIS&destination=WAW&departure_at=2027-01&")) return Ok(Read("tp-lis-waw.json"));
+        if (url.Contains("api.travelpayouts.com/aviasales/v3/prices_for_dates")) return Ok("""{"success":true,"data":[]}""");
         throw new InvalidOperationException("Unexpected address in a test: " + url);
     }
 

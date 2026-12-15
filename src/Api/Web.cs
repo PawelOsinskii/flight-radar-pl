@@ -7,7 +7,7 @@ namespace Api;
 /// <summary>Requests to airline websites. The interface lets tests plug in saved responses (no internet).</summary>
 public interface IWeb
 {
-    Task<string> Get(string url, CancellationToken ct = default);
+    Task<string> Get(string url, IReadOnlyDictionary<string, string>? headers = null, CancellationToken ct = default);
     Task<string> PostJson(string url, string json, IReadOnlyDictionary<string, string>? headers = null, CancellationToken ct = default);
 }
 
@@ -22,8 +22,13 @@ public sealed class Web(HttpClient http) : IWeb
     public static TimeSpan Gap { get; set; } = TimeSpan.FromMilliseconds(800);
     const string Agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
 
-    public Task<string> Get(string url, CancellationToken ct = default) =>
-        Send(() => new HttpRequestMessage(HttpMethod.Get, url), ct);
+    public Task<string> Get(string url, IReadOnlyDictionary<string, string>? headers = null, CancellationToken ct = default) =>
+        Send(() =>
+        {
+            var m = new HttpRequestMessage(HttpMethod.Get, url);
+            foreach (var (k, v) in headers ?? new Dictionary<string, string>()) m.Headers.TryAddWithoutValidation(k, v);
+            return m;
+        }, ct);
 
     public Task<string> PostJson(string url, string json, IReadOnlyDictionary<string, string>? headers = null, CancellationToken ct = default) =>
         Send(() =>

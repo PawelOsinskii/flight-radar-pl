@@ -10,6 +10,8 @@ public static class Endpoints
     static AirportDto Dto(AirportBook book, string iata) =>
         book.Find(iata) is { } a ? Dto(a) : new AirportDto(iata, iata, iata, "", 0, 0);
 
+    static bool Known(AirportBook book, Fare f) => book.Find(f.From) is not null && book.Find(f.To) is not null;
+
     static List<Airport>? City(AirportBook book, string code)
     {
         if (book.Find(code) is null) return null;
@@ -38,13 +40,14 @@ public static class Endpoints
                 ? Results.Ok(new AirportInfo(Dto(a), City(book, code)!.Select(Dto).ToList()))
                 : Error($"Nie znam lotniska {code}.", 404));
 
-        api.MapGet("/routes/{code}", async (string code, AirportBook book, Ryanair ryanair, Wizz wizz, Notes notes, TimeProvider clock) =>
+        api.MapGet("/routes/{code}", async (string code, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp, Notes notes, TimeProvider clock) =>
         {
             if (City(book, code) is not { } city) return Error($"Nie znam lotniska {code}.", 404);
             var codes = city.Select(a => a.Iata).ToHashSet();
             var links = new List<RouteLink>();
             foreach (var a in city) links.AddRange(await ryanair.Routes(a.Iata));
             links.AddRange((await wizz.Routes()).Where(r => codes.Contains(r.From)));
+            links.AddRange(await tp.Routes(code, city[0].Iata));
             var today = Today(clock);
             var destinations = links
                 .Where(l => !codes.Contains(l.To) && book.Find(l.To) is not null)
@@ -62,7 +65,7 @@ public static class Endpoints
             return Results.Ok(new RoutesResult(city.Select(Dto).ToList(), destinations, notes.All));
         });
 
-        api.MapGet("/day/{code}", async (string code, string? date, AirportBook book, Ryanair ryanair, Wizz wizz, FetchQueue queue,
+        api.MapGet("/day/{code}", async (string code, string? date, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp, FetchQueue queue,
             PriceLog log, Rates rates, Notes notes, TimeProvider clock) =>
         {
             if (City(book, code) is not { } city) return Error($"Nie znam lotniska {code}.", 404);
@@ -88,13 +91,14 @@ public static class Endpoints
                 if (month is null) { if (queue.Enqueue("W6", r.From, r.To, day)) pending++; continue; }
                 fares.AddRange(month.Where(f => f.Day == day && codes.Contains(f.From)));
             }
+            fares.AddRange((await tp.Day(code, day)).Where(f => f.Day == day && Known(book, f)));
             var map = await Mapper(book, rates, log, [Metro.Key(code)], day, day);
             var dtos = fares.DistinctBy(f => (f.Airline, f.From, f.To, f.Departure))
                 .Select(f => map.Fare(f)).OrderBy(f => f.Pln ?? decimal.MaxValue).ToList();
             return Results.Ok(new DayResult(day, city.Select(Dto).ToList(), dtos, pending, notes.All));
         });
 
-        api.MapGet("/month", async (string? from, string? to, string? month, AirportBook book, Ryanair ryanair, Wizz wizz,
+        api.MapGet("/month", async (string? from, string? to, string? month, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp,
             PriceLog log, Rates rates, Notes notes, TimeProvider clock) =>
         {
             if (from is null || to is null || City(book, from) is not { } fromCity || City(book, to) is not { } toCity)
@@ -121,6 +125,8 @@ public static class Endpoints
                 outbound.AddRange(both.Where(f => fromCodes.Contains(f.From)));
                 inbound.AddRange(both.Where(f => toCodes.Contains(f.From)));
             }
+            outbound.AddRange((await tp.Month(from, to, first)).Where(f => Known(book, f)));
+            inbound.AddRange((await tp.Month(to, from, first)).Where(f => Known(book, f)));
             var map = await Mapper(book, rates, log, [Metro.Key(from), Metro.Key(to)], first, first.AddMonths(1).AddDays(-1));
             List<FareDto> Prepare(IEnumerable<Fare> list) => list.Where(f => f.Day >= today)
                 .DistinctBy(f => (f.Airline, f.From, f.To, f.Departure)).Select(f => map.Fare(f))
@@ -128,7 +134,7 @@ public static class Endpoints
             var o = Prepare(outbound);
             var i = Prepare(inbound);
             if (o.Count == 0 && i.Count == 0)
-                notes.Add("Ryanair and Wizz Air don't fly this route directly this month.");
+                notes.Add("No direct flights found on this route this month.");
             return Results.Ok(new MonthResult(Dto(fromCity[0]), Dto(toCity[0]), first.ToString("yyyy-MM"), o, i,
                 Prices.Stats(o.Select(f => f.Pln).OfType<decimal>()), Prices.Stats(i.Select(f => f.Pln).OfType<decimal>()), 0, notes.All));
         });

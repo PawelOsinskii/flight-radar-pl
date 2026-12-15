@@ -62,7 +62,7 @@ export default function App() {
         </main>
       )}
       <footer>
-        Prices from the Ryanair and Wizz Air search, you always book on the airline's site. Price ratings come from the history saved on this computer.
+        Prices live from Ryanair and Wizz Air, other airlines from recent Aviasales searches (Travelpayouts); you always book on the airline's site. Price ratings come from the history saved on this computer.
         · <a href="https://github.com/PawelOsinskii/flight-radar-pl">source on GitHub</a>
       </footer>
     </div>

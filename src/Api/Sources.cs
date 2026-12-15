@@ -262,3 +262,51 @@ public sealed class FetchWorker(FetchQueue queue, IServiceScopeFactory scopes, I
         }
     }
 }
+
+/// <summary>The Travelpayouts API token (user-secrets "Travelpayouts:Token"). Empty – other airlines are skipped.</summary>
+public sealed record TravelpayoutsToken(string? Value);
+
+/// <summary>
+/// Other airlines (LOT, TAP, Norwegian…) from the Travelpayouts (Aviasales) Data API: the cheapest direct flight per day seen in
+/// Aviasales searches. Ryanair and Wizz Air are skipped here – their prices come live from their own sites.
+/// </summary>
+public sealed class Travelpayouts(CacheStore cache, IWeb web, PriceLog log, Notes notes, TravelpayoutsToken token)
+{
+    const string Api = "https://api.travelpayouts.com";
+    public bool Enabled => !string.IsNullOrWhiteSpace(token.Value);
+    static bool Other(string airline) => !Airlines.IsRyanair(airline) && !Airlines.IsWizz(airline);
+    static string D(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    /// <summary>Destinations with a direct flight from the city (other airlines only). From – the airport shown for the city.</summary>
+    public async Task<List<RouteLink>> Routes(string iata, string shownFrom)
+    {
+        if (!Enabled) return [];
+        var city = TravelpayoutsJson.City(iata);
+        var hit = await Load($"tp:direct:{city}", TimeSpan.FromHours(24), $"{Api}/v1/prices/direct?origin={city}&destination=-&currency=pln");
+        return hit is null ? [] : TravelpayoutsJson.Direct(hit.Body, shownFrom).Where(r => Other(r.Airline)).ToList();
+    }
+
+    public Task<List<Fare>> Day(string iata, DateOnly day) =>
+        Prices($"tp:day:{TravelpayoutsJson.City(iata)}:{D(day)}", $"origin={TravelpayoutsJson.City(iata)}&departure_at={D(day)}");
+
+    public Task<List<Fare>> Month(string from, string to, DateOnly month) =>
+        Prices($"tp:month:{TravelpayoutsJson.City(from)}:{TravelpayoutsJson.City(to)}:{month:yyyy-MM}",
+            $"origin={TravelpayoutsJson.City(from)}&destination={TravelpayoutsJson.City(to)}&departure_at={month.ToString("yyyy-MM", CultureInfo.InvariantCulture)}");
+
+    async Task<List<Fare>> Prices(string key, string query)
+    {
+        if (!Enabled) return [];
+        var hit = await Load(key, TimeSpan.FromHours(6), $"{Api}/aviasales/v3/prices_for_dates?{query}&direct=true&one_way=true&currency=pln&sorting=price&limit=1000");
+        if (hit is null) return [];
+        var fares = TravelpayoutsJson.Prices(hit.Body, "PLN", new DateTimeOffset(hit.FetchedAtUtc, TimeSpan.Zero)).Where(f => Other(f.Airline)).ToList();
+        if (hit.Fresh) await log.Save(fares, hit.FetchedAtUtc);
+        return fares;
+    }
+
+    async Task<CacheStore.Hit?> Load(string key, TimeSpan ttl, string url)
+    {
+        // the token goes in a header, so it never ends up in URLs, logs or the cache
+        try { return await cache.GetOrLoad(key, ttl, () => web.Get(url, new Dictionary<string, string> { ["X-Access-Token"] = token.Value! })); }
+        catch (Exception e) { notes.Add("Travelpayouts is not responding – no prices from other airlines.", e); return null; }
+    }
+}
