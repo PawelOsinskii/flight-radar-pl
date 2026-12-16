@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -297,5 +298,24 @@ public class ApiTests
         Assert.All(any.GetProperty("destinations").EnumerateArray(), x => Assert.Equal(JsonValueKind.Null, x.GetProperty("inMonth").ValueKind));
         Assert.Equal("Give the month as yyyy-mm.", await Error(c, "/api/routes/WAW?month=jan"));
         Assert.Equal("Pick a month from now to a year ahead.", await Error(c, "/api/routes/WAW?month=2026-10"));
+    }
+
+    [Fact]
+    public async Task Same_answer_saved_twice_at_once_keeps_later_saves_working()
+    {
+        using var f = new ApiFactory();
+        using var scope = f.Services.CreateScope();
+        var cache = scope.ServiceProvider.GetRequiredService<Api.CacheStore>();
+        // another scope (like the background worker) saves the key while this one is still loading it
+        var hit = await cache.GetOrLoad("race", TimeSpan.FromHours(1), async () =>
+        {
+            using var other = f.Services.CreateScope();
+            await other.ServiceProvider.GetRequiredService<Api.CacheStore>().GetOrLoad("race", TimeSpan.FromHours(1), () => Task.FromResult("first"));
+            return "second";
+        });
+        Assert.Equal("second", hit.Body);
+        var db = scope.ServiceProvider.GetRequiredService<Api.Db>();
+        db.Prices.Add(new Api.PriceRow { Airline = "FR", FromKey = "WAW", ToKey = "BCN", Day = new DateOnly(2027, 1, 16), Pln = 100, ObservedAtUtc = DateTime.UtcNow });
+        await db.SaveChangesAsync();   // used to fail with "UNIQUE constraint failed: Cache.Key"
     }
 }

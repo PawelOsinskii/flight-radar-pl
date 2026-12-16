@@ -15,10 +15,17 @@ public sealed class CacheStore(Db db, TimeProvider clock)
         try
         {
             var body = await load();
-            if (entry is null) db.Cache.Add(entry = new CacheEntry { Key = key });
-            entry.Body = body;
+            var added = entry is null;
+            if (added) db.Cache.Add(entry = new CacheEntry { Key = key });
+            entry!.Body = body;
             entry.FetchedAtUtc = now;
-            await db.SaveChangesAsync();
+            try { await db.SaveChangesAsync(); }
+            catch (DbUpdateException) when (added)
+            {
+                // the background worker saved the same answer a moment earlier – keep its copy, and don't leave
+                // the failed insert tracked, or every later save of this request would fail too
+                db.Entry(entry).State = EntityState.Detached;
+            }
             return new Hit(body, true, now);
         }
         catch when (entry is not null)
