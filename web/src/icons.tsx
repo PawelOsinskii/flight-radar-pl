@@ -33,3 +33,28 @@ export const Tag = (p: P) => <Svg {...p}><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 
 export const Close = (p: P) => <Svg {...p}><path d="M6 6l12 12M18 6 6 18" /></Svg>
 export const Filter = (p: P) => <Svg {...p}><path d="M3 5h18l-7 8v6l-4 2v-8z" /></Svg>
 export const Hourglass = (p: P) => <Svg {...p}><path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9" /></Svg>
+
+/** A classic black-and-white football (fixed colours, also on the white selected tab). */
+export const SoccerBall = ({ size = 24 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="soccer-ball">
+    <defs>
+      <radialGradient id="ball-shade" cx="0.38" cy="0.32" r="0.75">
+        <stop offset="0" stopColor="#ffffff" /><stop offset="0.7" stopColor="#eef1f5" /><stop offset="1" stopColor="#b9c2cf" />
+      </radialGradient>
+      <clipPath id="ball-clip"><circle cx="32" cy="32" r="29" /></clipPath>
+    </defs>
+    <circle cx="32" cy="32" r="29" fill="url(#ball-shade)" />
+    <g clipPath="url(#ball-clip)" fill="#1f2937">
+      <polygon points="32,21 42.5,28.6 38.5,41 25.5,41 21.5,28.6" />
+      <polygon points="32,1 41,6 38,13 26,13 23,6" />
+      <polygon points="59,22 64,33 58,40 51,35 52,24" />
+      <polygon points="46,58 38,64 31,61 35,53 44,51" />
+      <polygon points="18,58 26,64 33,61 29,53 20,51" />
+      <polygon points="5,22 0,33 6,40 13,35 12,24" />
+    </g>
+    <g stroke="#1f2937" strokeWidth="1.6" fill="none" clipPath="url(#ball-clip)">
+      <path d="M32 21V13M42.5 28.6 52 24M38.5 41 44 51M25.5 41 20 51M21.5 28.6 12 24" />
+    </g>
+    <circle cx="32" cy="32" r="29" fill="none" stroke="#1f2937" strokeWidth="1.6" />
+  </svg>
+)

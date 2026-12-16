@@ -48,7 +48,8 @@ label { font-size: 0.9rem; }
 .origin label { color: var(--hero-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.75rem; }
 .origin small { color: var(--hero-muted); }
 .origin .picker-field { background: #fff; color: #0f1b2d; }
-.modes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; }
+.modes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.6rem; }
+@media (max-width: 1100px) { .modes { grid-template-columns: repeat(3, 1fr); } }
 .mode { display: flex; align-items: center; gap: 0.7rem; text-align: left; padding: 0.75rem 0.9rem; border-radius: 14px;
   border: 1px solid rgb(255 255 255 / 0.12); background: rgb(255 255 255 / 0.06); color: var(--hero-text); transition: background 0.15s, transform 0.15s; }
 .mode:hover { background: rgb(255 255 255 / 0.12); }
@@ -246,3 +247,23 @@ footer { max-width: 1200px; margin: 1rem auto 2rem; padding: 0 1rem; font-size: 
 .section-title { font-size: 1.1rem; margin: 1.2rem 0 0.3rem; }
 .small { font-size: 0.85rem; }
 @media (max-width: 600px) { .near { flex-wrap: wrap; } }
+
+/* "Back to Explore" above the route calendar */
+.view { display: grid; gap: 0.9rem; }
+.view[hidden] { display: none; }
+.btn.back { justify-self: start; font-weight: 600; }
+
+/* Fly to a match: a football pitch in the header */
+.hero.pitch {
+  background:
+    radial-gradient(circle at 50% 50%, transparent 0 68px, rgb(255 255 255 / 0.22) 68px 70px, transparent 70px),
+    linear-gradient(90deg, transparent calc(50% - 1px), rgb(255 255 255 / 0.22) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
+    repeating-linear-gradient(90deg, #14532d 0 80px, #166534 80px 160px),
+    #14532d;
+}
+.hero.pitch::after { content: none; }
+.hero.pitch .mode { background: rgb(5 46 22 / 0.55); border-color: rgb(255 255 255 / 0.18); }
+.hero.pitch .mode[aria-selected="true"] { background: #fff; }
+.hero.pitch .logo { background: #f97316; }
+.soccer-ball { flex: none; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35)); }
+.mode .soccer-ball { margin: -2px 0; }

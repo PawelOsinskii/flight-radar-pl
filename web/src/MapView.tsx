@@ -42,7 +42,10 @@ export function MapView({ origins, points, height = 460 }: { origins: Airport[];
     }).addTo(m)
     layer.current = L.layerGroup().addTo(m)
     map.current = m
-    return () => { m.remove(); map.current = null }
+    // a view kept in the page while another tab is shown has no size – redraw when it is shown again
+    const seen = new ResizeObserver(() => m.invalidateSize())
+    seen.observe(el.current!)
+    return () => { seen.disconnect(); m.remove(); map.current = null }
   }, [])
 
   useEffect(() => {

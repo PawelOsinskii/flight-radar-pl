@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AirportPicker, originText } from './AirportPicker'
 import { api } from './api'
 import { setToday } from './format'
 import { DayView } from './DayView'
-import { Ball, Calendar, Chart, Globe, Plane, Suitcase } from './icons'
+import { Back, Calendar, Chart, Globe, Plane, SoccerBall, Suitcase } from './icons'
 import { MatchView } from './MatchView'
 import { RoutesView } from './RoutesView'
 import { RouteView } from './RouteView'
@@ -13,10 +13,10 @@ import type { Airport, Origin } from './types'
 type Tab = 'routes' | 'day' | 'trip' | 'route' | 'match'
 const TABS: { id: Tab; icon: React.ReactNode; title: string; text: string }[] = [
   { id: 'routes', icon: <Globe size={26} />, title: 'Explore', text: 'Where can I fly direct?' },
+  { id: 'match', icon: <SoccerBall size={30} />, title: 'Fly to a match', text: 'Land before kickoff' },
   { id: 'day', icon: <Calendar size={26} />, title: 'One day', text: 'Every flight on a date' },
   { id: 'trip', icon: <Suitcase size={26} />, title: 'Trip', text: 'There and back, any dates' },
   { id: 'route', icon: <Chart size={26} />, title: 'Route prices', text: 'A month of prices' },
-  { id: 'match', icon: <Ball size={26} />, title: 'Fly to a match', text: 'Land before kickoff' },
 ]
 
 const saved = (): { code: string; only: boolean } => {
@@ -47,12 +47,30 @@ export default function App() {
     load(s.code, s.only).catch(() => load('WAW', false)).catch(e => setError(e.message))
   }, [load])
 
-  const showPrices = useCallback((to: Airport) => { setDest(to); setTab('route'); window.scrollTo({ top: 0, behavior: 'smooth' }) }, [])
+  // "← Back": from Route prices to the view the destination was picked in, with its filters and scroll position
+  const [cameFrom, setCameFrom] = useState<Tab | null>(null)
+  const [visited, setVisited] = useState<Tab[]>(['routes'])
+  const scrolls = useRef<Partial<Record<Tab, number>>>({})
+  const open = useCallback((t: Tab) => { setTab(t); setVisited(v => (v.includes(t) ? v : [...v, t])) }, [])
+  const tabRef = useRef(tab)
+  tabRef.current = tab
+  const showPrices = useCallback((to: Airport) => {
+    scrolls.current[tabRef.current] = window.scrollY
+    setCameFrom(tabRef.current)
+    setDest(to); open('route'); window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [open])
+  const back = () => {
+    if (!cameFrom) return
+    open(cameFrom); setCameFrom(null)
+    const y = scrolls.current[cameFrom] ?? 0
+    requestAnimationFrame(() => window.scrollTo({ top: y }))
+  }
+  const cameFromTitle = TABS.find(t => t.id === cameFrom)?.title
   const airports = origin?.only ? [origin.airport] : cityAirports
 
   return (
     <div className="page">
-      <header className="hero">
+      <header className={`hero ${tab === 'match' ? 'pitch' : ''}`}>
         <div className="hero-inner">
           <div className="brand">
             <span className="logo"><Plane size={28} /></span>
@@ -67,7 +85,7 @@ export default function App() {
           </div>
           <nav className="modes" role="tablist" aria-label="What to search">
             {TABS.map(t => (
-              <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className="mode" onClick={() => setTab(t.id)}>
+              <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className="mode" onClick={() => { open(t.id); setCameFrom(null) }}>
                 {t.icon}
                 <span><b>{t.title}</b><small>{t.text}</small></span>
               </button>
@@ -80,11 +98,17 @@ export default function App() {
         {demo && <p className="note">Demo mode: saved prices for January 2027 (most data from Warsaw: 16 Jan, the weekend of 15–18 Jan, the Barcelona and Lisbon routes; Fly to a match: Inter – Juventus on 10 Jan).</p>}
         {origin && ready && (
           <>
-            {tab === 'routes' && <RoutesView origin={origin} onPrices={showPrices} />}
-            {tab === 'day' && <DayView origin={origin} onPrices={showPrices} />}
-            {tab === 'trip' && <TripView origin={origin} onPrices={showPrices} />}
-            {tab === 'match' && <MatchView origin={origin} />}
-            {tab === 'route' && <RouteView origin={origin} dest={dest} setDest={setDest} setOrigin={setOrigin} />}
+            {/* views stay in the page once opened (hidden), so going back keeps their filters and results */}
+            {visited.includes('routes') && <div className="view" hidden={tab !== 'routes'}><RoutesView origin={origin} onPrices={showPrices} /></div>}
+            {visited.includes('day') && <div className="view" hidden={tab !== 'day'}><DayView origin={origin} onPrices={showPrices} /></div>}
+            {visited.includes('trip') && <div className="view" hidden={tab !== 'trip'}><TripView origin={origin} onPrices={showPrices} /></div>}
+            {visited.includes('match') && <div className="view" hidden={tab !== 'match'}><MatchView origin={origin} /></div>}
+            {tab === 'route' && (
+              <div className="view">
+                {cameFrom && <button type="button" className="btn back" onClick={back}><Back size={16} /> Back to {cameFromTitle}</button>}
+                <RouteView origin={origin} dest={dest} setDest={setDest} setOrigin={setOrigin} />
+              </div>
+            )}
           </>
         )}
       </main>
