@@ -39,9 +39,9 @@ export type NearAirport = { airport: Airport; km: number; marginMinutes: number;
 export type Journey = { legs: Fare[]; near: Airport; km: number; pln: number; direct: boolean }
 export type MatchTrip = { out: Journey; back: Journey; totalPln: number }
 export type MatchResult = {
-  kickoffLocal: string; kickoffUtc: string; home: Airport[]; near: NearAirport[]; there: Journey[]; back: Journey[]; trips: MatchTrip[]
+  kickoffLocal: string; kickoffUtc: string; home: Airport[]; returnTo: Airport[]; sameCity: boolean; near: NearAirport[]; there: Journey[]; back: Journey[]; trips: MatchTrip[]
   changes: boolean; pending: number; notes: string[]
 }
 export type TransitInfo = { minutes: number; changes: number; lines: string[]; departLocal: string; arriveLocal: string; typical: boolean }
 /** Where the match is and when: the stadium (a club's ground or any city) and the local kickoff "yyyy-mm-ddThh:mm". */
-export type MatchQuery = { lat: number; lon: number; country: string; kickoff: string; from: string; radius: number; changes: boolean; before: number; after: number }
+export type MatchQuery = { lat: number; lon: number; country: string; kickoff: string; out: import('./Places').Side; back: import('./Places').Side; radius: number; changes: boolean; before: number; after: number }

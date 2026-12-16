@@ -11,6 +11,7 @@ public class MatchTests
         A("WMI", "Warsaw", "PL", 52.4511, 20.6518), A("WAW", "Warsaw", "PL", 52.1657, 20.9671), A("KTW", "Katowice", "PL", 50.4743, 19.0800),
         A("BGY", "Bergamo", "IT", 45.6739, 9.7042), A("LIN", "Milan", "IT", 45.4451, 9.2767), A("MXP", "Milan", "IT", 45.6306, 8.7281),
         A("SJJ", "Sarajevo", "BA", 43.8246, 18.3315), A("STN", "London", "GB", 51.8850, 0.2350),
+        A("LCJ", "Lodz", "PL", 51.7219, 19.3981), A("LUZ", "Lublin", "PL", 51.2403, 22.7136), A("KRK", "Krakow", "PL", 50.0777, 19.7848),
         A("MST", "Maastricht", "NL", 50.9117, 5.7701), A("CGN", "Cologne", "DE", 50.8659, 7.1427), A("CRL", "Charleroi", "BE", 50.4592, 4.4538),
     ]);
 
@@ -161,6 +162,66 @@ public class MatchTests
         var trips = MatchTravel.Trips(MatchTravel.There(SanSiro, fares, home, near, Book, Pln), MatchTravel.Back(SanSiro, fares, home, near, Book, Pln));
         var t = Assert.Single(trips);   // Katowice has no way back
         Assert.Equal(150m + 120m, t.TotalPln);
+    }
+
+    [Fact]
+    public void Back_to_another_city_pairs_the_cheapest_ways_there_and_back()
+    {
+        var near = Near(SanSiro, 100);
+        var fares = new[]
+        {
+            F("WMI", "BGY", "2027-01-10T06:00", "2027-01-10T08:00", 100),
+            F("KRK", "BGY", "2027-01-10T06:00", "2027-01-10T08:00", 200),
+            F("BGY", "KRK", "2027-01-11T10:00", "2027-01-11T12:00", 50),
+        };
+        var there = MatchTravel.There(SanSiro, fares, new HashSet<string> { "WMI", "KRK" }, near, Book, Pln);
+        var back = MatchTravel.Back(SanSiro, fares, new HashSet<string> { "WMI", "KRK" }, near, Book, Pln);
+        // back to the same city: only Kraków has both ways
+        Assert.Equal([250m], MatchTravel.Trips(there, back).Select(t => t.TotalPln));
+        // any city back: out of Warsaw (Modlin), back to Kraków is the cheapest
+        var any = MatchTravel.Trips(there, back, sameCity: false);
+        Assert.Equal([150m, 250m], any.Select(t => t.TotalPln));
+        Assert.Equal(("WMI", "KRK"), (any[0].Out.First.From, any[0].Back.Last.To));
+    }
+
+    [Fact]
+    public void Around_a_city_adds_the_airline_airports_within_the_distance()
+    {
+        var waw = new List<Airport> { Book.Find("WAW")!, Book.Find("WMI")! };
+        Assert.Equal(["WAW", "WMI"], MatchTravel.Around(Book, waw, 0).Select(a => a.Iata));
+        var wide = MatchTravel.Around(Book, waw, 200).Select(a => a.Iata).ToList();
+        Assert.Contains("LCJ", wide);          // Łódź ~120 km
+        Assert.Contains("LUZ", wide);          // Lublin ~150 km
+        Assert.DoesNotContain("KRK", wide);    // Kraków ~250 km
+    }
+
+    [Fact]
+    public void Airports_across_the_sea_are_not_near_the_stadium()
+    {
+        var book = new AirportBook([
+            A("VLC", "Valencia", "ES", 39.4893, -0.4816), A("ALC", "Alicante", "ES", 38.2822, -0.5582), A("IBZ", "Ibiza", "ES", 38.8729, 1.3731),
+            A("LIL", "Lille", "FR", 50.5633, 3.0869), A("CRL", "Charleroi", "BE", 50.4592, 4.4538), A("LGW", "London", "GB", 51.1481, -0.1903),
+            A("PMI", "Palma", "ES", 39.5517, 2.7388),
+        ]);
+        string[] Near(double lat, double lon) => MatchTravel.NearStadium(book, lat, lon, 250).Select(x => x.Airport.Iata).ToArray();
+        Assert.Equal(["VLC", "ALC"], Near(39.4747, -0.3583));          // Mestalla: Ibiza (~160 km) is an island
+        Assert.Equal(["LIL", "CRL"], Near(50.6119, 3.1305));           // Lille: London Gatwick (~210 km) is across the Channel
+        Assert.Equal(["PMI"], Near(39.5900, 2.6300));                  // a stadium on Mallorca: only Mallorca
+    }
+
+    [Fact]
+    public void A_connection_home_must_arrive_by_the_chosen_day()
+    {
+        var near = Near(SanSiro, 100);
+        var home = new HashSet<string> { "WMI" };
+        var firsts = new[] { F("BGY", "STN", "2027-01-11T07:00", "2027-01-11T08:00", 30) };
+        var seconds = new[]
+        {
+            F("STN", "WMI", "2027-01-11T12:00", "2027-01-11T15:30", 40),   // same day – fine
+            F("STN", "WMI", "2027-01-12T09:00", "2027-01-12T12:30", 20),   // the day after that – too late for "1 day after"
+        };
+        var back = MatchTravel.Back(SanSiro, [], home, near, Book, Pln, firsts, seconds, daysAfter: 1);
+        Assert.Equal([70m], back.Select(j => j.Pln));
     }
 
     [Fact]

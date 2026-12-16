@@ -56,6 +56,27 @@ public class MatchApiTests
     }
 
     [Fact]
+    public async Task Flying_out_of_one_place_and_back_to_another()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        // out of Modlin only, back to Chopin only: Modlin's flights there stay, nothing comes back to Chopin
+        var j = await UntilReady(c, $"/api/match/flights?{SanSiro}&fromCity=WMI&fromOnly=true&toCity=WAW&toOnly=true&radius=100&changes=no");
+        Assert.False(j.GetProperty("sameCity").GetBoolean());
+        Assert.Equal(["WAW"], j.GetProperty("returnTo").EnumerateArray().Select(a => a.GetProperty("iata").GetString()));
+        Assert.NotEmpty(j.GetProperty("there").EnumerateArray());
+        Assert.Empty(j.GetProperty("back").EnumerateArray());
+        Assert.Empty(j.GetProperty("trips").EnumerateArray());
+
+        // Warsaw ± 200 km: Łódź and Lublin fly too
+        var wide = await UntilReady(c, $"/api/match/flights?{SanSiro}&fromCity=WAW&fromKm=200&radius=100&changes=no");
+        var home = wide.GetProperty("home").EnumerateArray().Select(a => a.GetProperty("iata").GetString()).ToList();
+        Assert.Contains("LCJ", home);
+        Assert.Contains("WMI", home);
+        Assert.True(wide.GetProperty("sameCity").GetBoolean());
+    }
+
+    [Fact]
     public async Task Leaving_home_on_match_day_drops_earlier_flights_and_trips()
     {
         using var f = new ApiFactory();

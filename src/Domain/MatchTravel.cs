@@ -84,6 +84,21 @@ public static class MatchTravel
             .Where(x => x.Km <= radiusKm)
             .OrderBy(x => x.Km).ToList();
 
+    /// <summary>Airline airports near the stadium on the same land – no island across the sea, no Britain from the continent.</summary>
+    public static List<(Airport Airport, double Km)> NearStadium(AirportBook book, double lat, double lon, double radiusKm)
+    {
+        var land = Islands.At(book, lat, lon);
+        return Nearby(book, lat, lon, radiusKm).Where(x => Islands.Of(x.Airport) == land).ToList();
+    }
+
+    /// <summary>A city's airports and – with km > 0 – every airline airport within that distance of it (e.g. Warsaw ± 300 km).</summary>
+    public static List<Airport> Around(AirportBook book, IReadOnlyList<Airport> city, double km)
+    {
+        if (city.Count == 0 || km <= 0) return city.ToList();
+        var c = city[0];
+        return city.Concat(Nearby(book, c.Lat, c.Lon, km).Select(x => x.Airport)).DistinctBy(a => a.Iata).ToList();
+    }
+
     /// <summary>Arrival time, or an estimate from the distance when the airline doesn't give it (30 min + 800 km/h).</summary>
     public static DateTime ArrivalLocal(Fare f, AirportBook book)
     {
@@ -149,12 +164,13 @@ public static class MatchTravel
     {
         var hi = Zones.ToLocal(m.KickoffUtc, m.Country).Date.AddDays(Math.Clamp(daysAfter, 0, DaysAfter) + 1);
         bool After(Fare f) => near.TryGetValue(f.From, out var n) && Utc(f.Departure, f.From, book) >= LeaveFrom(m, n.Km) && f.Departure < hi;
+        // a connection must reach home by the chosen day as well, not only leave by it
         var list = new List<Journey>();
         foreach (var f in fares.Where(f => home.Contains(f.To) && After(f)))
             if (pln(f) is { } p) list.Add(new Journey([f], near[f.From].Airport, near[f.From].Km, p));
         if (firsts is not null && seconds is not null)
         {
-            var second = seconds.Where(f => home.Contains(f.To)).ToList();
+            var second = seconds.Where(f => home.Contains(f.To) && f.Departure < hi).ToList();
             foreach (var a in firsts.Where(After))
             {
                 if (pln(a) is not { } pa) continue;
@@ -179,8 +195,18 @@ public static class MatchTravel
     /// The cheapest way there and back for every home city (the return may use another airport near the stadium
     /// and another airport of the home city), cheapest trip first.
     /// </summary>
-    public static List<MatchTrip> Trips(IEnumerable<Journey> there, IEnumerable<Journey> back)
+    /// <summary>
+    /// Trips there and back. sameCity: back to the city you left from (cheapest way there and back per city);
+    /// otherwise the cheapest pairs of any way there with any way back (e.g. out of Warsaw, back to Kraków).
+    /// </summary>
+    public static List<MatchTrip> Trips(IEnumerable<Journey> there, IEnumerable<Journey> back, bool sameCity = true, int limit = 15)
     {
+        if (!sameCity)
+        {
+            var outs = there.GroupBy(j => Metro.Key(j.First.From)).Select(g => g.MinBy(j => j.Pln)!).OrderBy(j => j.Pln).Take(limit);
+            var ins = back.GroupBy(j => Metro.Key(j.Last.To)).Select(g => g.MinBy(j => j.Pln)!).OrderBy(j => j.Pln).Take(limit).ToList();
+            return outs.SelectMany(o => ins.Select(b => new MatchTrip(o, b, o.Pln + b.Pln))).OrderBy(t => t.TotalPln).Take(limit).ToList();
+        }
         var backs = back.GroupBy(j => Metro.Key(j.Last.To)).ToDictionary(g => g.Key, g => g.MinBy(j => j.Pln)!);
         return there.GroupBy(j => Metro.Key(j.First.From))
             .Select(g => g.MinBy(j => j.Pln)!)
@@ -194,7 +220,7 @@ public static class MatchTravel
     /// at most `limit`, the ones with the shortest detour first. Home and near airports are never hubs.
     /// </summary>
     public static List<string> Hubs(IEnumerable<RouteLink> fromHome, IEnumerable<RouteLink> toNear, AirportBook book,
-        ISet<string> home, IReadOnlyDictionary<string, (Airport Airport, double Km)> near, int limit = 6)
+        ISet<string> home, IReadOnlyDictionary<string, (Airport Airport, double Km)> near, int limit = 10)
     {
         var reach = fromHome.Where(r => home.Contains(r.From)).GroupBy(r => r.To).ToDictionary(g => g.Key, g => g.Select(r => r.From).ToList());
         var onward = toNear.Where(r => near.ContainsKey(r.To)).GroupBy(r => r.From).ToDictionary(g => g.Key, g => g.Select(r => r.To).ToList());

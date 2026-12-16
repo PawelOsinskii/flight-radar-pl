@@ -5,6 +5,7 @@ import { Airline, CompareLinks, linkLabel } from './FareRow'
 import { country, day, isoDate, longDay, pln, time, today } from './format'
 import { Flag } from './Flag'
 import { Pass, PassRoute } from './Pass'
+import { parseSide, PlacePicker, sideText, type Side } from './Places'
 import { useStored } from './Filters'
 import { Ball, Calendar, Clock, External, Hourglass, Landing, Pin, TakeOff } from './icons'
 import type { Fare, Fixture, Journey, MatchQuery, NearAirport, Origin, Team, TransitInfo } from './types'
@@ -33,7 +34,12 @@ export function MatchView({ origin }: { origin: Origin }) {
   const [place, setPlace] = useState<Origin | null>(null)
   const [date, setDate] = useState('')
   const [kick, setKick] = useState('20:00')
-  const [from, setFrom] = useStored<string>('match-from', 'PL')
+  const [outText, setOutText] = useStored<string>('match-from', 'PL')
+  const [backText, setBackText] = useStored<string>('match-back', '{"kind":"same"}')
+  const out = parseSide(outText, { kind: 'country', cc: 'PL' })
+  const back = parseSide(backText, { kind: 'same' })
+  const setOut = (s: Side) => setOutText(JSON.stringify(s))
+  const setBack = (s: Side) => setBackText(JSON.stringify(s))
   const [radiusText, setRadius] = useStored<string>('match-radius', '250')
   const radius = Number(radiusText) || 250
   const [beforeText, setBefore] = useStored<string>('match-before', '2')
@@ -85,7 +91,7 @@ export function MatchView({ origin }: { origin: Origin }) {
     : team ? { lat: team.lat, lon: team.lon, country: team.country, name: team.venue ?? team.name } : null
 
   const q: MatchQuery | null = venue && date && kick
-    ? { lat: venue.lat, lon: venue.lon, country: venue.country.split('-')[0], kickoff: `${date}T${kick}`, from, radius, changes, before, after }
+    ? { lat: venue.lat, lon: venue.lon, country: venue.country.split('-')[0], kickoff: `${date}T${kick}`, out, back, radius, changes, before, after }
     : null
   const key = q ? JSON.stringify(q) : null
   const { data, error, loading } = usePolling(key, () => api.match(q!))
@@ -93,7 +99,7 @@ export function MatchView({ origin }: { origin: Origin }) {
   const used = new Set((data ? [...data.there, ...data.back] : []).map(j => j.near.iata))
   const mainNear = (data?.near ?? []).filter((n, i) => used.has(n.airport.iata) || i < 3)
   const otherNear = (data?.near ?? []).filter(n => !mainNear.includes(n))
-  const fromLabel = from.length === 3 ? `${origin.airport.city} only` : country(from)
+  const fromLabel = sideText(out) + (back.kind === 'same' ? '' : `, back to ${sideText(back)}`)
 
   return (
     <>
@@ -153,12 +159,9 @@ export function MatchView({ origin }: { origin: Origin }) {
       )}
 
       <div className="search-row">
-        <label className="field"><span><TakeOff size={16} /> Flying from</span>
-          <select value={from} onChange={e => setFrom(e.target.value)} aria-label="Flying from (country)">
-            <option value={origin.airport.iata}>{origin.airport.city} only</option>
-            {homeCountries.map(c => <option key={c} value={c}>{country(c)} – all airports</option>)}
-          </select>
-        </label>
+        <PlacePicker label="Fly out of" value={out.kind === 'same' ? { kind: 'country', cc: 'PL' } : out} onChange={setOut}
+          countries={homeCountries} home={origin.airport} />
+        <PlacePicker label="Fly back to" value={back} onChange={setBack} countries={homeCountries} home={origin.airport} back />
         <label className="field"><span><Pin size={16} /> Airports up to</span>
           <select value={radius} onChange={e => setRadius(e.target.value)} aria-label="Airports up to">
             <option value={100}>100 km from the stadium</option><option value={250}>250 km from the stadium</option><option value={500}>500 km from the stadium</option>
@@ -213,7 +216,7 @@ export function MatchView({ origin }: { origin: Origin }) {
                 {data.trips.map(t => (
                   <Pass key={t.out.legs[0].from.iata + t.out.legs[0].departure} tone="trip" label={`From ${t.out.legs[0].from.city}`}
                     main={<>
-                      <div className="pass-head"><span>From {t.out.legs[0].from.city}</span><span className="muted">to {t.out.near.city} · back from {t.back.near.city}</span></div>
+                      <div className="pass-head"><span>From {t.out.legs[0].from.city}</span><span className="muted">to {t.out.near.city} · back from {t.back.near.city}{t.back.legs.at(-1)!.to.city !== t.out.legs[0].from.city ? ` to ${t.back.legs.at(-1)!.to.city}` : ''}</span></div>
                       <PassRoute from={t.out.legs[0].from} to={t.out.near} />
                       <JourneyLegs j={t.out} icon={<TakeOff size={16} />} />
                       <JourneyLegs j={t.back} icon={<Landing size={16} />} />

@@ -176,7 +176,7 @@ test('fly to a match: a club, one of its fixtures, airports near the stadium, bu
   await fixtures.getByRole('button', { name: /Internazionale – Juventus/ }).click()
   await expect(page.getByLabel('Match day')).toHaveValue('2027-01-10')
   await expect(page.getByLabel('Kickoff')).toHaveValue('20:45')
-  await expect(page.getByLabel('Flying from (country)')).toHaveValue('PL')
+  await expect(page.getByLabel('Fly out of', { exact: true })).toHaveValue('PL')
 
   const near = page.getByRole('region', { name: 'Airports near the stadium' })
   const bgy = near.locator('li').filter({ hasText: '(BGY)' })
@@ -189,6 +189,24 @@ test('fly to a match: a club, one of its fixtures, airports near the stadium, bu
   await expect(there).not.toContainText('Mon 11 Jan')
   await expect(page.getByRole('region', { name: /Getting back/ })).toContainText('Mon 11 Jan 15:05')
   await expect(page.getByRole('region', { name: 'Cheapest trips' }).locator('li').first()).toContainText('From Warsaw')
+})
+
+test('fly to a match: out of one city ± km, back to a typed city', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('tab', { name: /Fly to a match/ }).click()
+  await page.getByLabel('Team country').selectOption({ label: 'Italy' })
+  await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
+  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Internazionale – Juventus/ }).click()
+
+  await page.getByLabel('Fly out of', { exact: true }).selectOption('city')
+  await expect(page.getByRole('combobox', { name: 'Fly out of: city or airport' })).toHaveValue(/Warsaw/)
+  await page.getByLabel('Fly out of: around it').selectOption('200')
+  await page.getByLabel('Fly back to', { exact: true }).selectOption('city')
+  const backTo = page.getByRole('combobox', { name: 'Fly back to: city or airport' })
+  await backTo.fill('Krak')
+  await page.getByRole('option', { name: /Krakow \(KRK\)/ }).click()
+  await expect(page.getByText(/flying from Warsaw ± 200 km, back to Krakow/)).toBeVisible()
+  await expect(page.getByRole('region', { name: /Getting there/ })).toContainText('WMI → BGY')
 })
 
 test('fly to a match: the club list is fetched again when the server did not answer the first time', async ({ page }) => {
