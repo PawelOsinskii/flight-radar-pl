@@ -91,7 +91,7 @@ public static partial class Endpoints
             var retSet = ret.Select(a => a.Iata).ToHashSet();
             var ends = home.Concat(ret).DistinctBy(a => a.Iata).ToList();
             var endSet = ends.Select(a => a.Iata).ToHashSet();
-            var near = MatchTravel.NearStadium(book, m.Lat, m.Lon, r).Where(x => !endSet.Contains(x.Airport.Iata)).ToList();
+            var near = MatchTravel.NearStadium(book, m.Lat, m.Lon, r, anyLarge: tp.Enabled).Where(x => !endSet.Contains(x.Airport.Iata)).ToList();
             var nearMap = near.ToDictionary(x => x.Airport.Iata);
             var days = MatchTravel.Days(m).Where(d => d >= today).ToList();
             var months = days.Select(d => new DateOnly(d.Year, d.Month, 1)).Distinct().ToList();
@@ -125,17 +125,33 @@ public static partial class Endpoints
                 }
             foreach (var w in wizzRoutes.Where(x => endSet.Contains(x.From) && nearMap.ContainsKey(x.To)))
                 fares.AddRange(await Route("W6", w.From, w.To));   // Wizz Air months come both ways at once
-            if (tp.Enabled)
+            // other airlines (LOT, Lufthansa, Air Serbia…) from Aviasales: the routes seen from each home city, then a price per day
+            // for each such route to an airport near the stadium (one request per route and month, kept 6 hours)
+            var legMonths = days.Prepend(days.Count > 0 ? days[0].AddDays(-1) : day).Where(d => d >= today)
+                .Select(d => new DateOnly(d.Year, d.Month, 1)).Distinct().ToList();
+            var tpRoutes = new Dictionary<(string, string), List<Fare>>();
+            async Task<List<Fare>> TpRoute(string a, string b)
             {
-                var outDays = days.Where(d => d <= day).ToList();
-                var backDays = days.Where(d => d >= day).ToList();
-                foreach (var key in home.Select(a => Metro.Key(a.Iata)).Distinct())
-                    foreach (var d in outDays)
-                        fares.AddRange(WithoutLiveDuplicates((await tp.Day(key, d)).Where(f => nearMap.ContainsKey(f.To) && Known(book, f)), fares));
-                foreach (var key in near.Select(x => Metro.Key(x.Airport.Iata)).Distinct())
-                    foreach (var d in backDays)
-                        fares.AddRange(WithoutLiveDuplicates((await tp.Day(key, d)).Where(f => retSet.Contains(f.To) && Known(book, f)), fares));
+                var k = (Metro.Key(a), Metro.Key(b));
+                if (tpRoutes.TryGetValue(k, out var l)) return l;
+                l = [];
+                foreach (var mo in legMonths) l.AddRange((await tp.Month(k.Item1, k.Item2, mo)).Where(f => Known(book, f)));
+                return tpRoutes[k] = l;
             }
+            var tpFrom = new Dictionary<string, List<RouteLink>>();
+            async Task<List<RouteLink>> TpLinks(string iata)
+            {
+                var key = Metro.Key(iata);
+                return tpFrom.TryGetValue(key, out var l) ? l : tpFrom[key] = (await tp.Routes(key, iata)).Where(x => !Airlines.IsRyanair(x.Airline)).ToList();
+            }
+            var nearKeys = near.Select(x => Metro.Key(x.Airport.Iata)).ToHashSet();
+            if (tp.Enabled)
+                foreach (var g in ends.GroupBy(a => Metro.Key(a.Iata)))
+                    foreach (var nk in (await TpLinks(g.First().Iata)).Select(x => Metro.Key(x.To)).Where(nearKeys.Contains).Distinct())
+                    {
+                        fares.AddRange(WithoutLiveDuplicates((await TpRoute(g.Key, nk)).Where(f => homeSet.Contains(f.From) && nearMap.ContainsKey(f.To)), fares));
+                        if (!one) fares.AddRange(WithoutLiveDuplicates((await TpRoute(nk, g.Key)).Where(f => nearMap.ContainsKey(f.From) && retSet.Contains(f.To)), fares));
+                    }
             fares = fares.Where(f => f.Day >= today).DistinctBy(f => (f.Airline, f.From, f.To, f.Departure)).ToList();
 
             var r8 = await rates.Get();
@@ -155,31 +171,54 @@ public static partial class Endpoints
                 var toNear = new List<RouteLink>();
                 foreach (var n in near.Take(6)) toNear.AddRange((await FrRoutes(n.Airport.Iata)).Select(x => x with { From = x.To, To = x.From }));
                 toNear.AddRange(wizzRoutes.Where(x => nearMap.ContainsKey(x.To)));
-                var hubs = MatchTravel.Hubs(fromHome, toNear, book, endSet, nearMap);
+                // other airlines (LOT, Lufthansa, Turkish…): direct routes seen on Aviasales from the home cities and the airports near the stadium
+                if (tp.Enabled)
+                {
+                    foreach (var g in ends.GroupBy(a => Metro.Key(a.Iata))) fromHome.AddRange(await TpLinks(g.First().Iata));
+                    foreach (var n in near.Take(6))
+                        toNear.AddRange((await TpLinks(n.Airport.Iata)).Select(x => x with { From = x.To, To = n.Airport.Iata }));
+                }
+                var hubs = MatchTravel.Hubs(fromHome, toNear, book, endSet, nearMap, limit: tp.Enabled ? 12 : 10);
                 var firsts = new List<Fare>();
                 var seconds = new List<Fare>();
                 foreach (var hub in hubs)
                 {
-                    foreach (var l in fromHome.Where(x => x.To == hub).DistinctBy(x => (x.Airline, x.From)))
+                    foreach (var l in fromHome.Where(x => x.To == hub && (Airlines.IsRyanair(x.Airline) || Airlines.IsWizz(x.Airline))).DistinctBy(x => (x.Airline, x.From)))
                     {
                         var a = Airlines.IsWizz(l.Airline) ? "W6" : "FR";
                         firsts.AddRange(await Route(a, l.From, hub));
                         if (a == "FR") firsts.AddRange(await Route(a, hub, l.From));
                     }
-                    foreach (var l in toNear.Where(x => x.From == hub).DistinctBy(x => (x.Airline, x.To)))
+                    foreach (var l in toNear.Where(x => x.From == hub && (Airlines.IsRyanair(x.Airline) || Airlines.IsWizz(x.Airline))).DistinctBy(x => (x.Airline, x.To)))
                     {
                         var a = Airlines.IsWizz(l.Airline) ? "W6" : "FR";
                         seconds.AddRange(await Route(a, hub, l.To));
                         if (a == "FR") seconds.AddRange(await Route(a, l.To, hub));
                     }
                 }
-                firsts = firsts.Where(f => f.Day >= today).ToList();
-                seconds = seconds.Where(f => f.Day >= today).ToList();
+                // the other airlines' legs: a price per day for each route they fly to and from the hub (Aviasales),
+                // only for the hubs those airlines connect – at most 5, so the first search stays quick
+                static bool Other(string a) => !Airlines.IsRyanair(a) && !Airlines.IsWizz(a);
+                foreach (var hub in hubs.Where(h => fromHome.Any(x => x.To == h && Other(x.Airline)) || toNear.Any(x => x.From == h && Other(x.Airline))).Take(5))
+                {
+                    foreach (var hk in fromHome.Where(x => x.To == hub && !Airlines.IsRyanair(x.Airline)).Select(x => Metro.Key(x.From)).Distinct())
+                    {
+                        firsts.AddRange((await TpRoute(hk, hub)).Where(f => Metro.Key(f.To) == Metro.Key(hub) && homeSet.Contains(f.From)));
+                        if (!one) firsts.AddRange((await TpRoute(hub, hk)).Where(f => Metro.Key(f.From) == Metro.Key(hub) && retSet.Contains(f.To)));
+                    }
+                    foreach (var nk in toNear.Where(x => x.From == hub && !Airlines.IsRyanair(x.Airline)).Select(x => Metro.Key(x.To)).Distinct())
+                    {
+                        seconds.AddRange((await TpRoute(hub, nk)).Where(f => Metro.Key(f.From) == Metro.Key(hub) && nearMap.ContainsKey(f.To)));
+                        if (!one) seconds.AddRange((await TpRoute(nk, hub)).Where(f => Metro.Key(f.To) == Metro.Key(hub) && nearMap.ContainsKey(f.From)));
+                    }
+                }
+                firsts = firsts.Where(f => f.Day >= today).DistinctBy(f => (f.Airline, f.From, f.To, f.Departure)).ToList();
+                seconds = seconds.Where(f => f.Day >= today).DistinctBy(f => (f.Airline, f.From, f.To, f.Departure)).ToList();
                 there = MatchTravel.There(m, fares, homeSet, nearMap, book, Pln,
                     firsts.Where(f => homeSet.Contains(f.From)), seconds.Where(f => nearMap.ContainsKey(f.To)), leave);
                 back = MatchTravel.Back(m, fares, retSet, nearMap, book, Pln,
                     seconds.Where(f => nearMap.ContainsKey(f.From)), firsts.Where(f => retSet.Contains(f.To)), stay);
-                if (hubs.Count == 0) notes.Add("No connection with one change on Ryanair or Wizz Air either – try a bigger radius or another home airport.");
+                if (hubs.Count == 0) notes.Add("No connection with one change either – try a bigger radius or another home airport.");
             }
             if (near.Count == 0) notes.Add($"No airport with airline flights within {r:0} km of the stadium – try a bigger radius.");
 

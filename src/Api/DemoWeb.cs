@@ -13,6 +13,8 @@ public sealed class DemoWeb(string dir) : IWeb
     string Read(string name) => File.ReadAllText(Path.Combine(dir, name));
     public ConcurrentQueue<string> Calls { get; } = new();
     public HashSet<string> Broken { get; } = [];
+    /// <summary>Tests: an answer for any address containing the key (checked first).</summary>
+    public Dictionary<string, string> Extra { get; } = [];
     public string WizzVersion { get; set; } = "29.32.1";
     public bool WizzOldVersionFirst { get; set; }
 
@@ -20,6 +22,7 @@ public sealed class DemoWeb(string dir) : IWeb
     {
         Calls.Enqueue("GET " + url);
         foreach (var b in Broken) if (url.Contains(b)) throw new WebFailure(new Uri(url).Host, 500);
+        foreach (var (k, v) in Extra) if (url.Contains(k)) return Ok(v);
         if (url.Contains("api.nbp.pl")) return Ok("""[{"table":"A","rates":[{"currency":"euro","code":"EUR","mid":4.25},{"currency":"funt","code":"GBP","mid":5.10}]}]""");
         if (url.Contains("/searchWidget/routes/pl/airport/WMI")) return Ok(Read("ryanair-routes.json"));
         if (url.Contains("/searchWidget/routes/")) throw new WebFailure("www.ryanair.com", 404);

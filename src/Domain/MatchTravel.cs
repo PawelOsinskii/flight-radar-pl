@@ -81,17 +81,20 @@ public static class MatchTravel
     public static TimeSpan Margin(double km) => TimeSpan.FromMinutes(60 + Math.Round(km));
 
     /// <summary>Airports with airline flights within the radius of the stadium, nearest first – whatever country they are in.</summary>
-    public static List<(Airport Airport, double Km)> Nearby(AirportBook book, double lat, double lon, double radiusKm) =>
-        book.All.Where(a => a.Listed)
+    public static List<(Airport Airport, double Km)> Nearby(AirportBook book, double lat, double lon, double radiusKm, bool anyLarge = false) =>
+        book.All.Where(a => a.Listed || (anyLarge && a.Size == "large"))
             .Select(a => (Airport: a, Km: Geo.Km(lat, lon, a.Lat, a.Lon)))
             .Where(x => x.Km <= radiusKm)
             .OrderBy(x => x.Km).ToList();
 
-    /// <summary>Airline airports near the stadium on the same land – no island across the sea, no Britain from the continent.</summary>
-    public static List<(Airport Airport, double Km)> NearStadium(AirportBook book, double lat, double lon, double radiusKm)
+    /// <summary>
+    /// Airline airports near the stadium on the same land – no island across the sea, no Britain from the continent.
+    /// anyLarge – also the big airports of other airlines (Sarajevo, Munich…), when their flights are known (Aviasales).
+    /// </summary>
+    public static List<(Airport Airport, double Km)> NearStadium(AirportBook book, double lat, double lon, double radiusKm, bool anyLarge = false)
     {
         var land = Islands.At(book, lat, lon);
-        return Nearby(book, lat, lon, radiusKm).Where(x => Islands.Of(x.Airport) == land).ToList();
+        return Nearby(book, lat, lon, radiusKm, anyLarge).Where(x => Islands.Of(x.Airport) == land).ToList();
     }
 
     /// <summary>A city's airports and – with km > 0 – every airline airport within that distance of it (e.g. Warsaw ± 300 km).</summary>

@@ -149,4 +149,35 @@ public class MatchApiTests
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
         Assert.Contains(message, await r.Content.ReadAsStringAsync());
     }
+
+    static string Tp(params (string Airline, string From, string To, string Dep, int Price, int No)[] f) =>
+        JsonSerializer.Serialize(new { success = true, data = f.Select(x => new
+        {
+            flight_number = x.No.ToString(), origin_airport = x.From, destination_airport = x.To, departure_at = x.Dep + ":00+01:00",
+            airline = x.Airline, price = x.Price, transfers = 0,
+        }) });
+    static string Direct(string to, string airline) => JsonSerializer.Serialize(new { success = true, data = new Dictionary<string, object> { [to] = new Dictionary<string, object> { ["0"] = new { airline, price = 500 } } } });
+
+    [Fact]
+    public async Task Sarajevo_with_one_change_on_other_airlines_seen_on_aviasales()
+    {
+        using var f = new ApiFactory();
+        // no Ryanair or Wizz Air to Sarajevo: LOT to Vienna, Austrian on to Sarajevo – and back the next day
+        f.Web.Extra["v1/prices/direct?origin=WAW&"] = Direct("VIE", "LO");
+        f.Web.Extra["v1/prices/direct?origin=SJJ&"] = Direct("VIE", "OS");
+        f.Web.Extra["prices_for_dates?origin=WAW&destination=VIE&departure_at=2027-01&"] = Tp(("LO", "WAW", "VIE", "2027-01-16T06:30", 300, 631));
+        f.Web.Extra["prices_for_dates?origin=VIE&destination=SJJ&departure_at=2027-01&"] = Tp(("OS", "VIE", "SJJ", "2027-01-16T11:30", 200, 761));
+        f.Web.Extra["prices_for_dates?origin=SJJ&destination=VIE&departure_at=2027-01&"] = Tp(("OS", "SJJ", "VIE", "2027-01-17T08:00", 210, 762));
+        f.Web.Extra["prices_for_dates?origin=VIE&destination=WAW&departure_at=2027-01&"] = Tp(("LO", "VIE", "WAW", "2027-01-17T13:00", 310, 632));
+        var c = f.CreateClient();
+        var j = await UntilReady(c, "/api/match/flights?lat=43.8692&lon=18.4097&country=BA&kickoff=2027-01-16T20:00&fromCity=WAW&radius=100&changes=yes");
+
+        Assert.Contains(j.GetProperty("near").EnumerateArray(), n => n.GetProperty("airport").GetProperty("iata").GetString() == "SJJ");
+        static string Route(JsonElement x) => string.Join(" ", x.GetProperty("legs").EnumerateArray().Select(l =>
+            $"{l.GetProperty("airline").GetString()}:{l.GetProperty("from").GetProperty("iata").GetString()}-{l.GetProperty("to").GetProperty("iata").GetString()}"));
+        Assert.Contains("LO:WAW-VIE OS:VIE-SJJ", j.GetProperty("there").EnumerateArray().Select(Route));
+        Assert.Contains("OS:SJJ-VIE LO:VIE-WAW", j.GetProperty("back").EnumerateArray().Select(Route));
+        var trip = j.GetProperty("trips").EnumerateArray().First();
+        Assert.Equal(1020m, trip.GetProperty("totalPln").GetDecimal());
+    }
 }
