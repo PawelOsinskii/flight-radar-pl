@@ -47,6 +47,7 @@ export function AirportPicker({ label, value, text: shown, onChange, placeholder
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const list = useRef<HTMLUListElement>(null)
+  const closing = useRef<ReturnType<typeof setTimeout>>(undefined)   // the list closes a moment after blur, so a click on it still counts
   const display = shown ?? originText(value)
 
   useEffect(() => { api.listed().then(setListed).catch(() => setListed([])) }, [])
@@ -80,7 +81,7 @@ export function AirportPicker({ label, value, text: shown, onChange, placeholder
         <Pin size={18} />
         <input id={id} value={open ? text : display} placeholder={placeholder ?? 'Pick from the list or type a city / code'}
           role="combobox" aria-expanded={open} aria-controls={`${id}-list`} aria-autocomplete="list" aria-label={label}
-          onFocus={e => { setOpen(true); setText(display); e.target.select() }}
+          onFocus={e => { clearTimeout(closing.current); setOpen(true); setText(display); e.target.select() }}
           onChange={e => { setText(e.target.value); setOpen(true) }}
           onKeyDown={e => {
             if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setActive(a => Math.min(a + 1, options.length - 1)) }
@@ -88,7 +89,7 @@ export function AirportPicker({ label, value, text: shown, onChange, placeholder
             else if (e.key === 'Enter' && open && options[active]) { e.preventDefault(); pick(options[active]) }
             else if (e.key === 'Escape') setOpen(false)
           }}
-          onBlur={() => setTimeout(() => setOpen(false), 150)} />
+          onBlur={() => { closing.current = setTimeout(() => setOpen(false), 150) }} />
       </div>
       {open && (
         <ul className="suggestions" id={`${id}-list`} role="listbox" aria-label={`${label} – suggestions`} ref={list}>

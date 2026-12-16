@@ -99,7 +99,7 @@ test('route prices: month calendar both ways, flights on a picked day, and the n
   await page.getByRole('tab', { name: /Route prices/ }).click()
   await page.getByRole('combobox', { name: 'To' }).fill('barcel')
   await page.getByRole('option', { name: /Barcelona/ }).first().click()
-  await page.getByLabel('Month').selectOption('2027-01')
+  await page.getByLabel('Month', { exact: true }).selectOption('2027-01')
 
   const out = page.getByRole('grid', { name: /Warsaw.*→ Barcelona/ })
   await expect(out.getByRole('gridcell')).toHaveCount(31)
@@ -108,13 +108,19 @@ test('route prices: month calendar both ways, flights on a picked day, and the n
   await expect(page.locator('.fare-lines li').first()).toContainText('Wizz Air')
   await expect(page.getByRole('grid', { name: /Barcelona.*→ Warsaw/ })).toBeVisible()
 
+  // month arrows: at the top, and under the calendars with the month names
+  await page.getByRole('button', { name: 'Next month: February 2027' }).first().click()
+  await expect(page.getByLabel('Month', { exact: true })).toHaveValue('2027-02')
+  await page.getByRole('button', { name: /January 2027/ }).last().click()     // "← January 2027" under the calendars
+  await expect(page.getByLabel('Month', { exact: true })).toHaveValue('2027-01')
+
   // Lisbon in February: no flights, but Ryanair's first one is shown with a jump to its month
   await page.getByRole('combobox', { name: 'To' }).fill('lisb')
   await page.getByRole('option', { name: /Lisbon/ }).first().click()
-  await page.getByLabel('Month').selectOption('2027-02')
+  await page.getByLabel('Month', { exact: true }).selectOption('2027-02')
   await expect(page.locator('.next-flight').first()).toContainText('Nearest flight: Sunday 28 March 2027')
   await page.getByRole('button', { name: /Show March 2027/ }).first().click()
-  await expect(page.getByLabel('Month')).toHaveValue('2027-03')
+  await expect(page.getByLabel('Month', { exact: true })).toHaveValue('2027-03')
 
   await page.getByRole('button', { name: /swap/ }).click()
   await expect(page.getByRole('combobox', { name: 'Flying from' })).toHaveValue(/Lisbon/)

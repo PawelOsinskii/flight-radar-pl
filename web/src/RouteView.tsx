@@ -3,7 +3,7 @@ import { AirportPicker } from './AirportPicker'
 import { api } from './api'
 import { longDay, monthName, months, place, pln } from './format'
 import { FareLine } from './FareRow'
-import { Arrow, Calendar as CalIcon, Landing, Plane, Swap, TakeOff } from './icons'
+import { Arrow, Back, Calendar as CalIcon, Landing, Plane, Swap, TakeOff } from './icons'
 import type { Airport, Fare, Origin, Stats } from './types'
 import { usePolling } from './usePolling'
 
@@ -20,11 +20,9 @@ export function RouteView({ origin: from, dest, setDest, setOrigin }: {
     <>
       <div className="search-row">
         <AirportPicker label="To" value={dest ? { airport: dest, only: false } : null} onChange={o => setDest(o.airport)} placeholder="e.g. Barcelona, LIS" cities={false} />
-        <label className="field"><span><CalIcon size={16} /> Month</span>
-          <select value={month} onChange={e => setMonth(e.target.value)} aria-label="Month">
-            {months().map(m => <option key={m} value={m}>{monthName(m)}</option>)}
-          </select>
-        </label>
+        <div className="field"><span><CalIcon size={16} /> Month</span>
+          <MonthStepper month={month} onMonth={setMonth} />
+        </div>
         {dest && <button type="button" className="btn swap" onClick={() => { const o = origin; setOrigin({ airport: dest, only: false }); setDest(o) }} title="Swap direction"><Swap size={16} /> swap</button>}
       </div>
       {!dest && <p className="muted">Pick where you want to fly – or click a destination in Explore.</p>}
@@ -39,6 +37,7 @@ export function RouteView({ origin: from, dest, setDest, setOrigin }: {
                 next={data.nextOutbound} onMonth={setMonth} />
               <Calendar icon={<Landing />} title={`${place(dest)} → ${place(origin)}`} month={month} fares={data.inbound} stats={data.inboundStats}
                 next={data.nextInbound} onMonth={setMonth} />
+              <div className="month-foot"><MonthStepper month={month} onMonth={m => { setMonth(m); window.scrollTo({ top: 0 }) }} labels /></div>
             </>
           ) : (
             <section className="card empty-route">
@@ -104,5 +103,30 @@ function Calendar({ icon, title, month, fares, stats, next, onMonth }: {
         </>
       )}
     </section>
+  )
+}
+
+/** The month select with previous / next arrows – e.g. a flight on the 31st and the return early next month. */
+function MonthStepper({ month, onMonth, labels }: { month: string; onMonth: (m: string) => void; labels?: boolean }) {
+  const all = months()
+  const i = all.indexOf(month)
+  const prev = i > 0 ? all[i - 1] : null
+  const next = i >= 0 && i < all.length - 1 ? all[i + 1] : null
+  return (
+    <span className="month-stepper">
+      <button type="button" className="btn" disabled={!prev} onClick={() => prev && onMonth(prev)}
+        aria-label={prev ? `Previous month: ${monthName(prev)}` : 'Previous month'}>
+        <Back size={15} />{labels && prev && <> {monthName(prev)}</>}
+      </button>
+      {!labels && (
+        <select value={month} onChange={e => onMonth(e.target.value)} aria-label="Month">
+          {all.map(m => <option key={m} value={m}>{monthName(m)}</option>)}
+        </select>
+      )}
+      <button type="button" className="btn" disabled={!next} onClick={() => next && onMonth(next)}
+        aria-label={next ? `Next month: ${monthName(next)}` : 'Next month'}>
+        {labels && next && <>{monthName(next)} </>}<Arrow size={15} />
+      </button>
+    </span>
   )
 }

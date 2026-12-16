@@ -27,6 +27,7 @@ export const Pin = (p: P) => <Svg {...p}><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14
 export const Clock = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Svg>
 export const External = (p: P) => <Svg {...p}><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></Svg>
 export const Arrow = (p: P) => <Svg {...p}><path d="M4 12h16M14 6l6 6-6 6" /></Svg>
+export const Back = (p: P) => <Svg {...p}><path d="M20 12H4M10 6l-6 6 6 6" /></Svg>
 export const Tag = (p: P) => <Svg {...p}><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z" /><circle cx="7.5" cy="7.5" r="1.5" /></Svg>
 export const Close = (p: P) => <Svg {...p}><path d="M6 6l12 12M18 6 6 18" /></Svg>
 export const Filter = (p: P) => <Svg {...p}><path d="M3 5h18l-7 8v6l-4 2v-8z" /></Svg>
