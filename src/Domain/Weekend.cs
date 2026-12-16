@@ -19,6 +19,14 @@ public record TripWindow(DateOnly OutFrom, DateOnly OutTo, DateOnly BackFrom, Da
     public bool IsBack(DateOnly d) => d >= BackFrom && d <= BackTo;
 
     /// <summary>The first day of every month the trip touches (Wizz Air prices come per month).</summary>
+    /// <summary>Every (outbound day, return day) pair of the window, the return not before the outbound.</summary>
+    public IEnumerable<(DateOnly Out, DateOnly Back)> DayPairs()
+    {
+        for (var o = OutFrom; o <= OutTo; o = o.AddDays(1))
+            for (var b = BackFrom; b <= BackTo; b = b.AddDays(1))
+                if (b >= o) yield return (o, b);
+    }
+
     public IReadOnlyList<DateOnly> Months()
     {
         var res = new List<DateOnly>();
@@ -41,7 +49,7 @@ public record TripWindow(DateOnly OutFrom, DateOnly OutTo, DateOnly BackFrom, Da
 }
 
 /// <summary>A round trip; the airlines may differ (out with Ryanair, back with Wizz Air).</summary>
-public record Trip(Fare Out, Fare Back, decimal TotalPln, double HoursThere);
+public record Trip(Fare Out, Fare Back, decimal TotalPln, double HoursThere, bool PricedTogether = false);
 
 public static class Weekend
 {
@@ -84,6 +92,28 @@ public static class Weekend
             if (best is not null) res.Add(best);
         }
         return res.OrderBy(t => t.TotalPln).ToList();
+    }
+
+    /// <summary>
+    /// Adds return tickets priced as a whole (other airlines seen on Aviasales) to the pairs of single flights:
+    /// per destination city the cheapest wins. A Wizz Air ticket from Aviasales is only a stand-in – dropped when a live Wizz Air pair exists.
+    /// </summary>
+    public static IReadOnlyList<Trip> WithReturnTickets(IReadOnlyList<Trip> singles, IEnumerable<RoundTrip> tickets, string origin, double minHours)
+    {
+        var home = Metro.Key(origin);
+        var best = singles.ToDictionary(t => Metro.Key(t.Out.To));
+        var liveWizz = singles.Where(t => Airlines.IsWizz(t.Out.Airline) || Airlines.IsWizz(t.Back.Airline)).Select(t => Metro.Key(t.Out.To)).ToHashSet();
+        foreach (var r in tickets)
+        {
+            if (Metro.Key(r.Out.From) != home || Airlines.IsRyanair(r.Out.Airline)) continue;   // Ryanair prices are live already
+            var city = Metro.Key(r.Out.To);
+            if (Airlines.IsWizz(r.Out.Airline) && liveWizz.Contains(city)) continue;
+            var hours = (r.Back.Departure - (r.Out.Arrival ?? r.Out.Departure.AddHours(2))).TotalHours;
+            if (hours < minHours) continue;
+            if (!best.TryGetValue(city, out var cur) || r.Price < cur.TotalPln)
+                best[city] = new Trip(r.Out, r.Back, r.Price, Math.Round(hours, 1), PricedTogether: true);
+        }
+        return best.Values.OrderBy(t => t.TotalPln).ToList();
     }
 
     /// <summary>Wizz Air gives all departure times of the day – the time there counts to the latest return that day.</summary>

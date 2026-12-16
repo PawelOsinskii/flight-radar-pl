@@ -48,6 +48,39 @@ public static class TravelpayoutsJson
         return fares;
     }
 
+    /// <summary>
+    /// aviasales/v3/prices_for_dates with one_way=false: return tickets (both legs direct). The price is for the whole return ticket –
+    /// Aviasales doesn't split it, so each leg carries half of it and <see cref="RoundTrip.Price"/> the total.
+    /// The return is assumed to fly back between the same airports.
+    /// </summary>
+    public static List<RoundTrip> RoundTrips(string json, string currency, DateTimeOffset fetchedAt)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (!doc.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array) return [];
+        var trips = new List<RoundTrip>();
+        foreach (var x in data.EnumerateArray())
+        {
+            if (Int(x, "transfers") != 0 || Int(x, "return_transfers") != 0) continue;
+            if (!x.TryGetProperty("return_at", out var r) || r.GetString() is not { Length: > 0 } returnAt) continue;
+            var airline = x.GetProperty("airline").GetString()!;
+            var from = x.GetProperty("origin_airport").GetString()!;
+            var to = x.GetProperty("destination_airport").GetString()!;
+            var departure = DateTimeOffset.Parse(x.GetProperty("departure_at").GetString()!, CultureInfo.InvariantCulture).DateTime;
+            var back = DateTimeOffset.Parse(returnAt, CultureInfo.InvariantCulture).DateTime;
+            var price = x.GetProperty("price").GetDecimal();
+            var number = x.TryGetProperty("flight_number", out var n) ? airline + (n.ValueKind == JsonValueKind.Number ? n.GetInt32().ToString(CultureInfo.InvariantCulture) : n.GetString()) : null;
+            DateTime? Arr(DateTime d, string field) => Int(x, field) is > 0 and var m ? d.AddMinutes(m) : null;   // minutes; ignores the time-zone shift
+            var cur = currency.ToUpperInvariant();
+            trips.Add(new RoundTrip(
+                new Fare(airline, from, to, departure, Arr(departure, "duration_to"), number, price / 2, cur, FareSource.Travelpayouts, fetchedAt),
+                new Fare(airline, to, from, back, Arr(back, "duration_back"), null, price / 2, cur, FareSource.Travelpayouts, fetchedAt),
+                price));
+        }
+        return trips;
+    }
+
+    static int Int(JsonElement x, string name) => x.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : 0;
+
     /// <summary>v1/prices/direct: destinations with a direct flight from the city (one airline per destination – the cheapest seen).</summary>
     public static List<RouteLink> Direct(string json, string from)
     {

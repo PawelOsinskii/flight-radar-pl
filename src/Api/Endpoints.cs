@@ -48,9 +48,18 @@ public static class Endpoints
                 ? Results.Ok(new AirportInfo(Dto(a), City(book, code)!.Select(Dto).ToList()))
                 : Error($"Unknown airport {code}.", 404));
 
-        api.MapGet("/routes/{code}", async (string code, bool? only, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp, Notes notes, TimeProvider clock) =>
+        api.MapGet("/routes/{code}", async (string code, bool? only, string? month, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp,
+            FetchQueue queue, Rates rates, Notes notes, TimeProvider clock) =>
         {
             if (City(book, code, only) is not { } city) return Error($"Unknown airport {code}.", 404);
+            DateOnly? m = null;
+            if (!string.IsNullOrEmpty(month))
+            {
+                if (!DateOnly.TryParseExact(month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var mm))
+                    return Error("Give the month as yyyy-mm.");
+                if (mm.AddMonths(1) <= Today(clock) || mm > Today(clock).AddDays(365)) return Error("Pick a month from now to a year ahead.");
+                m = mm;
+            }
             var codes = city.Select(a => a.Iata).ToHashSet();
             var links = new List<RouteLink>();
             foreach (var a in city) links.AddRange(await ryanair.Routes(a.Iata));
@@ -70,7 +79,41 @@ public static class Endpoints
                     return new DestinationDto(Dto(to), (int)Math.Round(km), airlines);
                 })
                 .OrderBy(d => d.Km).ToList();
-            return Results.Ok(new RoutesResult(city.Select(Dto).ToList(), destinations, notes.All));
+            var pending = 0;
+            if (m is { } first)
+            {
+                // which destinations have a flight in the month: Ryanair – one request per airport, Wizz Air – the month timetables
+                // (fetched in the background), other airlines – flights seen on Aviasales that month
+                var last = first.AddMonths(1).AddDays(-1);
+                var start = first < today ? today : first;
+                var cheapest = new Dictionary<string, decimal>();
+                var flies = new HashSet<string>();
+                void Seen(Fare f, decimal? pln)
+                {
+                    flies.Add(f.To);
+                    if (pln is { } p && (!cheapest.TryGetValue(f.To, out var c) || p < c)) cheapest[f.To] = p;
+                }
+                var r8 = await rates.Get();
+                foreach (var a in city)
+                    foreach (var f in await ryanair.Range(a.Iata, start, last)) Seen(f, Money.Pln(f.Price, f.Currency, r8));
+                foreach (var r in (await wizz.Routes()).Where(r => codes.Contains(r.From) && (r.Since is null || r.Since <= last)))
+                {
+                    var fares = await wizz.Cached(r.From, r.To, first);
+                    if (fares is null) { if (queue.Enqueue("W6", r.From, r.To, first)) pending++; continue; }
+                    foreach (var f in fares.Where(f => f.From == r.From && f.Day >= start)) Seen(f, Money.Pln(f.Price, f.Currency, r8));
+                }
+                var seenTp = only == true ? [] : await tp.SeenInMonth(code, first);
+                destinations = destinations.Select(d =>
+                {
+                    var key = Metro.Key(d.Airport.Iata);
+                    var yes = flies.Contains(d.Airport.Iata) || seenTp.Contains(key);
+                    // Ryanair and Wizz Air answer for all their routes – no flight means none that month; other airlines only show what was searched
+                    var onlyOthers = d.Airlines.All(x => !Airlines.IsRyanair(x.Code) && !Airlines.IsWizz(x.Code));
+                    var state = yes ? "yes" : onlyOthers ? "unknown" : pending > 0 && d.Airlines.Any(x => Airlines.IsWizz(x.Code)) ? "unknown" : "no";
+                    return d with { InMonth = state, FromPln = cheapest.TryGetValue(d.Airport.Iata, out var p) ? p : null };
+                }).ToList();
+            }
+            return Results.Ok(new RoutesResult(city.Select(Dto).ToList(), destinations, notes.All, m?.ToString("yyyy-MM"), pending));
         });
 
         api.MapGet("/day/{code}", async (string code, string? date, bool? only, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp, FetchQueue queue,
@@ -180,17 +223,31 @@ public static class Endpoints
                     backs.AddRange(fares.Where(f => codes.Contains(f.To) && w.IsBack(f.Day)));
                 }
             var r8 = await rates.Get();
-            var trips = Weekend.Combine(outs, backs, code, f => Money.Pln(f.Price, f.Currency, r8), minHours ?? 6);
+            IReadOnlyList<Trip> trips = Weekend.Combine(outs, backs, code, f => Money.Pln(f.Price, f.Currency, r8), minHours ?? 6);
+            // other airlines: return tickets seen on Aviasales, one request per (outbound day, return day)
+            if (only != true && tp.Enabled)
+            {
+                var pairs = w.DayPairs().Where(p => p.Out >= today).ToList();
+                if (pairs.Count <= MaxReturnSearches)
+                {
+                    var tickets = new List<RoundTrip>();
+                    foreach (var (o, b) in pairs) tickets.AddRange(await tp.ReturnTickets(code, o, b));
+                    trips = Weekend.WithReturnTickets(trips, tickets, code, minHours ?? 6);
+                }
+                else notes.Add($"Other airlines are searched for at most {MaxReturnSearches} combinations of days – narrow the dates to see them (now {pairs.Count}).");
+            }
             var keys = trips.Select(t => Metro.Key(t.Back.From)).Append(Metro.Key(code)).ToList();
             var map = await Mapper(book, rates, log, keys, w.OutFrom, w.BackTo);
             var dtos = trips.Select(t => new TripDto(map.Fare(t.Out), map.Fare(t.Back), t.TotalPln, t.HoursThere,
-                t.Out.Airline == t.Back.Airline && t.Back.From == t.Out.To && t.Back.To == t.Out.From
-                    && (Airlines.IsRyanair(t.Out.Airline) || Airlines.IsWizz(t.Out.Airline))
-                    ? Airlines.BookingLink(t.Out.Airline, t.Out.From, t.Out.To, t.Out.Day, t.Back.Day) : "")).ToList();
+                t.PricedTogether || (t.Out.Airline == t.Back.Airline && t.Back.From == t.Out.To && t.Back.To == t.Out.From
+                    && (Airlines.IsRyanair(t.Out.Airline) || Airlines.IsWizz(t.Out.Airline)))
+                    ? Airlines.BookingLink(t.Out.Airline, t.Out.From, t.Out.To, t.Out.Day, t.Back.Day) : "", t.PricedTogether)).ToList();
             return Results.Ok(new TripResult(new WindowDto(w.OutFrom, w.OutTo, w.BackFrom, w.BackTo),
                 city.Select(Dto).ToList(), dtos, pending, notes.All));
         });
     }
+
+    const int MaxReturnSearches = 16;
 
     record NextInfo(bool RouteKnown, DateOnly? Date);
 

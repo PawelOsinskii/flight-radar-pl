@@ -258,4 +258,44 @@ public class ApiTests
         Assert.False(cmb.GetProperty("routeKnown").GetBoolean());
         Assert.Contains("No airline we check flies Warsaw – Colombo directly.", cmb.GetProperty("notes").EnumerateArray().Select(n => n.GetString()));
     }
+
+    [Fact]
+    public async Task Trip_adds_other_airlines_from_return_tickets_seen_on_aviasales()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        var j = await UntilReady(c, "/api/trip/WAW?outFrom=2027-01-15&outTo=2027-01-16&backFrom=2027-01-17&backTo=2027-01-18&minHours=6");
+        var trips = j.GetProperty("trips").EnumerateArray().ToList();
+        var lot = trips.Where(t => t.GetProperty("out").GetProperty("airline").GetString() == "LO").ToList();
+        Assert.NotEmpty(lot);
+        Assert.All(lot, t => Assert.True(t.GetProperty("pricedTogether").GetBoolean()));
+        Assert.Contains("returning%202027-01-17", lot[0].GetProperty("returnLink").GetString());     // Google Flights, return search
+        Assert.Contains(f.Web.Calls, u => u.Contains("return_at=2027-01-17") && u.Contains("one_way=false"));
+        Assert.DoesNotContain(trips, t => t.GetProperty("pricedTogether").GetBoolean() && t.GetProperty("out").GetProperty("airline").GetString() == "FR");
+
+        // a wide window would need too many searches – a note instead
+        using var g = new ApiFactory();
+        var wide = await UntilReady(g.CreateClient(), "/api/trip/WAW?outFrom=2027-01-11&outTo=2027-01-15&backFrom=2027-01-15&backTo=2027-01-19");
+        Assert.Contains(wide.GetProperty("notes").EnumerateArray(), n => n.GetString()!.StartsWith("Other airlines are searched for at most 16"));
+    }
+
+    [Fact]
+    public async Task Explore_with_a_month_marks_destinations_with_flights_that_month()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        var j = await UntilReady(c, "/api/routes/WAW?month=2027-01");
+        Assert.Equal("2027-01", j.GetProperty("month").GetString());
+        var d = j.GetProperty("destinations").EnumerateArray().ToDictionary(x => x.GetProperty("airport").GetProperty("iata").GetString()!);
+        Assert.Equal("yes", d["BTS"].GetProperty("inMonth").GetString());
+        Assert.Equal(66.88m, d["BTS"].GetProperty("fromPln").GetDecimal());       // the cheapest Ryanair flight in January
+        Assert.Equal("no", d["CRL"].GetProperty("inMonth").GetString());          // Ryanair flies to Charleroi only from March
+        Assert.Equal("unknown", d["AMS"].GetProperty("inMonth").GetString());      // LOT only – not seen on Aviasales that month
+        Assert.Equal("yes", d["BCN"].GetProperty("inMonth").GetString());         // Wizz Air's January timetable
+
+        var any = await Json(c, "/api/routes/WAW");
+        Assert.All(any.GetProperty("destinations").EnumerateArray(), x => Assert.Equal(JsonValueKind.Null, x.GetProperty("inMonth").ValueKind));
+        Assert.Equal("Give the month as yyyy-mm.", await Error(c, "/api/routes/WAW?month=jan"));
+        Assert.Equal("Pick a month from now to a year ahead.", await Error(c, "/api/routes/WAW?month=2026-10"));
+    }
 }

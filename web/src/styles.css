@@ -214,3 +214,10 @@ footer { max-width: 1200px; margin: 1rem auto 2rem; padding: 0 1rem; font-size: 
   .range input { flex: 1 1 8rem; }
   .cell b { font-size: 0.72rem; }
 }
+
+.from-price { font-size: 0.85rem; margin-top: 0.15rem; }
+.from-price b { color: var(--great); }
+.unsure { background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius); padding: 0.7rem 0.9rem; }
+.unsure summary { cursor: pointer; font-weight: 600; }
+.unsure .tiles { margin-top: 0.6rem; }
+.note ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }

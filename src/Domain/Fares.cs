@@ -10,6 +10,9 @@ public record Fare(
     public DateOnly Day => DateOnly.FromDateTime(Departure);
 }
 
+/// <summary>A return ticket priced as a whole (Aviasales): each leg carries half of the price.</summary>
+public record RoundTrip(Fare Out, Fare Back, decimal Price);
+
 /// <summary>A direct route of an airline (no prices). Since – the start date of a new route, if the airline gives one.</summary>
 public record RouteLink(string From, string To, string Airline, DateOnly? Since = null);
 

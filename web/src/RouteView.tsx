@@ -1,16 +1,11 @@
 import { useMemo, useState } from 'react'
 import { AirportPicker } from './AirportPicker'
 import { api } from './api'
-import { isoDate, longDay, monthName, place, pln, today } from './format'
+import { longDay, monthName, months, place, pln } from './format'
 import { FareLine } from './FareRow'
 import { Arrow, Calendar as CalIcon, Landing, Plane, Swap, TakeOff } from './icons'
 import type { Airport, Fare, Origin, Stats } from './types'
 import { usePolling } from './usePolling'
-
-function months() {
-  const d = today()
-  return Array.from({ length: 12 }, (_, i) => isoDate(new Date(d.getFullYear(), d.getMonth() + i, 1)).slice(0, 7))
-}
 
 /** A month-long price calendar for a route in both directions, each day rated against the typical price. */
 export function RouteView({ origin: from, dest, setDest, setOrigin }: {

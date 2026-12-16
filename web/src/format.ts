@@ -55,3 +55,9 @@ export const addDays = (iso: string, n: number) => {
   d.setDate(d.getDate() + n)
   return isoDate(d)
 }
+
+/** The current month and the next 11 as yyyy-mm (airlines sell about a year ahead). */
+export function months() {
+  const d = today()
+  return Array.from({ length: 12 }, (_, i) => isoDate(new Date(d.getFullYear(), d.getMonth() + i, 1)).slice(0, 7))
+}

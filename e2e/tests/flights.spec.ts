@@ -119,3 +119,39 @@ test('route prices: month calendar both ways, flights on a picked day, and the n
   await page.getByRole('button', { name: /swap/ }).click()
   await expect(page.getByRole('combobox', { name: 'Flying from' })).toHaveValue(/Lisbon/)
 })
+
+test('explore in a month: only places with a flight then, cheapest price, other airlines not seen that month apart', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('When').selectOption('2027-01')
+  await expect(page.getByRole('status')).toHaveCount(0, { timeout: 30_000 })
+  await expect(page.locator('.summary')).toContainText('in January 2027')
+  await expect(page.locator('.summary')).toContainText('more without flights that month')
+  const tiles = page.getByRole('list', { name: 'Destinations' }).locator('li')
+  await expect(tiles.filter({ hasText: 'Bratislava' })).toContainText('from PLN 67 one way')
+  await expect(tiles.filter({ hasText: 'Charleroi' })).toHaveCount(0)      // Ryanair flies there only from March
+  await expect(tiles.filter({ hasText: 'Barcelona' })).toHaveCount(1)      // Wizz Air's January timetable
+
+  const unsure = page.locator('details.unsure')
+  await expect(unsure).toContainText('not confirmed for January 2027')
+  await unsure.locator('summary').click()
+  await expect(unsure.getByRole('list', { name: 'Not confirmed' })).toContainText('Amsterdam')
+
+  await page.getByLabel('When').selectOption('')
+  await expect(tiles.filter({ hasText: 'Charleroi' })).toHaveCount(1)
+})
+
+test('trip: other airlines from return tickets seen on Aviasales, and a helpful empty result', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('tab', { name: /Trip/ }).click()
+  await page.getByRole('group', { name: 'Suggested weekends' }).getByRole('button', { name: /15 Jan/ }).click()
+  await expect(page.getByRole('status')).toHaveCount(0, { timeout: 30_000 })
+  const lot = page.getByRole('list', { name: 'Trips' }).locator('li').filter({ hasText: 'LOT' }).first()
+  await expect(lot).toContainText('Return ticket seen on Aviasales')
+  await expect(lot.getByRole('link', { name: /Check return on Google Flights/ })).toHaveAttribute('href', /google\.com\/travel\/flights/)
+
+  await page.getByLabel('Total max (PLN)').fill('10')
+  await expect(page.locator('.note').last()).toContainText('cost more than your total max')
+  await page.getByLabel('Total max (PLN)').fill('')
+  await page.getByLabel('Time there at least').selectOption('120')
+  await expect(page.getByText('No return flights for these days.')).toBeVisible()
+})

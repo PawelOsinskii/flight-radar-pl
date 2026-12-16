@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from './api'
-import { addDays, country, day, isoDate, pln, time, today } from './format'
+import { addDays, ago, country, day, isoDate, pln, time, today } from './format'
 import { Flag } from './Flag'
 import { Airline, linkLabel, Times } from './FareRow'
 import { anyPlace, matches, PlaceFilter, Toolbar, useStored, type Place } from './Filters'
@@ -105,7 +105,7 @@ export function TripView({ origin, onPrices }: { origin: Origin; onPrices: (to: 
               {trips.map(t => <TripCard key={t.out.to.iata} t={t} onPrices={onPrices} />)}
             </ul>
           )}
-          {trips.length === 0 && data.pending === 0 && <p className="muted">No trips match the filters.</p>}
+          {trips.length === 0 && data.pending === 0 && <EmptyTrips total={data.trips.length} priced={priced.length} minHours={minHours} />}
         </>
       )}
     </>
@@ -124,11 +124,13 @@ function TripCard({ t, onPrices }: { t: Trip; onPrices: (to: Airport) => void })
         </div>
         <div className="price-big">{pln(t.totalPln)}<small>return</small></div>
       </div>
-      <div className="leg"><TakeOff size={16} /><span><b>{when(t.out)}</b> <Times f={t.out} /><br /><Airline f={t.out} /> · {pln(t.out.pln)}</span></div>
-      <div className="leg"><Landing size={16} /><span><b>{when(t.back)}</b> <Times f={t.back} /><br /><Airline f={t.back} /> · {pln(t.back.pln)}</span></div>
+      <div className="leg"><TakeOff size={16} /><span><b>{when(t.out)}</b> <Times f={t.out} /><br /><Airline f={t.out} />{!t.pricedTogether && <> · {pln(t.out.pln)}</>}</span></div>
+      <div className="leg"><Landing size={16} /><span><b>{when(t.back)}</b> <Times f={t.back} /><br /><Airline f={t.back} />{!t.pricedTogether && <> · {pln(t.back.pln)}</>}</span></div>
+      {t.pricedTogether && <p className="small muted" title="The price of a return ticket from a recent Aviasales search – check it on the airline's site or Google Flights.">
+        Return ticket seen on Aviasales {ago(t.out.fetchedAtUtc)} – the price may have changed.</p>}
       <div className="deal-actions">
         {t.returnLink
-          ? <a className="btn primary" href={t.returnLink} target="_blank" rel="noreferrer">{linkLabel(t.out).replace('Book on', 'Book return on')} <External size={15} /></a>
+          ? <a className="btn primary" href={t.returnLink} target="_blank" rel="noreferrer">{t.pricedTogether && !/ryanair|wizzair/.test(t.returnLink) ? 'Check return on Google Flights' : linkLabel(t.out).replace('Book on', 'Book return on')} <External size={15} /></a>
           : <>
               <a className="btn primary" href={t.out.link} target="_blank" rel="noreferrer">Outbound: {short(t.out)} <External size={15} /></a>
               <a className="btn primary" href={t.back.link} target="_blank" rel="noreferrer">Return: {short(t.back)} <External size={15} /></a>
@@ -136,5 +138,21 @@ function TripCard({ t, onPrices }: { t: Trip; onPrices: (to: Airport) => void })
         <button type="button" className="btn" onClick={() => onPrices(t.out.to)}><Calendar size={15} /> Price calendar</button>
       </div>
     </li>
+  )
+}
+
+/** Why the list is empty – and what to change. */
+function EmptyTrips({ total, priced, minHours }: { total: number; priced: number; minHours: number }) {
+  if (total > 0 && priced === 0) return <p className="note">All {total} trips cost more than your total max – raise the limit or clear it.</p>
+  if (total > 0) return <p className="note">{total} trips found, but none in the picked continents or countries – clear the filters above.</p>
+  return (
+    <div className="note">
+      <b>No return flights for these days.</b> Nobody flies there and back from here directly in this window{minHours > 6 ? ` with at least ${minHours >= 24 ? `${minHours / 24} day${minHours > 24 ? 's' : ''}` : `${minHours} hours`} there` : ''}. Try:
+      <ul>
+        {minHours > 6 && <li>a shorter time there,</li>}
+        <li>one more day for the outbound or the return,</li>
+        <li>another weekend from the suggestions, or the whole city instead of one airport.</li>
+      </ul>
+    </div>
   )
 }

@@ -75,4 +75,48 @@ public class TravelpayoutsTests
         await Json(c, "/api/month?from=WAW&to=LIS&month=2027-01");
         Assert.DoesNotContain(f.Web.Calls, x => x.Contains("travelpayouts"));
     }
+
+    [Fact]
+    public void Return_tickets_split_the_price_over_both_legs_and_skip_transfers()
+    {
+        var trips = TravelpayoutsJson.RoundTrips(Fixture.Read("tp-return-waw.json"), "pln", Fixture.Now);
+        Assert.Equal(88, trips.Count);
+        var osl = trips.First(t => t.Out.To == "TRF");
+        Assert.Equal(343m, osl.Price);
+        Assert.Equal(171.5m, osl.Out.Price);
+        Assert.Equal(("WAW", "TRF", "W61515"), (osl.Out.From, osl.Out.To, osl.Out.FlightNumber));
+        Assert.Equal(("TRF", "WAW"), (osl.Back.From, osl.Back.To));
+        Assert.Equal(new DateTime(2027, 1, 15, 9, 5, 0), osl.Out.Arrival);       // 07:05 + 120 min
+        Assert.Equal(new DateTime(2027, 1, 17, 9, 40, 0), osl.Back.Departure);
+
+        var withChange = """{"data":[{"origin_airport":"WAW","destination_airport":"OSL","departure_at":"2027-01-15T07:05:00+01:00","return_at":"2027-01-17T09:40:00+01:00","airline":"LO","price":300,"transfers":0,"return_transfers":1}]}""";
+        Assert.Empty(TravelpayoutsJson.RoundTrips(withChange, "pln", Fixture.Now));
+    }
+
+    [Fact]
+    public void Return_tickets_join_single_flight_pairs_cheapest_per_city()
+    {
+        var at = Fixture.Now;
+        Fare F(string a, string from, string to, int day, int hour, decimal price) =>
+            new(a, from, to, new DateTime(2027, 1, day, hour, 0, 0), new DateTime(2027, 1, day, hour + 2, 0, 0), null, price, "PLN", FareSource.Ryanair, at);
+        var singles = new List<Trip>
+        {
+            new(F("FR", "WMI", "BCN", 15, 8, 100), F("FR", "BCN", "WMI", 17, 18, 100), 200, 56),
+            new(F("W6", "WAW", "FCO", 15, 8, 150), F("W6", "FCO", "WAW", 17, 18, 150), 300, 56),
+        };
+        RoundTrip R(string a, string to, decimal price, int backHour = 18) =>
+            new(F(a, "WAW", to, 15, 8, price / 2), F(a, to, "WAW", 17, backHour, price / 2), price);
+        var res = Weekend.WithReturnTickets(singles, [
+            R("LO", "BCN", 180),        // cheaper than the Ryanair pair → wins
+            R("W6", "FCO", 250),        // a Wizz Air stand-in, but a live Wizz Air pair exists → ignored
+            R("FR", "STN", 50),         // Ryanair prices are live already → ignored
+            R("LO", "AMS", 400),        // a new city
+            R("LO", "OSL", 300, backHour: 11),   // back 11:00 on the 17th – still 49 h there
+        ], "WAW", minHours: 6);
+        Assert.Equal(["BCN", "FCO", "OSL", "AMS"], res.Select(t => t.Out.To));
+        Assert.True(res[0].PricedTogether);
+        Assert.Equal(180m, res[0].TotalPln);
+        Assert.False(res[1].PricedTogether);
+        Assert.Empty(Weekend.WithReturnTickets([], [R("LO", "AMS", 400)], "WAW", minHours: 60));   // only 48 h there
+    }
 }

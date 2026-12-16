@@ -18,7 +18,7 @@ export const api = {
   /** The airline airports for the picker – loaded once. */
   listed: () => (listed ??= get<Airport[]>('/api/airports/list').catch(e => { listed = null; throw e })),
   airport: (code: string) => get<{ airport: Airport; cityAirports: Airport[] }>(`/api/airports/${code}`),
-  routes: (o: Origin) => get<RoutesResult>(`/api/routes/${o.airport.iata}?x=1${scope(o)}`),
+  routes: (o: Origin, month = '') => get<RoutesResult>(`/api/routes/${o.airport.iata}?x=1${scope(o)}${month ? `&month=${month}` : ''}`),
   day: (o: Origin, date: string) => get<DayResult>(`/api/day/${o.airport.iata}?date=${date}${scope(o)}`),
   month: (from: string, to: string, month: string) => get<MonthResult>(`/api/month?from=${from}&to=${to}&month=${month}`),
   weekends: () => get<TripWindow[]>('/api/weekends'),

@@ -95,4 +95,12 @@ public class WeekendTests
         Assert.NotNull(new TripWindow(new(2027, 1, 1), new(2027, 1, 2), new(2027, 2, 10), new(2027, 2, 11)).Problem(today));   // 41 days
         Assert.NotNull(new TripWindow(new(2026, 12, 1), new(2026, 12, 2), new(2026, 12, 3), new(2026, 12, 4)).Problem(today)); // past
     }
+
+    [Fact]
+    public void Day_pairs_of_a_trip_window_never_return_before_leaving()
+    {
+        var w = new TripWindow(new DateOnly(2027, 1, 15), new DateOnly(2027, 1, 16), new DateOnly(2027, 1, 16), new DateOnly(2027, 1, 17));
+        Assert.Equal([(new DateOnly(2027, 1, 15), new DateOnly(2027, 1, 16)), (new DateOnly(2027, 1, 15), new DateOnly(2027, 1, 17)),
+            (new DateOnly(2027, 1, 16), new DateOnly(2027, 1, 16)), (new DateOnly(2027, 1, 16), new DateOnly(2027, 1, 17))], w.DayPairs());
+    }
 }

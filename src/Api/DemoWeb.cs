@@ -23,6 +23,7 @@ public sealed class DemoWeb(string dir) : IWeb
         if (url.Contains("/searchWidget/routes/pl/airport/WMI")) return Ok(Read("ryanair-routes.json"));
         if (url.Contains("/searchWidget/routes/")) throw new WebFailure("www.ryanair.com", 404);
         if (url.Contains("oneWayFares?departureAirportIataCode=WMI&outboundDepartureDateFrom=2027-01-16")) return Ok(Read("ryanair-oneway.json"));
+        if (url.Contains("oneWayFares?departureAirportIataCode=WMI&outboundDepartureDateFrom=2027-01-01&outboundDepartureDateTo=2027-01-31")) return Ok(Read("ryanair-month.json"));
         if (url.Contains("oneWayFares?")) return Ok("""{"fares":[]}""");
         if (url.Contains("/oneWayFares/WMI/BGY/cheapestPerDay")) return Ok(Read("ryanair-perday.json"));
         if (url.Contains("/cheapestPerDay")) return Ok("""{"outbound":{"fares":[]}}""");
@@ -44,6 +45,7 @@ public sealed class DemoWeb(string dir) : IWeb
         if (url.Contains("api.travelpayouts.com/v1/prices/direct")) return Ok("""{"success":true,"data":{}}""");
         if (url.Contains("prices_for_dates?origin=WAW&destination=LIS&departure_at=2027-01&")) return Ok(Read("tp-waw-lis.json"));
         if (url.Contains("prices_for_dates?origin=LIS&destination=WAW&departure_at=2027-01&")) return Ok(Read("tp-lis-waw.json"));
+        if (url.Contains("prices_for_dates?origin=WAW&departure_at=2027-01-15&return_at=2027-01-17&")) return Ok(Read("tp-return-waw.json"));
         if (url.Contains("api.travelpayouts.com/aviasales/v3/prices_for_dates")) return Ok("""{"success":true,"data":[]}""");
         throw new InvalidOperationException("Unexpected address in a test: " + url);
     }

@@ -2,8 +2,9 @@ export type Airport = { iata: string; name: string; city: string; country: strin
 /** Where you fly from: a whole city (all its airports) or only one airport. */
 export type Origin = { airport: Airport; only: boolean }
 export type AirlineRoute = { code: string; name: string; color: string; from: string; since: string | null }
-export type Destination = { airport: Airport; km: number; airlines: AirlineRoute[] }
-export type RoutesResult = { airports: Airport[]; destinations: Destination[]; notes: string[] }
+/** inMonth (only when a month is asked): yes – flies that month, no – no flight that month, unknown – other airlines not seen on Aviasales */
+export type Destination = { airport: Airport; km: number; airlines: AirlineRoute[]; inMonth: 'yes' | 'no' | 'unknown' | null; fromPln: number | null }
+export type RoutesResult = { airports: Airport[]; destinations: Destination[]; notes: string[]; month: string | null; pending: number }
 export type Verdict = 'Unknown' | 'Great' | 'Good' | 'Typical' | 'Expensive'
 export type Rating = { verdict: Verdict; cheaperThan: number; median: number | null; p25: number | null; p75: number | null; count: number }
 export type Fare = {
@@ -21,5 +22,6 @@ export type MonthResult = {
 }
 /** Trip dates: out between outFrom and outTo, back between backFrom and backTo. */
 export type TripWindow = { outFrom: string; outTo: string; backFrom: string; backTo: string }
-export type Trip = { out: Fare; back: Fare; totalPln: number; hoursThere: number; returnLink: string }
+/** pricedTogether – a return ticket seen on Aviasales, priced as a whole (the legs have no prices of their own) */
+export type Trip = { out: Fare; back: Fare; totalPln: number; hoursThere: number; returnLink: string; pricedTogether: boolean }
 export type TripResult = { window: TripWindow; airports: Airport[]; trips: Trip[]; pending: number; notes: string[] }

@@ -87,6 +87,15 @@ public sealed class Ryanair(CacheStore cache, IWeb web, PriceLog log, Notes note
         return await Fares(hit, h => RyanairJson.OneWay(h.Body, At(h)));
     }
 
+    /// <summary>The cheapest flight to every destination with a departure between the two days (one request).</summary>
+    public async Task<List<Fare>> Range(string airport, DateOnly first, DateOnly last)
+    {
+        var hit = await Load($"fr:range:{airport}:{D(first)}:{D(last)}", TimeSpan.FromHours(6),
+            $"{Farfnd}/oneWayFares?departureAirportIataCode={airport}&outboundDepartureDateFrom={D(first)}&outboundDepartureDateTo={D(last)}&currency=PLN&market=pl-pl",
+            quietWhenMissing: true);
+        return await Fares(hit, h => RyanairJson.OneWay(h.Body, At(h)));
+    }
+
     public static readonly TimeSpan MonthTtl = TimeSpan.FromHours(6);
     public static string MonthKey(string from, string to, DateOnly month) => $"fr:month:{from}:{to}:{month:yyyy-MM}";
 
@@ -324,6 +333,35 @@ public sealed class Travelpayouts(CacheStore cache, IWeb web, PriceLog log, Note
     public Task<List<Fare>> Month(string from, string to, DateOnly month) =>
         Prices($"tp:month:{TravelpayoutsJson.City(from)}:{TravelpayoutsJson.City(to)}:{month:yyyy-MM}",
             $"origin={TravelpayoutsJson.City(from)}&destination={TravelpayoutsJson.City(to)}&departure_at={month.ToString("yyyy-MM", CultureInfo.InvariantCulture)}");
+
+    /// <summary>Return tickets with both legs direct for one outbound and one return day (any destination, cheapest first).</summary>
+    public async Task<List<RoundTrip>> ReturnTickets(string iata, DateOnly outDay, DateOnly backDay)
+    {
+        if (!Enabled) return [];
+        var city = TravelpayoutsJson.City(iata);
+        var hit = await Load($"tp:return:{city}:{D(outDay)}:{D(backDay)}", TimeSpan.FromHours(6),
+            $"{Api}/aviasales/v3/prices_for_dates?origin={city}&departure_at={D(outDay)}&return_at={D(backDay)}&one_way=false&direct=true&currency=pln&sorting=price&limit=1000");
+        // return prices are not one-way prices – they don't go to the price history
+        return hit is null ? [] : TravelpayoutsJson.RoundTrips(hit.Body, "PLN", new DateTimeOffset(hit.FetchedAtUtc, TimeSpan.Zero));
+    }
+
+    /// <summary>Destination cities with a direct flight seen on Aviasales in the month (one-way and return searches).</summary>
+    public async Task<HashSet<string>> SeenInMonth(string iata, DateOnly month)
+    {
+        var seen = new HashSet<string>();
+        if (!Enabled) return seen;
+        var city = TravelpayoutsJson.City(iata);
+        var m = month.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        foreach (var oneWay in new[] { true, false })
+        {
+            var hit = await Load($"tp:seen:{city}:{m}:{(oneWay ? 1 : 2)}", TimeSpan.FromHours(12),
+                $"{Api}/aviasales/v3/prices_for_dates?origin={city}&departure_at={m}&one_way={(oneWay ? "true" : "false")}&direct=true&currency=pln&limit=1000");
+            if (hit is null) continue;
+            foreach (var f in oneWay ? TravelpayoutsJson.Prices(hit.Body, "PLN", default) : TravelpayoutsJson.RoundTrips(hit.Body, "PLN", default).Select(r => r.Out))
+                seen.Add(Metro.Key(f.To));
+        }
+        return seen;
+    }
 
     /// <summary>The first day with a direct flight from `after` on (other airlines; Aviasales searches only cover some days).</summary>
     public async Task<DateOnly?> NextDate(string from, string to, DateOnly after)

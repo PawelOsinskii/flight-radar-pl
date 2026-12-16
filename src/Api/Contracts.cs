@@ -9,9 +9,11 @@ public record AirportInfo(AirportDto Airport, IReadOnlyList<AirportDto> CityAirp
 
 public record AirlineDto(string Code, string Name, string Color, string From, DateOnly? Since);
 
-public record DestinationDto(AirportDto Airport, int Km, IReadOnlyList<AirlineDto> Airlines);
+/// <param name="InMonth">With a month asked: yes – a flight that month, no – none (Ryanair / Wizz Air answer for all days), unknown – other airlines not seen on Aviasales.</param>
+public record DestinationDto(AirportDto Airport, int Km, IReadOnlyList<AirlineDto> Airlines, string? InMonth = null, decimal? FromPln = null);
 
-public record RoutesResult(IReadOnlyList<AirportDto> Airports, IReadOnlyList<DestinationDto> Destinations, IReadOnlyList<string> Notes);
+public record RoutesResult(IReadOnlyList<AirportDto> Airports, IReadOnlyList<DestinationDto> Destinations, IReadOnlyList<string> Notes,
+    string? Month = null, int Pending = 0);
 
 public record RatingDto(string Verdict, int CheaperThan, decimal? Median, decimal? P25, decimal? P75, int Count);
 
@@ -27,7 +29,8 @@ public record MonthResult(
     PriceStats? OutboundStats, PriceStats? InboundStats, int Pending, IReadOnlyList<string> Notes,
     bool RouteKnown = true, DateOnly? NextOutbound = null, DateOnly? NextInbound = null);
 
-public record TripDto(FareDto Out, FareDto Back, decimal TotalPln, double HoursThere, string ReturnLink);
+/// <param name="PricedTogether">A return ticket priced as a whole (Aviasales) – the legs have no prices of their own.</param>
+public record TripDto(FareDto Out, FareDto Back, decimal TotalPln, double HoursThere, string ReturnLink, bool PricedTogether = false);
 
 /// <summary>Trip dates: out between OutFrom and OutTo, back between BackFrom and BackTo.</summary>
 public record WindowDto(DateOnly OutFrom, DateOnly OutTo, DateOnly BackFrom, DateOnly BackTo);
