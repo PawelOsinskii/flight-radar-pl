@@ -311,3 +311,6 @@ footer { max-width: 1200px; margin: 1rem auto 2rem; padding: 0 1rem; font-size: 
 .stay { margin-top: .6rem; padding-top: .5rem; border-top: 1px dashed var(--rule); }
 .stay p { margin: .15rem 0; }
 .stay-links { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .35rem; }
+
+/* "Share this search" */
+.share { display: inline-flex; align-items: center; gap: 0.5rem; margin-left: auto; }

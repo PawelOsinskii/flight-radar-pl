@@ -278,3 +278,58 @@ test('explore map: still zoomed to the destinations after being hidden behind an
   await expect.poll(() => zooms.length).toBeGreaterThan(0)
   expect(Math.min(...zooms)).toBeGreaterThanOrEqual(3)
 })
+
+test('share: a match search becomes a link that opens the same search for a friend', async ({ page, context, browser }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/')
+  await page.getByRole('tab', { name: /Fly to a match/ }).click()
+  await page.getByLabel('Team country').selectOption({ label: 'Italy' })
+  await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
+  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Internazionale – Juventus/ }).click()
+  await page.getByLabel('Trip', { exact: true }).selectOption('oneway')
+  await page.getByRole('button', { name: 'Share this search' }).click()
+  await expect(page.getByText('Link copied')).toBeVisible()
+  const url = await page.evaluate(() => navigator.clipboard.readText())
+  expect(url).toMatch(/\/#\/match\?from=WAW&.*date=2027-01-10&kick=20%3A45&out=PL&oneway=1/)
+
+  // a friend: a new browser without any saved settings
+  const friend = await browser.newContext({ locale: 'pl-PL', timezoneId: 'Europe/Warsaw' })
+  const p = await friend.newPage()
+  await p.goto(url)
+  await expect(p.getByRole('tab', { name: /Fly to a match/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(p.getByLabel('Team', { exact: true })).toHaveValue(/.+/)
+  await expect(p.getByLabel('Match day')).toHaveValue('2027-01-10')
+  await expect(p.getByLabel('Kickoff')).toHaveValue('20:45')
+  await expect(p.getByLabel('Trip', { exact: true })).toHaveValue('oneway')
+  await expect(p.getByRole('region', { name: 'Fixtures' }).getByRole('button', { pressed: true })).toContainText('Internazionale – Juventus')
+  await expect(p.getByRole('region', { name: /Getting there/ })).toContainText('WMI → BGY')
+  await expect(p.getByRole('region', { name: /Getting back/ })).toHaveCount(0)
+  await expect(p).toHaveURL(/localhost:\d+\/$/)   // the address is cleaned – changing the search doesn't keep an old link
+  await friend.close()
+})
+
+test('share: links to one day, a trip and route prices open those searches; a broken link opens Explore', async ({ page }) => {
+  await page.goto('/#/day?from=WAW&date=2027-01-16&max=100')
+  await expect(page.getByRole('tab', { name: /One day/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByLabel('Departure date')).toHaveValue('2027-01-16')
+  await expect(page.getByLabel('Max price (PLN)')).toHaveValue('100')
+  const fares = page.getByRole('list', { name: 'Flights' }).locator('li')
+  await expect(fares.first()).toContainText('Bratislava')
+  await expect(fares.filter({ hasText: 'Barcelona' })).toHaveCount(0)
+
+  await page.goto('about:blank')
+  await page.goto('/#/trip?from=WAW&of=2027-01-16&ot=2027-01-16&bf=2027-01-17&bt=2027-01-18&h=6')
+  await expect(page.getByLabel('Outbound from')).toHaveValue('2027-01-16')
+  await expect(page.getByLabel('Time there at least')).toHaveValue('6')
+  await expect(page.locator('.summary:visible')).toContainText('out Sat 16 Jan')
+
+  await page.goto('about:blank')
+  await page.goto('/#/route?from=WAW&to=BCN&month=2027-01')
+  await expect(page.getByLabel('Month', { exact: true })).toHaveValue('2027-01')
+  await expect(page.getByRole('grid', { name: /Warsaw.*→ Barcelona/ }).getByRole('gridcell')).toHaveCount(31)
+
+  await page.goto('about:blank')
+  await page.goto('/#/route?from=WAW&to=QQQ')
+  await expect(page.getByRole('tab', { name: /Explore/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('combobox', { name: 'Flying from' })).toHaveValue(/Warsaw/)
+})

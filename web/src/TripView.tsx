@@ -8,16 +8,19 @@ import { MapView, type MapPoint } from './MapView'
 import { LegRow, Pass, PassRoute } from './Pass'
 import type { Airport, Fare, Origin, Trip, TripWindow } from './types'
 import { usePolling } from './usePolling'
+import { ShareButton, shareUrl } from './share'
 
 type Sort = 'cheap' | 'az' | 'long'
 const same = (a: TripWindow | null, b: TripWindow) => !!a && a.outFrom === b.outFrom && a.outTo === b.outTo && a.backFrom === b.backFrom && a.backTo === b.backTo
 
 /** "Trip": out between two dates, back between two dates – weekends are suggestions, any dates can be typed in. */
-export function TripView({ origin, onPrices }: { origin: Origin; onPrices: (to: Airport) => void }) {
+export function TripView({ origin, onPrices, initial }: {
+  origin: Origin; onPrices: (to: Airport) => void; initial?: { w: TripWindow; minHours: number; max: string }
+}) {
   const [presets, setPresets] = useState<TripWindow[]>([])
-  const [w, setW] = useState<TripWindow | null>(null)
-  const [minHours, setMinHours] = useState(24)
-  const [maxPrice, setMaxPrice] = useState('')
+  const [w, setW] = useState<TripWindow | null>(initial?.w ?? null)
+  const [minHours, setMinHours] = useState(initial?.minHours ?? 24)
+  const [maxPrice, setMaxPrice] = useState(initial?.max ?? '')
   const [place, setPlace] = useState<Place>(anyPlace)
   const [sort, setSort] = useStored<Sort>('trip-sort', 'cheap')
   const [view, setView] = useStored<'list' | 'map'>('trip-view', 'list')
@@ -84,6 +87,7 @@ export function TripView({ origin, onPrices }: { origin: Origin; onPrices: (to: 
           <label className="field"><span><Tag size={16} /> Total max (PLN)</span>
             <input type="number" min={0} step={50} value={maxPrice} placeholder="no limit" onChange={e => setMaxPrice(e.target.value)} aria-label="Total max (PLN)" />
           </label>
+          <ShareButton title="Trips" url={() => shareUrl(origin, { tab: 'trip', w, minHours, max: maxPrice })} />
         </div>
       )}
       {error && <p className="error">{error}</p>}

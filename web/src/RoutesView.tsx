@@ -7,15 +7,16 @@ import { Arrow, Calendar, Hourglass } from './icons'
 import { MapView, type MapPoint } from './MapView'
 import type { Airport, Destination, Origin } from './types'
 import { usePolling } from './usePolling'
+import { ShareButton, shareUrl } from './share'
 
 const MIXED = '#7c3aed'
 type Sort = 'az' | 'near' | 'country'
 
 /** "Explore": every direct destination from the city (or one airport) – tiles A–Z or a map, filtered by continents and countries. */
-export function RoutesView({ origin, onPrices }: { origin: Origin; onPrices: (to: Airport) => void }) {
+export function RoutesView({ origin, onPrices, initial }: { origin: Origin; onPrices: (to: Airport) => void; initial?: { month: string } }) {
   const [place, setPlace] = useState<Place>(anyPlace)
   const [airline, setAirline] = useState('')
-  const [month, setMonth] = useState('')   // '' – any time
+  const [month, setMonth] = useState(initial?.month ?? '')   // '' – any time
   const [sort, setSort] = useStored<Sort>('explore-sort', 'az')
   const [view, setView] = useStored<'list' | 'map'>('explore-view', 'list')
   // usePolling starts again for a new key – a slow answer for the previous airport can't overwrite the new one
@@ -58,6 +59,7 @@ export function RoutesView({ origin, onPrices }: { origin: Origin; onPrices: (to
           {months().map(m => <option key={m} value={m}>{monthName(m)}</option>)}
         </select>
       </label>
+      <ShareButton title={`Flights from ${origin.airport.city}`} url={() => shareUrl(origin, { tab: 'routes', month })} />
       {month && <p className="small muted">Only places with a direct flight in {monthName(month)}, with the cheapest Ryanair / Wizz Air one-way price.</p>}
     </div>
   )

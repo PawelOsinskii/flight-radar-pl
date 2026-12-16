@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AirportPicker } from './AirportPicker'
 import { api } from './api'
 import { Airline, CompareLinks, linkLabel } from './FareRow'
@@ -10,6 +10,7 @@ import { useStored } from './Filters'
 import { Ball, Calendar, Clock, External, Hourglass, Landing, Pin, TakeOff, Bed } from './icons'
 import type { Fare, Fixture, Journey, MatchQuery, NearAirport, Origin, StayInfo, Team, TransitInfo } from './types'
 import { usePolling } from './usePolling'
+import { ShareButton, shareUrl, type MatchShare, type Venue } from './share'
 
 const NATIONS: Record<string, string> = { 'GB-ENG': 'England', 'GB-SCT': 'Scotland', 'GB-WLS': 'Wales', 'GB-NIR': 'Northern Ireland', XK: 'Kosovo' }
 export const teamCountry = (code: string) => NATIONS[code] ?? country(code)
@@ -17,23 +18,32 @@ const flagCode = (code: string) => code
 const hm = (iso: string) => iso.slice(11, 16)
 const minutes = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`)
 
-type Venue = { lat: number; lon: number; country: string; name: string }
-
 /**
  * "Fly to a match": pick a club (and one of its fixtures) or any city, the kickoff, and where you fly from.
  * Shows airports near the stadium in any country with the latest landing (1 h + 1 min per km), public transport to the
  * stadium, flights there and back – also with one change – and the cheapest trips.
  */
-export function MatchView({ origin }: { origin: Origin }) {
+export function MatchView({ origin, initial }: { origin: Origin; initial?: MatchShare }) {
+  // a shared link: its settings become this page's settings (read by the stored fields below)
+  useState(() => {
+    if (!initial) return
+    const put = (k: string, v: string | undefined) => { if (v !== undefined) localStorage.setItem(k, v) }
+    put('match-country', initial.teamCc); put('match-team', initial.team)
+    put('match-from', JSON.stringify(initial.out)); put('match-back', JSON.stringify(initial.back))
+    put('match-radius', String(initial.radius)); put('match-before', String(initial.before)); put('match-after', String(initial.after))
+    put('match-trip', initial.oneWay ? 'oneway' : 'return'); put('match-travellers', String(initial.travellers))
+  })
+  // the stadium of a shared search – until another team, fixture or city is picked
+  const [sharedVenue, setSharedVenue] = useState<Venue | null>(initial?.venue ?? null)
   const [teams, setTeams] = useState<Team[]>([])
   const [teamCc, setTeamCc] = useStored<string>('match-country', 'IT')
   const [teamId, setTeamId] = useStored<string>('match-team', '')
   const [fixtures, setFixtures] = useState<Fixture[] | null>(null)
   const [fixture, setFixture] = useState<Fixture | null>(null)
-  const [mode, setMode] = useState<'team' | 'place'>('team')
-  const [place, setPlace] = useState<Origin | null>(null)
-  const [date, setDate] = useState('')
-  const [kick, setKick] = useState('20:00')
+  const [mode, setModeState] = useState<'team' | 'place'>(initial?.mode ?? 'team')
+  const [place, setPlaceState] = useState<Origin | null>(initial?.place ? { airport: initial.place, only: false } : null)
+  const [date, setDate] = useState(initial?.date ?? '')
+  const [kick, setKick] = useState(initial?.kick ?? '20:00')
   const [outText, setOutText] = useStored<string>('match-from', 'PL')
   const [backText, setBackText] = useStored<string>('match-back', '{"kind":"same"}')
   const out = parseSide(outText, { kind: 'country', cc: 'PL' })
@@ -46,7 +56,9 @@ export function MatchView({ origin }: { origin: Origin }) {
   const before = Number(beforeText)
   const [afterText, setAfter] = useStored<string>('match-after', '1')
   const after = Number(afterText)
-  const [changes, setChanges] = useState(false)
+  const [changes, setChanges] = useState(initial?.changes ?? false)
+  const setMode = (m: 'team' | 'place') => { setModeState(m); setSharedVenue(null) }
+  const setPlace = (o: Origin) => { setPlaceState(o); setSharedVenue(null) }
   const [tripText, setTrip] = useStored<string>('match-trip', 'return')
   const oneWay = tripText === 'oneway'
   const [sortText, setSort] = useStored<string>('match-sort', 'price')
@@ -74,27 +86,35 @@ export function MatchView({ origin }: { origin: Origin }) {
   const cc = countries.includes(teamCc) ? teamCc : countries.includes('IT') ? 'IT' : countries[0] ?? ''
   const inCountry = useMemo(() => teams.filter(t => t.country === cc).sort((a, b) => a.name.localeCompare(b.name, 'en')), [teams, cc])
   const team = teams.find(t => t.id === teamId) ?? null
+  const sharedVenueRef = useRef(sharedVenue); sharedVenueRef.current = sharedVenue
+  const dateRef = useRef(date); dateRef.current = date
 
   useEffect(() => {
     setFixtures(null); setFixture(null)
     if (!team) return
     let stop = false
-    api.fixtures(team.id).then(r => { if (!stop) setFixtures(r.fixtures) }).catch(() => { if (!stop) setFixtures([]) })
+    api.fixtures(team.id).then(r => {
+      if (stop) return
+      setFixtures(r.fixtures)
+      // a shared match: mark its fixture (same day, same stadium) in the list
+      const v = sharedVenueRef.current
+      if (v) setFixture(r.fixtures.find(f => f.kickoffLocal.slice(0, 10) === dateRef.current && f.homeTeam && Math.abs(f.homeTeam.lat - v.lat) < 0.01 && Math.abs(f.homeTeam.lon - v.lon) < 0.01) ?? null)
+    }).catch(() => { if (!stop) setFixtures([]) })
     return () => { stop = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [team?.id])
 
   const pick = (f: Fixture) => {
-    setFixture(f)
+    setFixture(f); setSharedVenue(null)
     setDate(f.kickoffLocal.slice(0, 10))
     setKick(f.kickoffKnown ? hm(f.kickoffLocal) : '20:00')
   }
 
   // the stadium: the home team's ground of the picked fixture, the picked club's ground, or any city
-  const venue: Venue | null = mode === 'place'
+  const venue: Venue | null = sharedVenue ?? (mode === 'place'
     ? (place ? { lat: place.airport.lat, lon: place.airport.lon, country: place.airport.country, name: place.airport.city || place.airport.name } : null)
     : fixture ? (fixture.homeTeam ? { lat: fixture.homeTeam.lat, lon: fixture.homeTeam.lon, country: fixture.homeTeam.country, name: fixture.homeTeam.venue ?? fixture.venue } : null)
-    : team ? { lat: team.lat, lon: team.lon, country: team.country, name: team.venue ?? team.name } : null
+    : team ? { lat: team.lat, lon: team.lon, country: team.country, name: team.venue ?? team.name } : null)
 
   const q: MatchQuery | null = venue && date && kick
     ? { lat: venue.lat, lon: venue.lon, country: venue.country.split('-')[0], kickoff: `${date}T${kick}`, out, back, radius, changes, before, after, oneWay, travellers }
@@ -124,13 +144,13 @@ export function MatchView({ origin }: { origin: Origin }) {
         {mode === 'team' ? (
           <>
             <label className="field"><span>Country</span>
-              <select value={cc} onChange={e => { setTeamCc(e.target.value); setTeamId('') }} aria-label="Team country" disabled={teams.length === 0}>
+              <select value={cc} onChange={e => { setTeamCc(e.target.value); setTeamId(''); setSharedVenue(null) }} aria-label="Team country" disabled={teams.length === 0}>
                 {teams.length === 0 && <option value="">Loading…</option>}
                 {countries.map(c => <option key={c} value={c}>{teamCountry(c)}</option>)}
               </select>
             </label>
             <label className="field"><span><Ball size={16} /> Team</span>
-              <select value={teamId} onChange={e => setTeamId(e.target.value)} aria-label="Team">
+              <select value={teamId} onChange={e => { setTeamId(e.target.value); setSharedVenue(null) }} aria-label="Team">
                 <option value="">Pick a team…</option>
                 {inCountry.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
@@ -195,6 +215,10 @@ export function MatchView({ origin }: { origin: Origin }) {
           </select>
         </label>}
         <label className="check"><input type="checkbox" checked={changes} onChange={e => setChanges(e.target.checked)} /> Also with one change</label>
+        {venue && date && <ShareButton title={`Flights to ${venue.name}`} url={() => shareUrl(origin, { tab: 'match', match: {
+          mode, team: mode === 'team' ? team?.id : undefined, teamCc: mode === 'team' ? cc : undefined, place: mode === 'place' ? place?.airport : undefined,
+          venue, date, kick, out, back, oneWay, travellers, radius, before, after, changes,
+        } })} />}
       </div>
 
       {teamsError && mode === 'team' && (

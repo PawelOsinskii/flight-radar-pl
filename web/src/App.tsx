@@ -7,6 +7,7 @@ import { Back, Calendar, Chart, Globe, Plane, SoccerBall, Suitcase } from './ico
 import { MatchView } from './MatchView'
 import { RoutesView } from './RoutesView'
 import { RouteView } from './RouteView'
+import { readShared, type Shared } from './share'
 import { TripView } from './TripView'
 import type { Airport, Origin } from './types'
 
@@ -41,11 +42,24 @@ export default function App() {
     api.airport(o.airport.iata).then(i => setCityAirports(i.cityAirports)).catch(() => setCityAirports([o.airport]))
   }, [])
 
+  // a shared search (#/tab?...): its airport, tab and settings; the address is cleaned afterwards
+  const [shared, setShared] = useState<Shared | null>(null)
   useEffect(() => {
-    api.health().then(h => { setToday(h.today); setDemo(h.demo) }).catch(() => {}).finally(() => setReady(true))
-    const s = saved()
-    load(s.code, s.only).catch(() => load('WAW', false)).catch(e => setError(e.message))
+    const health = api.health().then(h => { setToday(h.today); setDemo(h.demo) }).catch(() => {})
+    const link = readShared(location.hash).catch(() => ({ shared: null, from: undefined }))
+    link.then(({ from, shared: sh }) => {
+      if (location.hash) history.replaceState(null, '', location.pathname + location.search)
+      const s = from ?? saved()
+      load(s.code, s.only).catch(() => load('WAW', false)).catch(e => setError(e.message))
+      if (sh) {
+        setShared(sh)
+        if (sh.tab === 'route') setDest(sh.to)
+        setTab(sh.tab); setVisited(v => (v.includes(sh.tab) ? v : [...v, sh.tab]))
+      }
+    })
+    Promise.all([health, link]).finally(() => setReady(true))
   }, [load])
+  const initial = <T extends Shared['tab']>(t: T) => (shared?.tab === t ? shared as Extract<Shared, { tab: T }> : undefined)
 
   // "← Back": from Route prices to the view the destination was picked in, with its filters and scroll position
   const [cameFrom, setCameFrom] = useState<Tab | null>(null)
@@ -57,7 +71,7 @@ export default function App() {
   const showPrices = useCallback((to: Airport) => {
     scrolls.current[tabRef.current] = window.scrollY
     setCameFrom(tabRef.current)
-    setDest(to); open('route'); window.scrollTo({ top: 0, behavior: 'smooth' })
+    setShared(null); setDest(to); open('route'); window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [open])
   const back = () => {
     if (!cameFrom) return
@@ -85,7 +99,7 @@ export default function App() {
           </div>
           <nav className="modes" role="tablist" aria-label="What to search">
             {TABS.map(t => (
-              <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className="mode" onClick={() => { open(t.id); setCameFrom(null) }}>
+              <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className="mode" onClick={() => { open(t.id); setCameFrom(null); setShared(null) }}>
                 {t.icon}
                 <span><b>{t.title}</b><small>{t.text}</small></span>
               </button>
@@ -99,14 +113,14 @@ export default function App() {
         {origin && ready && (
           <>
             {/* views stay in the page once opened (hidden), so going back keeps their filters and results */}
-            {visited.includes('routes') && <div className="view" hidden={tab !== 'routes'}><RoutesView origin={origin} onPrices={showPrices} /></div>}
-            {visited.includes('day') && <div className="view" hidden={tab !== 'day'}><DayView origin={origin} onPrices={showPrices} /></div>}
-            {visited.includes('trip') && <div className="view" hidden={tab !== 'trip'}><TripView origin={origin} onPrices={showPrices} /></div>}
-            {visited.includes('match') && <div className="view" hidden={tab !== 'match'}><MatchView origin={origin} /></div>}
+            {visited.includes('routes') && <div className="view" hidden={tab !== 'routes'}><RoutesView origin={origin} onPrices={showPrices} initial={initial('routes')} /></div>}
+            {visited.includes('day') && <div className="view" hidden={tab !== 'day'}><DayView origin={origin} onPrices={showPrices} initial={initial('day')} /></div>}
+            {visited.includes('trip') && <div className="view" hidden={tab !== 'trip'}><TripView origin={origin} onPrices={showPrices} initial={initial('trip')} /></div>}
+            {visited.includes('match') && <div className="view" hidden={tab !== 'match'}><MatchView origin={origin} initial={initial('match')?.match} /></div>}
             {tab === 'route' && (
               <div className="view">
                 {cameFrom && <button type="button" className="btn back" onClick={back}><Back size={16} /> Back to {cameFromTitle}</button>}
-                <RouteView origin={origin} dest={dest} setDest={setDest} setOrigin={setOrigin} />
+                <RouteView origin={origin} dest={dest} setDest={setDest} setOrigin={setOrigin} initialMonth={initial('route')?.month} />
               </div>
             )}
           </>

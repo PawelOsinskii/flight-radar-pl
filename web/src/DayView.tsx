@@ -7,14 +7,15 @@ import { Calendar, Hourglass, Tag } from './icons'
 import { MapView, type MapPoint } from './MapView'
 import type { Airport, Fare, Origin } from './types'
 import { usePolling } from './usePolling'
+import { ShareButton, shareUrl } from './share'
 
 type Sort = 'cheap' | 'deal' | 'az' | 'time'
 const city = (f: Fare) => f.to.city || f.to.name
 
 /** "One day": every departure that day, as deal cards – cheapest or biggest deal first. */
-export function DayView({ origin, onPrices }: { origin: Origin; onPrices: (to: Airport) => void }) {
-  const [date, setDate] = useState(nextSaturday())
-  const [maxPrice, setMaxPrice] = useState('')
+export function DayView({ origin, onPrices, initial }: { origin: Origin; onPrices: (to: Airport) => void; initial?: { date: string; max: string } }) {
+  const [date, setDate] = useState(initial?.date ?? nextSaturday())
+  const [maxPrice, setMaxPrice] = useState(initial?.max ?? '')
   const [place, setPlace] = useState<Place>(anyPlace)
   const [sort, setSort] = useStored<Sort>('day-sort', 'cheap')
   const [view, setView] = useStored<'list' | 'map'>('day-view', 'list')
@@ -48,6 +49,7 @@ export function DayView({ origin, onPrices }: { origin: Origin; onPrices: (to: A
         <label className="field"><span><Tag size={16} /> Max price (PLN)</span>
           <input type="number" min={0} step={50} value={maxPrice} placeholder="no limit" onChange={e => setMaxPrice(e.target.value)} aria-label="Max price (PLN)" />
         </label>
+        <ShareButton title={`Flights on ${longDay(date)}`} url={() => (date ? shareUrl(origin, { tab: 'day', date, max: maxPrice }) : null)} />
       </div>
       {error && <p className="error">{error}</p>}
       {loading && <p className="loading">Looking for flights on {longDay(date)}…</p>}

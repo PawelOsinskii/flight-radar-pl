@@ -6,13 +6,14 @@ import { FareLine } from './FareRow'
 import { Arrow, Back, Calendar as CalIcon, Landing, Plane, Swap, TakeOff } from './icons'
 import type { Airport, Fare, Origin, Stats } from './types'
 import { usePolling } from './usePolling'
+import { ShareButton, shareUrl } from './share'
 
 /** A month-long price calendar for a route in both directions, each day rated against the typical price. */
-export function RouteView({ origin: from, dest, setDest, setOrigin }: {
-  origin: Origin; dest: Airport | null; setDest: (a: Airport) => void; setOrigin: (o: Origin) => void
+export function RouteView({ origin: from, dest, setDest, setOrigin, initialMonth }: {
+  origin: Origin; dest: Airport | null; setDest: (a: Airport) => void; setOrigin: (o: Origin) => void; initialMonth?: string
 }) {
   const origin = from.airport
-  const [month, setMonth] = useState(months()[0])
+  const [month, setMonth] = useState(initialMonth || months()[0])
   const { data, error, loading } = usePolling(dest ? `${origin.iata}:${dest.iata}:${month}` : null,
     () => api.month(origin.iata, dest!.iata, month))
 
@@ -24,6 +25,7 @@ export function RouteView({ origin: from, dest, setDest, setOrigin }: {
           <MonthStepper month={month} onMonth={setMonth} />
         </div>
         {dest && <button type="button" className="btn swap" onClick={() => { const o = origin; setOrigin({ airport: dest, only: false }); setDest(o) }} title="Swap direction"><Swap size={16} /> swap</button>}
+        {dest && <ShareButton title={`${origin.city} – ${dest.city} prices`} url={() => shareUrl(from, { tab: 'route', to: dest, month })} />}
       </div>
       {!dest && <p className="muted">Pick where you want to fly – or click a destination in Explore.</p>}
       {error && <p className="error">{error}</p>}
