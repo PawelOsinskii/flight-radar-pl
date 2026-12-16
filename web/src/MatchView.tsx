@@ -38,14 +38,24 @@ export function MatchView({ origin }: { origin: Origin }) {
   const [changes, setChanges] = useState(false)
   const [homeCountries, setHomeCountries] = useState<string[]>([])
   const [moreOpen, setMoreOpen] = useState(false)
+  const [retry, setRetry] = useState(0)
 
-  useEffect(() => { api.teams().then(setTeams).catch(() => setTeams([])) }, [])
+  const [teamsError, setTeamsError] = useState(false)
+  // the club list; tried again a few times (e.g. the server was just restarting)
+  useEffect(() => {
+    let stop = false
+    const load = (left: number) => api.teams().then(t => { if (!stop) { setTeams(t); setTeamsError(false) } })
+      .catch(() => { if (stop) return; if (left > 0) setTimeout(() => load(left - 1), 1500); else setTeamsError(true) })
+    load(5)
+    return () => { stop = true }
+  }, [retry])
   useEffect(() => {
     api.listed().then(l => setHomeCountries([...new Set(l.map(a => a.country))].sort((a, b) => country(a).localeCompare(country(b), 'en')))).catch(() => {})
   }, [])
 
   const countries = useMemo(() => [...new Set(teams.map(t => t.country))].sort((a, b) => teamCountry(a).localeCompare(teamCountry(b), 'en')), [teams])
-  const inCountry = useMemo(() => teams.filter(t => t.country === teamCc).sort((a, b) => a.name.localeCompare(b.name, 'en')), [teams, teamCc])
+  const cc = countries.includes(teamCc) ? teamCc : countries.includes('IT') ? 'IT' : countries[0] ?? ''
+  const inCountry = useMemo(() => teams.filter(t => t.country === cc).sort((a, b) => a.name.localeCompare(b.name, 'en')), [teams, cc])
   const team = teams.find(t => t.id === teamId) ?? null
 
   useEffect(() => {
@@ -91,7 +101,8 @@ export function MatchView({ origin }: { origin: Origin }) {
         {mode === 'team' ? (
           <>
             <label className="field"><span>Country</span>
-              <select value={teamCc} onChange={e => { setTeamCc(e.target.value); setTeamId('') }} aria-label="Team country">
+              <select value={cc} onChange={e => { setTeamCc(e.target.value); setTeamId('') }} aria-label="Team country" disabled={teams.length === 0}>
+                {teams.length === 0 && <option value="">Loading…</option>}
                 {countries.map(c => <option key={c} value={c}>{teamCountry(c)}</option>)}
               </select>
             </label>
@@ -151,6 +162,9 @@ export function MatchView({ origin }: { origin: Origin }) {
         <label className="check"><input type="checkbox" checked={changes} onChange={e => setChanges(e.target.checked)} /> Also with one change</label>
       </div>
 
+      {teamsError && mode === 'team' && (
+        <p className="error">Couldn't load the list of clubs. <button type="button" className="btn" onClick={() => { setTeamsError(false); setRetry(r => r + 1) }}>Try again</button></p>
+      )}
       {!venue && <p className="muted">{mode === 'team' ? 'Pick a team – then one of its matches, or type the day and kickoff.' : 'Pick the city of the match.'}</p>}
       {venue && !date && <p className="muted">Pick one of the matches above or type the match day.</p>}
       {error && <p className="error">{error}</p>}

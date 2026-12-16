@@ -190,3 +190,12 @@ test('fly to a match: a club, one of its fixtures, airports near the stadium, bu
   await expect(page.getByRole('region', { name: /Getting back/ })).toContainText('Mon 11 Jan 15:05')
   await expect(page.getByRole('region', { name: 'Cheapest trips' }).locator('li').first()).toContainText('From Warsaw')
 })
+
+test('fly to a match: the club list is fetched again when the server did not answer the first time', async ({ page }) => {
+  let failed = 0
+  await page.route('**/api/match/teams', r => (failed++ < 2 ? r.abort() : r.continue()))
+  await page.goto('/')
+  await page.getByRole('tab', { name: /Fly to a match/ }).click()
+  await expect(page.getByLabel('Team country')).toHaveValue('IT')
+  await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
+})
