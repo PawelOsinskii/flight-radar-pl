@@ -13,7 +13,7 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   reporter: [['html', { open: 'never' }], ['list']],
-  use: { baseURL: `http://localhost:${port}`, locale: 'pl-PL', timezoneId: 'Europe/Warsaw', trace: 'retain-on-failure', screenshot: 'only-on-failure' },
+  use: { baseURL: `http://localhost:${port}`, locale: 'en-GB', timezoneId: 'Europe/Warsaw', trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   projects: [
     { name: 'desktop', testMatch: 'flights.spec.ts', use: { ...devices['Desktop Chrome'], channel } },
     { name: 'phone', testMatch: 'phone.spec.ts', use: { ...devices['Pixel 7'], channel } },

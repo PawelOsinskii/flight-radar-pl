@@ -49,7 +49,7 @@ public static partial class Endpoints
 
         api.MapGet("/fixtures", async (string? team, TeamBook teams, Football football, Notes notes) =>
         {
-            if (teams.Find(team) is not { } t) return Error("Pick a team.");
+            if (teams.Find(team) is not { } t) return Error(Lang.T("Pick a team.", "Wybierz drużynę."));
             var list = await football.ForTeam(t);
             return Results.Ok(new { fixtures = list.Select(Dto).ToList(), notes = notes.All });
         });
@@ -59,13 +59,13 @@ public static partial class Endpoints
             string? changes, int? before, int? after, bool? oneWay, int? travellers, PartnerLinks partners, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp, FetchQueue queue, PriceLog log, Rates rates,
             Notes notes, TimeProvider clock) =>
         {
-            if (lat is null || lon is null || string.IsNullOrWhiteSpace(country)) return Error("Pick the stadium.");
+            if (lat is null || lon is null || string.IsNullOrWhiteSpace(country)) return Error(Lang.T("Pick the stadium.", "Wybierz stadion."));
             if (!DateTime.TryParseExact(kickoff, "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
-                return Error("Give the match day and kickoff time.");
+                return Error(Lang.T("Give the match day and kickoff time.", "Podaj dzień i godzinę meczu."));
             var today = Today(clock);
             var day = DateOnly.FromDateTime(local);
-            if (day < today) return Error("That match has been played.");
-            if (day > today.AddDays(364)) return Error("Airlines sell flights about a year ahead – pick a match within a year.");
+            if (day < today) return Error(Lang.T("That match has been played.", "Ten mecz już się odbył."));
+            if (day > today.AddDays(364)) return Error(Lang.T("Airlines sell flights about a year ahead – pick a match within a year.", "Linie sprzedają loty około roku naprzód – wybierz mecz w ciągu roku."));
             var r = radius is { } rr && Radii.Contains(rr) ? rr : 250;
             var m = new MatchPlace(lat.Value, lon.Value, country, Zones.ToUtc(local, country));
 
@@ -74,12 +74,12 @@ public static partial class Endpoints
             {
                 if (city is { Length: > 0 })
                 {
-                    if (City(book, city, only) is not { } c) return (null, Error($"Unknown airport {city}."));
+                    if (City(book, city, only) is not { } c) return (null, Error(Lang.T($"Unknown airport {city}.", $"Nieznane lotnisko {city}.")));
                     return (MatchTravel.Around(book, c, Math.Clamp(km ?? 0, 0, 500)), null);
                 }
                 var code = (cc ?? "PL").ToUpperInvariant();
                 var list = book.Listed.Where(a => a.Country == code).ToList();
-                return list.Count == 0 ? (null, Error("No airports with Ryanair or Wizz Air flights in that country.")) : (list, null);
+                return list.Count == 0 ? (null, Error(Lang.T("No airports with Ryanair or Wizz Air flights in that country.", "W tym kraju nie ma lotnisk z lotami Ryanair ani Wizz Air."))) : (list, null);
             }
             var (home, homeError) = Side(from, fromCity, fromOnly, fromKm);
             if (home is null) return homeError!;
@@ -218,9 +218,9 @@ public static partial class Endpoints
                     firsts.Where(f => homeSet.Contains(f.From)), seconds.Where(f => nearMap.ContainsKey(f.To)), leave);
                 back = MatchTravel.Back(m, fares, retSet, nearMap, book, Pln,
                     seconds.Where(f => nearMap.ContainsKey(f.From)), firsts.Where(f => retSet.Contains(f.To)), stay);
-                if (hubs.Count == 0) notes.Add("No connection with one change either – try a bigger radius or another home airport.");
+                if (hubs.Count == 0) notes.Add(Lang.T("No connection with one change either – try a bigger radius or another home airport.", "Nie ma też połączeń z jedną przesiadką – zwiększ promień albo wybierz inne lotnisko wylotu."));
             }
-            if (near.Count == 0) notes.Add($"No airport with airline flights within {r:0} km of the stadium – try a bigger radius.");
+            if (near.Count == 0) notes.Add(Lang.T($"No airport with airline flights within {r:0} km of the stadium – try a bigger radius.", $"W promieniu {r:0} km od stadionu nie ma lotniska z lotami – zwiększ promień."));
 
             var map = await Mapper(book, rates, log, ends.Select(a => Metro.Key(a.Iata)).Concat(near.Select(x => Metro.Key(x.Airport.Iata))),
                 days.Count > 0 ? days[0] : day, days.Count > 0 ? days[^1] : day);
@@ -234,7 +234,7 @@ public static partial class Endpoints
             var people = Math.Clamp(travellers ?? 1, 1, 9);
             StayDto? StayOf(Journey o, Journey? b) =>
                 stadiumCity is null || Stay.For(o, b, m, stadiumCity) is not { } s ? null
-                    : new(s.CheckIn, s.CheckOut, s.Nights, s.City, s.ByTheAirport, s.EarlyFlight,
+                    : new(s.CheckIn, s.CheckOut, s.Nights, Lang.Pl ? book.All.FirstOrDefault(a => a.City == s.City && a.CityPl != null)?.CityPl ?? s.City : s.City, s.ByTheAirport, s.EarlyFlight,
                         Stay.Partner(Stay.BookingLink(s, people), partners.Booking), Stay.MapLink(s));
             var straightDto = straight is null ? null
                 : one ? new StraightDto(J(straight.Out), null, false, straight.Out.Pln, StayOf(straight.Out, null))
@@ -247,9 +247,9 @@ public static partial class Endpoints
 
         api.MapGet("/transit", async (string? airport, double? lat, double? lon, string? kickoff, string? country, AirportBook book, TransitPlanner transit) =>
         {
-            if (book.Find(airport) is not { } a || lat is null || lon is null || string.IsNullOrWhiteSpace(country)) return Error("Pick the airport and the stadium.");
+            if (book.Find(airport) is not { } a || lat is null || lon is null || string.IsNullOrWhiteSpace(country)) return Error(Lang.T("Pick the airport and the stadium.", "Wybierz lotnisko i stadion."));
             if (!DateTime.TryParseExact(kickoff, "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
-                return Error("Give the kickoff time.");
+                return Error(Lang.T("Give the kickoff time.", "Podaj godzinę rozpoczęcia."));
             // be at the stadium an hour before kickoff
             var (best, typical) = await transit.Plan(a, lat.Value, lon.Value, Zones.ToUtc(local, country).AddHours(-1));
             return best is null ? Results.NoContent()

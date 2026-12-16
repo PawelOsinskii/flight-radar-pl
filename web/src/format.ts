@@ -1,10 +1,11 @@
+import { locale, pl, t } from './i18n'
 import type { Airport, Verdict } from './types'
 
-const plnFmt = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 })
+const plnFmt = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 })
 /** Prices are kept in Polish złoty (PLN), converted at the NBP rate. */
-export const pln = (v: number | null | undefined) => (v == null ? '–' : `PLN ${plnFmt.format(Math.round(v))}`)
+export const pln = (v: number | null | undefined) => (v == null ? '–' : pl ? `${plnFmt.format(Math.round(v))} zł` : `PLN ${plnFmt.format(Math.round(v))}`)
 
-const regions = new Intl.DisplayNames(['en'], { type: 'region' })
+const regions = new Intl.DisplayNames([pl ? 'pl' : 'en'], { type: 'region' })
 export const country = (code: string) => {
   try { return code ? regions.of(code.toUpperCase()) ?? code : '' } catch { return code }
 }
@@ -14,9 +15,9 @@ export const flag = (code: string) =>
 
 export const place = (a: Airport) => `${a.city || a.name} (${a.iata})`
 
-const dayFmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
-const longFmt = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
-const monthFmt = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' })
+const dayFmt = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' })
+const longFmt = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' })
+const monthFmt = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' })
 const local = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso)
 export const day = (iso: string) => dayFmt.format(local(iso))
 export const longDay = (iso: string) => longFmt.format(local(iso))
@@ -38,12 +39,14 @@ export function nextSaturday(from = today()) {
 }
 
 export const verdictLabel: Record<Verdict, string> = {
-  Great: '🔥 great price', Good: '👍 good price', Typical: 'typical price', Expensive: '💸 expensive', Unknown: 'not enough data',
+  Great: t('🔥 great price', '🔥 świetna cena'), Good: t('👍 good price', '👍 dobra cena'), Typical: t('typical price', 'typowa cena'),
+  Expensive: t('💸 expensive', '💸 drogo'), Unknown: t('not enough data', 'za mało danych'),
 }
 
 export const ago = (utc: string) => {
   const h = Math.round((Date.now() - new Date(utc.endsWith('Z') ? utc : `${utc}Z`).getTime()) / 3_600_000)
   const d = Math.round(h / 24)
+  if (pl) return h < 1 ? 'przed chwilą' : h < 24 ? `${h} h temu` : d === 1 ? 'wczoraj' : `${d} dni temu`
   return h < 1 ? 'just now' : h < 24 ? `${h} h ago` : d === 1 ? 'a day ago' : `${d} days ago`
 }
 

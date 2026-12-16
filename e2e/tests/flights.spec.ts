@@ -293,7 +293,7 @@ test('share: a match search becomes a link that opens the same search for a frie
   expect(url).toMatch(/\/#\/match\?from=WAW&.*date=2027-01-10&kick=20%3A45&out=PL&oneway=1/)
 
   // a friend: a new browser without any saved settings
-  const friend = await browser.newContext({ locale: 'pl-PL', timezoneId: 'Europe/Warsaw' })
+  const friend = await browser.newContext({ locale: 'en-GB', timezoneId: 'Europe/Warsaw' })
   const p = await friend.newPage()
   await p.goto(url)
   await expect(p.getByRole('tab', { name: /Fly to a match/ })).toHaveAttribute('aria-selected', 'true')
@@ -375,4 +375,31 @@ test('watched prices: a whole match trip (out and back) is one watch with a tota
   await expect(card).toContainText('Total now')
   await expect(card.locator('.pass-leg')).toHaveCount(2)
   await expect(card).toContainText('Giuseppe Meazza Stadium, Sun 10 Jan')
+})
+
+test('polish: a Polish browser gets the Polish page, the switch goes back to English and is remembered', async ({ browser }) => {
+  const ctx = await browser.newContext({ locale: 'pl-PL', timezoneId: 'Europe/Warsaw' })
+  const page = await ctx.newPage()
+  await page.route(/tile\.openstreetmap\.org|flagcdn\.com/, r => r.abort())
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('origin2')) localStorage.setItem('origin2', JSON.stringify({ code: 'WAW', only: false }))
+  })
+  await page.goto('/')
+  await expect(page.getByText('Tryb pokazowy')).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Wylot z' })).toHaveValue(/Warszawa – wszystkie lotniska/)
+  await expect(page.getByRole('tab', { name: /Odkrywaj/ })).toBeVisible()
+  await expect(page.locator('.summary:visible')).toContainText('kierunków bezpośrednich z WAW + WMI')
+  await expect(page.getByRole('list', { name: 'Kierunki' }).locator('li').filter({ hasText: 'Mediolan' }).first()).toBeVisible()
+
+  // prices in złoty, dates in Polish
+  await page.getByRole('tab', { name: /Jeden dzień/ }).click()
+  await page.getByLabel('Data wylotu').fill('2027-01-16')
+  await expect(page.locator('.summary:visible')).toContainText('sobota, 16 stycznia')
+  await expect(page.getByRole('list', { name: 'Loty' }).getByText(/^\d+ zł$/).first()).toBeVisible()
+
+  await page.getByRole('group', { name: 'Język' }).getByRole('button', { name: 'EN' }).click()
+  await expect(page.getByRole('tab', { name: /Explore/ })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('tab', { name: /One day/ })).toBeVisible()
+  await ctx.close()
 })

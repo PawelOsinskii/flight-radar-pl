@@ -51,6 +51,7 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<Db>().Database.Migrate();
 
+app.UseLanguage();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapFlightEndpoints();

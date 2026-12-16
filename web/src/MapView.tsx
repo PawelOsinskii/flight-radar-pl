@@ -2,6 +2,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { useEffect, useRef } from 'react'
 import type { Airport } from './types'
+import { t } from './i18n'
 
 export type MapPoint = { airport: Airport; color: string; label?: string; title: string; onClick?: () => void }
 
@@ -93,5 +94,5 @@ export function MapView({ origins, points, height = 460 }: { origins: Airport[];
     if (el.current!.clientWidth > 0) fitView.current()
   }, [origins, points])
 
-  return <div ref={el} className="map" style={{ height }} role="region" aria-label="Route map" />
+  return <div ref={el} className="map" style={{ height }} role="region" aria-label={t('Route map', 'Mapa tras')} />
 }

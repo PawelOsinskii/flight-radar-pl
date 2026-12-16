@@ -44,7 +44,7 @@ label { font-size: 0.9rem; }
 .brand h1 { font-family: var(--mono); font-size: 1.35rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .brand p { margin: 0.1rem 0 0; color: var(--muted); font-size: 0.9rem; }
 .origin { display: grid; gap: 0.3rem; }
-.origin label { color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.7rem; }
+.origin label { margin-right: 6rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.7rem; }
 .origin small { color: var(--muted); }
 .modes { grid-column: 1 / -1; display: flex; gap: 0.25rem; overflow-x: auto; margin: 0 -0.25rem; }
 .mode { display: flex; align-items: center; gap: 0.55rem; text-align: left; padding: 0.6rem 0.9rem 0.7rem; border: 0; border-bottom: 3px solid transparent;
@@ -321,3 +321,9 @@ footer { max-width: 1200px; margin: 1rem auto 2rem; padding: 0 1rem; font-size: 
 .mode .count { font-style: normal; font-size: 0.72rem; margin-left: 0.35rem; padding: 0 0.4rem; border-radius: 999px; background: var(--cta); color: var(--cta-text); vertical-align: middle; }
 .spark { margin: 0.4rem 0 0; color: var(--text); }
 .spark svg { display: block; max-width: 100%; height: auto; }
+
+/* language switch, top right of the header */
+.hero-inner { position: relative; }
+.lang { position: absolute; top: 0.6rem; right: 1rem; z-index: 2; display: flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+.lang button { border: 0; background: var(--surface); color: var(--muted); font: 600 0.75rem var(--mono); padding: 0.2rem 0.5rem; cursor: pointer; }
+.lang button[aria-pressed="true"] { background: var(--rule); color: var(--surface); }

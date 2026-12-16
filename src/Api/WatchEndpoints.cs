@@ -23,10 +23,10 @@ public static partial class Endpoints
             PriceLog log, Rates rates, Notes notes, TimeProvider clock) =>
         {
             var legs = (req.Legs ?? []).Select(l => new WatchLeg(l.Airline ?? "", l.From ?? "", l.To ?? "", l.Departure, l.FlightNumber)).ToList();
-            if (legs.Count == 0) return Error("No flights to check.");
-            if (legs.Count > MaxWatchedLegs) return Error($"At most {MaxWatchedLegs} flights at once.");
+            if (legs.Count == 0) return Error(Lang.T("No flights to check.", "Brak lotów do sprawdzenia."));
+            if (legs.Count > MaxWatchedLegs) return Error(Lang.T($"At most {MaxWatchedLegs} flights at once.", $"Najwyżej {MaxWatchedLegs} lotów naraz."));
             if (legs.Any(l => book.Find(l.From) is null || book.Find(l.To) is null || l.Airline.Length is < 2 or > 3))
-                return Error("Unknown airport or airline.");
+                return Error(Lang.T("Unknown airport or airline.", "Nieznane lotnisko lub linia."));
 
             var today = Today(clock);
             var fares = new List<Fare>();
@@ -41,7 +41,8 @@ public static partial class Endpoints
             var days = legs.Select(l => DateOnly.FromDateTime(l.Departure)).ToList();
             var map = await Mapper(book, rates, log, legs.Select(l => Metro.Key(l.From)).Distinct(), days.Min(), days.Max());
             // "sold out" only when the airline answered: Ryanair and Wizz Air list all their flights, Aviasales only what was searched lately
-            var silent = notes.All.Where(n => n.Contains("not responding")).ToList();
+            // (the only notes starting with an airline's name are "… is not responding", in either language)
+            var silent = notes.All;
             bool Answered(string family) => family switch
             {
                 "FR" => !silent.Any(n => n.StartsWith("Ryanair")),

@@ -1,9 +1,10 @@
+import { lang } from './i18n'
 import { sideQuery } from './Places'
 import type { LegNow, WatchLeg } from './watch'
 import type { Airport, DayResult, MonthResult, Origin, RoutesResult, TripResult, TripWindow, Fixture, MatchQuery, MatchResult, Team, TransitInfo } from './types'
 
 async function get<T>(url: string): Promise<T> {
-  const r = await fetch(url)
+  const r = await fetch(url, { headers: { 'X-Lang': lang } })
   if (!r.ok) {
     const body = await r.json().catch(() => null)
     throw new Error(body?.error ?? `Server error (${r.status})`)
@@ -33,7 +34,7 @@ export const api = {
     sideQuery('from', q.out) + (q.oneWay ? '&oneWay=true' : sideQuery('to', q.back))),
   /** Today's prices of watched flights (they are kept in the browser). */
   watch: async (legs: WatchLeg[]): Promise<{ prices: LegNow[]; notes: string[] }> => {
-    const r = await fetch('/api/watch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ legs }) })
+    const r = await fetch('/api/watch', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lang': lang }, body: JSON.stringify({ legs }) })
     if (!r.ok) throw new Error((await r.json().catch(() => null))?.error ?? `Server error (${r.status})`)
     return r.json()
   },

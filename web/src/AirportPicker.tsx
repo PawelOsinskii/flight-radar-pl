@@ -4,6 +4,7 @@ import { country } from './format'
 import { Flag } from './Flag'
 import { Pin } from './icons'
 import type { Airport, Origin } from './types'
+import { t } from './i18n'
 
 type Entry = { key: string; origin: Origin; title: string; sub: string; city: boolean }
 
@@ -18,7 +19,7 @@ function entries(airports: Airport[], groups: Map<string, Airport[]>): Entry[] {
     if (group.length > 1 && !done.has(a.cityKey)) {
       done.add(a.cityKey)
       out.push({ key: `city:${a.cityKey}`, origin: { airport: group[0], only: false }, city: true,
-        title: `${a.city} – all airports`, sub: `${group.map(g => g.iata).join(', ')} · ${country(a.country)}` })
+        title: t(`${a.city} – all airports`, `${a.city} – wszystkie lotniska`), sub: `${group.map(g => g.iata).join(', ')} · ${country(a.country)}` })
     }
     out.push({ key: a.iata, origin: { airport: a, only: group.length > 1 }, city: false,
       title: `${a.city || a.name} (${a.iata})`, sub: `${a.name} · ${country(a.country)}` })
@@ -29,7 +30,7 @@ function entries(airports: Airport[], groups: Map<string, Airport[]>): Entry[] {
 export const originText = (o: Origin | null, cityAirports: Airport[] = []) => {
   if (!o) return ''
   const a = o.airport
-  if (!o.only && cityAirports.length > 1) return `${a.city} – all airports (${cityAirports.map(c => c.iata).join(', ')})`
+  if (!o.only && cityAirports.length > 1) return `${a.city} – ${t('all airports', 'wszystkie lotniska')} (${cityAirports.map(c => c.iata).join(', ')})`
   return o.only ? `${a.name} (${a.iata})` : `${a.city || a.name} (${a.iata})`
 }
 
@@ -79,7 +80,7 @@ export function AirportPicker({ label, value, text: shown, onChange, placeholder
       <label htmlFor={id}>{label}</label>
       <div className="picker-field">
         <Pin size={18} />
-        <input id={id} value={open ? text : display} placeholder={placeholder ?? 'Pick from the list or type a city / code'}
+        <input id={id} value={open ? text : display} placeholder={placeholder ?? t('Pick from the list or type a city / code', 'Wybierz z listy albo wpisz miasto / kod')}
           role="combobox" aria-expanded={open} aria-controls={`${id}-list`} aria-autocomplete="list" aria-label={label}
           onFocus={e => { clearTimeout(closing.current); setOpen(true); setText(display); e.target.select() }}
           onChange={e => { setText(e.target.value); setOpen(true) }}
@@ -92,8 +93,8 @@ export function AirportPicker({ label, value, text: shown, onChange, placeholder
           onBlur={() => { closing.current = setTimeout(() => setOpen(false), 150) }} />
       </div>
       {open && (
-        <ul className="suggestions" id={`${id}-list`} role="listbox" aria-label={`${label} – suggestions`} ref={list}>
-          {options.length === 0 && <li className="muted empty">{typed.length > 0 && typed.length < 3 ? 'Type at least 3 characters to search all airports' : 'No airports found'}</li>}
+        <ul className="suggestions" id={`${id}-list`} role="listbox" aria-label={`${label} – ${t('suggestions', 'podpowiedzi')}`} ref={list}>
+          {options.length === 0 && <li className="muted empty">{typed.length > 0 && typed.length < 3 ? t('Type at least 3 characters to search all airports', 'Wpisz co najmniej 3 znaki, żeby szukać wśród wszystkich lotnisk') : t('No airports found', 'Nie znaleziono lotnisk')}</li>}
           {options.slice(0, 400).map((o, i) => (
             <li key={o.key}>
               <button type="button" role="option" aria-selected={i === active} data-i={i} className={o.city ? 'city' : o.origin.only ? 'sub' : ''}

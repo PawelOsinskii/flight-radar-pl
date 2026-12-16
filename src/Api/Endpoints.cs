@@ -5,7 +5,10 @@ namespace Api;
 
 public static partial class Endpoints
 {
-    public static AirportDto Dto(Airport a) => new(a.Iata, a.Name, a.City, a.Country, a.Lat, a.Lon, Metro.Key(a.Iata));
+    /// <summary>The airport for the page – with Polish city and airport names on a Polish page ("Mediolan", "Rzym").</summary>
+    public static AirportDto Dto(Airport a) => Lang.Pl
+        ? new(a.Iata, a.NamePl ?? a.Name, a.CityPl ?? a.City, a.Country, a.Lat, a.Lon, Metro.Key(a.Iata))
+        : new(a.Iata, a.Name, a.City, a.Country, a.Lat, a.Lon, Metro.Key(a.Iata));
 
     static IReadOnlyList<LinkDto>? Links(IReadOnlyList<(string Name, string Url)> l) => l.Count == 0 ? null : l.Select(x => new LinkDto(x.Name, x.Url)).ToList();
 
@@ -48,18 +51,18 @@ public static partial class Endpoints
         api.MapGet("/airports/{code}", (string code, AirportBook book) =>
             book.Find(code) is { } a
                 ? Results.Ok(new AirportInfo(Dto(a), City(book, code)!.Select(Dto).ToList()))
-                : Error($"Unknown airport {code}.", 404));
+                : Error(Lang.T($"Unknown airport {code}.", $"Nieznane lotnisko {code}."), 404));
 
         api.MapGet("/routes/{code}", async (string code, bool? only, string? month, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp,
             FetchQueue queue, Rates rates, Notes notes, TimeProvider clock) =>
         {
-            if (City(book, code, only) is not { } city) return Error($"Unknown airport {code}.", 404);
+            if (City(book, code, only) is not { } city) return Error(Lang.T($"Unknown airport {code}.", $"Nieznane lotnisko {code}."), 404);
             DateOnly? m = null;
             if (!string.IsNullOrEmpty(month))
             {
                 if (!DateOnly.TryParseExact(month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var mm))
-                    return Error("Give the month as yyyy-mm.");
-                if (mm.AddMonths(1) <= Today(clock) || mm > Today(clock).AddDays(365)) return Error("Pick a month from now to a year ahead.");
+                    return Error(Lang.T("Give the month as yyyy-mm.", "Podaj miesiąc (rrrr-mm)."));
+                if (mm.AddMonths(1) <= Today(clock) || mm > Today(clock).AddDays(365)) return Error(Lang.T("Pick a month from now to a year ahead.", "Wybierz miesiąc od teraz do roku naprzód."));
                 m = mm;
             }
             var codes = city.Select(a => a.Iata).ToHashSet();
@@ -121,12 +124,12 @@ public static partial class Endpoints
         api.MapGet("/day/{code}", async (string code, string? date, bool? only, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp, FetchQueue queue,
             PriceLog log, Rates rates, Notes notes, TimeProvider clock) =>
         {
-            if (City(book, code, only) is not { } city) return Error($"Unknown airport {code}.", 404);
+            if (City(book, code, only) is not { } city) return Error(Lang.T($"Unknown airport {code}.", $"Nieznane lotnisko {code}."), 404);
             if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
-                return Error("Give a date (yyyy-mm-dd).");
+                return Error(Lang.T("Give a date (yyyy-mm-dd).", "Podaj datę (rrrr-mm-dd)."));
             var today = Today(clock);
-            if (day < today) return Error("That date has passed – pick today or later.");
-            if (day > today.AddDays(365)) return Error("Airlines sell flights at most a year ahead.");
+            if (day < today) return Error(Lang.T("That date has passed – pick today or later.", "Ta data już minęła – wybierz dzisiaj lub później."));
+            if (day > today.AddDays(365)) return Error(Lang.T("Airlines sell flights at most a year ahead.", "Linie sprzedają loty najwyżej rok naprzód."));
 
             var codes = city.Select(a => a.Iata).ToHashSet();
             var fares = new List<Fare>();
@@ -155,12 +158,12 @@ public static partial class Endpoints
             PriceLog log, Rates rates, Notes notes, TimeProvider clock) =>
         {
             if (from is null || to is null || City(book, from) is not { } fromCity || City(book, to) is not { } toCity)
-                return Error("Pick the departure and arrival airport.");
-            if (Metro.SameCity(from, to)) return Error("Departure and arrival are the same city.");
+                return Error(Lang.T("Pick the departure and arrival airport.", "Wybierz lotnisko wylotu i przylotu."));
+            if (Metro.SameCity(from, to)) return Error(Lang.T("Departure and arrival are the same city.", "Wylot i przylot to to samo miasto."));
             if (!DateOnly.TryParseExact(month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var first))
-                return Error("Give a month (yyyy-mm).");
+                return Error(Lang.T("Give a month (yyyy-mm).", "Podaj miesiąc (rrrr-mm)."));
             var today = Today(clock);
-            if (first.AddMonths(1) <= today) return Error("That month has passed.");
+            if (first.AddMonths(1) <= today) return Error(Lang.T("That month has passed.", "Ten miesiąc już minął."));
 
             var fromCodes = fromCity.Select(a => a.Iata).ToHashSet();
             var toCodes = toCity.Select(a => a.Iata).ToHashSet();
@@ -190,7 +193,7 @@ public static partial class Endpoints
             NextInfo? nextOut = o.Count == 0 ? await NextFlight(fromCity, toCity, today, ryanair, wizz, tp) : null;
             NextInfo? nextBack = i.Count == 0 ? await NextFlight(toCity, fromCity, today, ryanair, wizz, tp) : null;
             var known = (o.Count > 0 || nextOut?.RouteKnown == true) || (i.Count > 0 || nextBack?.RouteKnown == true);
-            if (!known) notes.Add($"No airline we check flies {fromCity[0].City} – {toCity[0].City} directly.");
+            if (!known) notes.Add(Lang.T($"No airline we check flies {fromCity[0].City} – {toCity[0].City} directly.", $"Żadna ze sprawdzanych linii nie lata bezpośrednio {Dto(fromCity[0]).City} – {Dto(toCity[0]).City}."));
             return Results.Ok(new MonthResult(Dto(fromCity[0]), Dto(toCity[0]), first.ToString("yyyy-MM"), o, i,
                 Prices.Stats(o.Select(f => f.Pln).OfType<decimal>()), Prices.Stats(i.Select(f => f.Pln).OfType<decimal>()), 0, notes.All,
                 known, nextOut?.Date, nextBack?.Date));
@@ -203,9 +206,9 @@ public static partial class Endpoints
             bool? only, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp, FetchQueue queue, PriceLog log, Rates rates,
             Notes notes, TimeProvider clock) =>
         {
-            if (City(book, code, only) is not { } city) return Error($"Unknown airport {code}.", 404);
+            if (City(book, code, only) is not { } city) return Error(Lang.T($"Unknown airport {code}.", $"Nieznane lotnisko {code}."), 404);
             var dates = new[] { outFrom, outTo, backFrom, backTo }.Select(ParseDay).ToArray();
-            if (dates.Any(d => d is null)) return Error("Give the outbound and return dates (yyyy-mm-dd).");
+            if (dates.Any(d => d is null)) return Error(Lang.T("Give the outbound and return dates (yyyy-mm-dd).", "Podaj daty wylotu i powrotu (rrrr-mm-dd)."));
             var w = new TripWindow(dates[0]!.Value, dates[1]!.Value, dates[2]!.Value, dates[3]!.Value);
             var today = Today(clock);
             if (w.Problem(today) is { } problem) return Error(problem);
@@ -236,7 +239,7 @@ public static partial class Endpoints
                     foreach (var (o, b) in pairs) tickets.AddRange(await tp.ReturnTickets(code, o, b));
                     trips = Weekend.WithReturnTickets(trips, tickets, code, minHours ?? 6);
                 }
-                else notes.Add($"Other airlines are searched for at most {MaxReturnSearches} combinations of days – narrow the dates to see them (now {pairs.Count}).");
+                else notes.Add(Lang.T($"Other airlines are searched for at most {MaxReturnSearches} combinations of days – narrow the dates to see them (now {pairs.Count}).", $"Inne linie są szukane dla najwyżej {MaxReturnSearches} par dni – zawęź daty, żeby je zobaczyć (teraz {pairs.Count})."));
             }
             var keys = trips.Select(t => Metro.Key(t.Back.From)).Append(Metro.Key(code)).ToList();
             var map = await Mapper(book, rates, log, keys, w.OutFrom, w.BackTo);
@@ -283,7 +286,7 @@ public static partial class Endpoints
     static async Task<List<Fare>> SafeWizzMonth(Wizz wizz, Notes notes, string from, string to, DateOnly month)
     {
         try { return await wizz.Month(from, to, month); }
-        catch (Exception) { notes.Add("Wizz Air is not responding – showing Ryanair only."); return []; }
+        catch (Exception) { notes.Add(Lang.T("Wizz Air is not responding – showing Ryanair only.", "Wizz Air nie odpowiada – pokazujemy tylko Ryanair.")); return []; }
     }
 
     static async Task<FareMapper> Mapper(AirportBook book, Rates rates, PriceLog log, IEnumerable<string> fromKeys, DateOnly first, DateOnly last) =>

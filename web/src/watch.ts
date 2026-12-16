@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { Fare } from './types'
+import { t } from './i18n'
 
 /**
  * Watched flights – kept only in this browser (localStorage), no account needed.
@@ -57,7 +58,7 @@ export const watches = {
     const legs = fares.map(legOf)
     const id = watchId(legs)
     if (list.some(w => w.id === id)) return null
-    if (list.length >= MAX_WATCHES) return `You can watch up to ${MAX_WATCHES} flights – remove one first.`
+    if (list.length >= MAX_WATCHES) return t(`You can watch up to ${MAX_WATCHES} flights – remove one first.`, `Możesz obserwować najwyżej ${MAX_WATCHES} lotów – najpierw usuń jeden.`)
     const pln = fares.reduce((s, f) => s + (f.pln ?? 0), 0)
     const at = new Date().toISOString()
     save([{ id, title, legs, fares, addedAt: at, addedPln: pln, history: [{ at, pln }], checkedAt: null, now: null }, ...list])

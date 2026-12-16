@@ -1,6 +1,7 @@
 import { AirportPicker } from './AirportPicker'
 import { country } from './format'
 import type { Airport, Origin } from './types'
+import { t } from './i18n'
 
 /** Where you fly from or back to: a whole country, a city or one airport (± km around it), or – for the way back – the same as the way out. */
 export type Side =
@@ -20,7 +21,7 @@ export const sideQuery = (prefix: 'from' | 'to', s: Side) =>
     : ''
 
 export const sideText = (s: Side, out?: Side): string =>
-  s.kind === 'same' ? (out ? `the same city (${sideText(out)})` : 'the same city')
+  s.kind === 'same' ? (out ? `${t('the same city', 'to samo miasto')} (${sideText(out)})` : t('the same city', 'to samo miasto'))
     : s.kind === 'country' ? country(s.cc)
     : `${s.only ? `${s.airport.name} (${s.airport.iata})` : s.airport.city || s.airport.name}${s.km > 0 ? ` ± ${s.km} km` : ''}`
 
@@ -42,20 +43,20 @@ export function PlacePicker({ label, value, onChange, countries, home, back }: {
     <div className="place-side">
       <label className="field"><span>{label}</span>
         <select value={choice} onChange={e => pick(e.target.value)} aria-label={label}>
-          {back && <option value="same">The same city I fly from</option>}
-          <option value="city">A city or airport (type it)…</option>
-          <optgroup label={back ? 'Any airport in' : 'Every airport in'}>
+          {back && <option value="same">{t('The same city I fly from', 'To samo miasto, z którego lecę')}</option>}
+          <option value="city">{t('A city or airport (type it)…', 'Miasto lub lotnisko (wpisz je)…')}</option>
+          <optgroup label={back ? t('Any airport in', 'Dowolne lotnisko w kraju') : t('Every airport in', 'Każde lotnisko w kraju')}>
             {countries.map(c => <option key={c} value={c}>{country(c)}</option>)}
           </optgroup>
         </select>
       </label>
       {value.kind === 'city' && (
         <>
-          <AirportPicker label={`${label}: city or airport`} value={{ airport: value.airport, only: value.only }}
+          <AirportPicker label={`${label}: ${t('city or airport', 'miasto lub lotnisko')}`} value={{ airport: value.airport, only: value.only }}
             onChange={(o: Origin) => onChange({ ...value, airport: o.airport, only: o.only })} />
-          <label className="field"><span>Around it</span>
-            <select value={value.km} onChange={e => onChange({ ...value, km: Number(e.target.value) })} aria-label={`${label}: around it`}>
-              {KMS.map(k => <option key={k} value={k}>{k === 0 ? 'Only there' : `± ${k} km`}</option>)}
+          <label className="field"><span>{t('Around it', 'Wokół')}</span>
+            <select value={value.km} onChange={e => onChange({ ...value, km: Number(e.target.value) })} aria-label={`${label}: ${t('around it', 'wokół')}`}>
+              {KMS.map(k => <option key={k} value={k}>{k === 0 ? t('Only there', 'Tylko tam') : `± ${k} km`}</option>)}
             </select>
           </label>
         </>

@@ -2,6 +2,7 @@ import { country, day, time } from './format'
 import { Flag } from './Flag'
 import { Plane } from './icons'
 import type { Airport, Fare } from './types'
+import { t } from './i18n'
 
 /**
  * A boarding pass: the main part (route, date, times) and – behind a perforation – the stub with the price and the buttons.
@@ -40,14 +41,14 @@ export function FlightFields({ f }: { f: Fare }) {
   const many = f.times && f.times.length > 1
   return (
     <div className="pass-fields">
-      <Field k="Date">{day(f.departure)}</Field>
+      <Field k={t('Date', 'Data')}>{day(f.departure)}</Field>
       {many
-        ? <Field k="Departures">{f.times!.join(' · ')}</Field>
+        ? <Field k={t('Departures', 'Wyloty')}>{f.times!.join(' · ')}</Field>
         : <>
-            <Field k="Departs">{f.times?.[0] ?? time(f.departure)}</Field>
-            {f.arrival && <Field k="Arrives">{time(f.arrival)}</Field>}
+            <Field k={t('Departs', 'Wylot')}>{f.times?.[0] ?? time(f.departure)}</Field>
+            {f.arrival && <Field k={t('Arrives', 'Przylot')}>{time(f.arrival)}</Field>}
           </>}
-      {f.flightNumber && <Field k="Flight">{f.flightNumber}</Field>}
+      {f.flightNumber && <Field k={t('Flight', 'Lot')}>{f.flightNumber}</Field>}
     </div>
   )
 }

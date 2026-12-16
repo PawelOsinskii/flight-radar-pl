@@ -18,7 +18,7 @@ public sealed class Football(CacheStore cache, IWeb web, TeamBook teams, Notes n
                 list.AddRange(FixtureJson.Parse(hit.Body, c, teams).Where(f => DateOnly.FromDateTime(f.KickoffUtc) >= today));
             }
             catch (WebFailure e) when (e.Status == 404) { /* no feed for this competition this season */ }
-            catch (Exception e) { notes.Add("The fixture lists are not responding – pick the date and time yourself.", e); }
+            catch (Exception e) { notes.Add(Lang.T("The fixture lists are not responding – pick the date and time yourself.", "Terminarze nie odpowiadają – wpisz datę i godzinę sam."), e); }
         }
         return list.OrderBy(f => f.KickoffUtc).ToList();
     }

@@ -1,3 +1,4 @@
+import { t } from './i18n'
 /** Continents for filtering destinations (Turkey and Cyprus counted with Europe, as on most flight sites). */
 export type Continent = 'EU' | 'AS' | 'AF' | 'NA' | 'SA' | 'OC'
 
@@ -16,10 +17,10 @@ const BY_COUNTRY = new Map<string, Continent>(
 export const continentOf = (country: string): Continent | undefined => BY_COUNTRY.get(country.toUpperCase())
 
 export const CONTINENTS: { id: Continent; name: string; icon: string }[] = [
-  { id: 'EU', name: 'Europe', icon: '🌍' },
-  { id: 'AS', name: 'Asia & Middle East', icon: '🌏' },
-  { id: 'AF', name: 'Africa', icon: '🌍' },
-  { id: 'NA', name: 'North America', icon: '🌎' },
-  { id: 'SA', name: 'South America', icon: '🌎' },
-  { id: 'OC', name: 'Oceania', icon: '🌏' },
+  { id: 'EU', name: t('Europe', 'Europa'), icon: '🌍' },
+  { id: 'AS', name: t('Asia & Middle East', 'Azja i Bliski Wschód'), icon: '🌏' },
+  { id: 'AF', name: t('Africa', 'Afryka'), icon: '🌍' },
+  { id: 'NA', name: t('North America', 'Ameryka Północna'), icon: '🌎' },
+  { id: 'SA', name: t('South America', 'Ameryka Południowa'), icon: '🌎' },
+  { id: 'OC', name: t('Oceania', 'Oceania'), icon: '🌏' },
 ]

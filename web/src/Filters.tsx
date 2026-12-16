@@ -3,6 +3,7 @@ import { CONTINENTS, continentOf, type Continent } from './continents'
 import { country } from './format'
 import { Flag } from './Flag'
 import { Close, Filter, List, MapIcon } from './icons'
+import { lang, t } from './i18n'
 
 export type Place = { continents: Continent[]; countries: string[] }
 export const anyPlace: Place = { continents: [], countries: [] }
@@ -35,13 +36,13 @@ export function PlaceFilter({ value, onChange, countryCodes }: { value: Place; o
   }, [countryCodes])
   const continents = CONTINENTS.map(c => ({ ...c, n: [...counts].filter(([code]) => continentOf(code) === c.id).reduce((s, [, n]) => s + n, 0) }))
     .filter(c => c.n > 0 || value.continents.includes(c.id))
-  const countries = [...counts].sort((a, b) => country(a[0]).localeCompare(country(b[0]), 'en'))
+  const countries = [...counts].sort((a, b) => country(a[0]).localeCompare(country(b[0]), lang))
     .filter(([c]) => !q || country(c).toLowerCase().includes(q.toLowerCase()))
   const active = value.continents.length + value.countries.length > 0
 
   return (
     <div className="place-filter">
-      <div className="chips" role="group" aria-label="Continents">
+      <div className="chips" role="group" aria-label={t('Continents', 'Kontynenty')}>
         {continents.map(c => (
           <button key={c.id} type="button" className="chip" aria-pressed={value.continents.includes(c.id)}
             onClick={() => onChange({ ...value, continents: toggle(value.continents, c.id) })}>
@@ -50,11 +51,11 @@ export function PlaceFilter({ value, onChange, countryCodes }: { value: Place; o
         ))}
         <div className="dropdown" ref={box}>
           <button type="button" className="chip" aria-expanded={open} aria-pressed={value.countries.length > 0} onClick={() => setOpen(!open)}>
-            <Filter size={16} /> Countries{value.countries.length > 0 ? ` (${value.countries.length})` : ''}
+            <Filter size={16} /> {t('Countries', 'Kraje')}{value.countries.length > 0 ? ` (${value.countries.length})` : ''}
           </button>
           {open && (
-            <div className="popover" role="dialog" aria-label="Countries">
-              <input placeholder="Find a country" value={q} onChange={e => setQ(e.target.value)} aria-label="Find a country" autoFocus />
+            <div className="popover" role="dialog" aria-label={t('Countries', 'Kraje')}>
+              <input placeholder={t('Find a country', 'Szukaj kraju')} value={q} onChange={e => setQ(e.target.value)} aria-label={t('Find a country', 'Szukaj kraju')} autoFocus />
               <ul>
                 {countries.map(([c, n]) => (
                   <li key={c}>
@@ -68,13 +69,13 @@ export function PlaceFilter({ value, onChange, countryCodes }: { value: Place; o
             </div>
           )}
         </div>
-        {active && <button type="button" className="chip ghost" onClick={() => onChange(anyPlace)}><Close size={14} /> Clear</button>}
+        {active && <button type="button" className="chip ghost" onClick={() => onChange(anyPlace)}><Close size={14} /> {t('Clear', 'Wyczyść')}</button>}
       </div>
       {value.countries.length > 0 && (
         <div className="picked">
           {value.countries.map(c => (
             <button key={c} type="button" className="tag" onClick={() => onChange({ ...value, countries: value.countries.filter(x => x !== c) })}
-              aria-label={`Remove ${country(c)}`}><Flag code={c} /> {country(c)} <Close size={12} /></button>
+              aria-label={`${t('Remove', 'Usuń')} ${country(c)}`}><Flag code={c} /> {country(c)} <Close size={12} /></button>
           ))}
         </div>
       )}
@@ -91,14 +92,14 @@ export function Toolbar<S extends string>({ sort, sorts, onSort, view, onView, c
   return (
     <div className="toolbar">
       <div className="toolbar-text">{children}</div>
-      <label className="inline">Sort
-        <select value={sort} onChange={e => onSort(e.target.value as S)} aria-label="Sort">
+      <label className="inline">{t('Sort', 'Sortuj')}
+        <select value={sort} onChange={e => onSort(e.target.value as S)} aria-label={t('Sort', 'Sortuj')}>
           {sorts.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
       </label>
-      <div className="segmented" role="group" aria-label="View">
-        <button type="button" aria-pressed={view === 'list'} onClick={() => onView('list')}><List size={16} /> List</button>
-        <button type="button" aria-pressed={view === 'map'} onClick={() => onView('map')}><MapIcon size={16} /> Map</button>
+      <div className="segmented" role="group" aria-label={t('View', 'Widok')}>
+        <button type="button" aria-pressed={view === 'list'} onClick={() => onView('list')}><List size={16} /> {t('List', 'Lista')}</button>
+        <button type="button" aria-pressed={view === 'map'} onClick={() => onView('map')}><MapIcon size={16} /> {t('Map', 'Mapa')}</button>
       </div>
     </div>
   )

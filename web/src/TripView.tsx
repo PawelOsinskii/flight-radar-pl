@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from './api'
 import { addDays, ago, day, isoDate, pln, today } from './format'
-import { CompareLinks, linkLabel } from './FareRow'
+import { CompareLinks, returnLabel, siteOf } from './FareRow'
 import { anyPlace, matches, PlaceFilter, Toolbar, useStored, type Place } from './Filters'
 import { Calendar, Clock, External, Hourglass, Landing, Tag, TakeOff } from './icons'
 import { MapView, type MapPoint } from './MapView'
@@ -10,6 +10,7 @@ import type { Airport, Fare, Origin, Trip, TripWindow } from './types'
 import { usePolling } from './usePolling'
 import { WatchStar } from './Watched'
 import { ShareButton, shareUrl } from './share'
+import { lang, pl, t } from './i18n'
 
 type Sort = 'cheap' | 'az' | 'long'
 const same = (a: TripWindow | null, b: TripWindow) => !!a && a.outFrom === b.outFrom && a.outTo === b.outTo && a.backFrom === b.backFrom && a.backTo === b.backTo
@@ -47,18 +48,18 @@ export function TripView({ origin, onPrices, initial }: {
   const trips = useMemo(() => {
     const city = (t: Trip) => t.out.to.city || t.out.to.name
     return priced.filter(t => matches(place, t.out.to.country)).sort(
-      sort === 'az' ? (a, b) => city(a).localeCompare(city(b), 'en') : sort === 'long' ? (a, b) => b.hoursThere - a.hoursThere : (a, b) => a.totalPln - b.totalPln)
+      sort === 'az' ? (a, b) => city(a).localeCompare(city(b), lang) : sort === 'long' ? (a, b) => b.hoursThere - a.hoursThere : (a, b) => a.totalPln - b.totalPln)
   }, [priced, place, sort])
 
-  const points: MapPoint[] = useMemo(() => trips.map(t => ({
-    airport: t.out.to, color: t.out.airline === t.back.airline ? t.out.color : '#7c3aed', label: pln(t.totalPln),
-    title: `${t.out.to.city}: ${pln(t.totalPln)} return`, onClick: () => onPrices(t.out.to),
+  const points: MapPoint[] = useMemo(() => trips.map(x => ({
+    airport: x.out.to, color: x.out.airline === x.back.airline ? x.out.color : '#7c3aed', label: pln(x.totalPln),
+    title: `${x.out.to.city}: ${pln(x.totalPln)} ${t('return', 'tam i z powrotem')}`, onClick: () => onPrices(x.out.to),
   })), [trips, onPrices])
 
   const min = isoDate(today())
   return (
     <>
-      <div className="chips" role="group" aria-label="Suggested weekends">
+      <div className="chips" role="group" aria-label={t('Suggested weekends', 'Proponowane weekendy')}>
         {presets.map(p => (
           <button key={p.outFrom} type="button" className="chip" aria-pressed={same(w, p)} onClick={() => setW(p)}>
             {day(p.outFrom)} – {day(p.backTo)}
@@ -68,44 +69,44 @@ export function TripView({ origin, onPrices, initial }: {
       {w && (
         <div className="search-row">
           <fieldset className="range">
-            <legend><TakeOff size={16} /> Outbound between</legend>
-            <input type="date" value={w.outFrom} min={min} onChange={e => set('outFrom', e.target.value)} aria-label="Outbound from" />
+            <legend><TakeOff size={16} /> {t('Outbound between', 'Wylot między')}</legend>
+            <input type="date" value={w.outFrom} min={min} onChange={e => set('outFrom', e.target.value)} aria-label={t('Outbound from', 'Wylot od')} />
             <span>and</span>
-            <input type="date" value={w.outTo} min={w.outFrom} onChange={e => set('outTo', e.target.value)} aria-label="Outbound to" />
+            <input type="date" value={w.outTo} min={w.outFrom} onChange={e => set('outTo', e.target.value)} aria-label={t('Outbound to', 'Wylot do')} />
           </fieldset>
           <fieldset className="range">
-            <legend><Landing size={16} /> Return between</legend>
-            <input type="date" value={w.backFrom} min={w.outFrom} onChange={e => set('backFrom', e.target.value)} aria-label="Return from" />
+            <legend><Landing size={16} /> {t('Return between', 'Powrót między')}</legend>
+            <input type="date" value={w.backFrom} min={w.outFrom} onChange={e => set('backFrom', e.target.value)} aria-label={t('Return from', 'Powrót od')} />
             <span>and</span>
-            <input type="date" value={w.backTo} min={w.backFrom} onChange={e => set('backTo', e.target.value)} aria-label="Return to" />
+            <input type="date" value={w.backTo} min={w.backFrom} onChange={e => set('backTo', e.target.value)} aria-label={t('Return to', 'Powrót do')} />
           </fieldset>
-          <label className="field"><span><Clock size={16} /> Time there at least</span>
-            <select value={minHours} onChange={e => setMinHours(Number(e.target.value))} aria-label="Time there at least">
-              <option value={6}>6 hours</option><option value={24}>1 day</option><option value={36}>1.5 days</option>
-              <option value={48}>2 days</option><option value={72}>3 days</option><option value={120}>5 days</option>
+          <label className="field"><span><Clock size={16} /> {t('Time there at least', 'Na miejscu co najmniej')}</span>
+            <select value={minHours} onChange={e => setMinHours(Number(e.target.value))} aria-label={t('Time there at least', 'Na miejscu co najmniej')}>
+              <option value={6}>{t('6 hours', '6 godzin')}</option><option value={24}>{t('1 day', '1 dzień')}</option><option value={36}>{t('1.5 days', '1,5 dnia')}</option>
+              <option value={48}>{t('2 days', '2 dni')}</option><option value={72}>{t('3 days', '3 dni')}</option><option value={120}>{t('5 days', '5 dni')}</option>
             </select>
           </label>
-          <label className="field"><span><Tag size={16} /> Total max (PLN)</span>
-            <input type="number" min={0} step={50} value={maxPrice} placeholder="no limit" onChange={e => setMaxPrice(e.target.value)} aria-label="Total max (PLN)" />
+          <label className="field"><span><Tag size={16} /> {t('Total max (PLN)', 'Razem maks. (zł)')}</span>
+            <input type="number" min={0} step={50} value={maxPrice} placeholder={t('no limit', 'bez limitu')} onChange={e => setMaxPrice(e.target.value)} aria-label={t('Total max (PLN)', 'Razem maks. (zł)')} />
           </label>
-          <ShareButton title="Trips" url={() => shareUrl(origin, { tab: 'trip', w, minHours, max: maxPrice })} />
+          <ShareButton title={t('Trips', 'Wyjazdy')} url={() => shareUrl(origin, { tab: 'trip', w, minHours, max: maxPrice })} />
         </div>
       )}
       {error && <p className="error">{error}</p>}
-      {loading && <p className="loading">Looking for trips…</p>}
+      {loading && <p className="loading">{t('Looking for trips…', 'Szukam wyjazdów…')}</p>}
       {data && (
         <>
           <PlaceFilter value={place} onChange={setPlace} countryCodes={priced.map(t => t.out.to.country)} />
           <Toolbar sort={sort} onSort={setSort} view={view} onView={setView}
-            sorts={[['cheap', 'Cheapest first'], ['az', 'City A–Z'], ['long', 'Longest stay']]}>
-            <p className="summary"><b>{trips.length}</b> {trips.length === 1 ? 'city' : 'cities'}: out {day(data.window.outFrom)}–{day(data.window.outTo)},
-              back {day(data.window.backFrom)}–{day(data.window.backTo)} from {data.airports.map(a => a.iata).join(' + ')}</p>
+            sorts={[['cheap', t('Cheapest first', 'Najtańsze najpierw')], ['az', t('City A–Z', 'Miasto A–Z')], ['long', t('Longest stay', 'Najdłuższy pobyt')]]}>
+            <p className="summary"><b>{trips.length}</b> {t(trips.length === 1 ? 'city' : 'cities', 'miast')}: {t('out', 'wylot')} {day(data.window.outFrom)}–{day(data.window.outTo)},
+              {t('back', 'powrót')} {day(data.window.backFrom)}–{day(data.window.backTo)} {t('from', 'z')} {data.airports.map(a => a.iata).join(' + ')}</p>
           </Toolbar>
-          {data.pending > 0 && <p className="progress" role="status"><Hourglass size={16} /> Fetching Wizz Air prices – {data.pending} routes left.</p>}
+          {data.pending > 0 && <p className="progress" role="status"><Hourglass size={16} /> {t(`Fetching Wizz Air prices – ${data.pending} routes left.`, `Pobieram ceny Wizz Air – zostało tras: ${data.pending}.`)}</p>}
           {data.notes.map(n => <p key={n} className="note">⚠️ {n}</p>)}
           {view === 'map' && <MapView origins={data.airports} points={points} />}
           {view === 'list' && (
-            <ul className="cards" aria-label="Trips">
+            <ul className="cards" aria-label={t('Trips', 'Wyjazdy')}>
               {trips.map(t => <TripCard key={t.out.to.iata} t={t} onPrices={onPrices} />)}
             </ul>
           )}
@@ -116,48 +117,48 @@ export function TripView({ origin, onPrices, initial }: {
   )
 }
 
-function TripCard({ t, onPrices }: { t: Trip; onPrices: (to: Airport) => void }) {
-  const short = (f: Fare) => linkLabel(f).replace('Book on ', '').replace('Check on ', '')
+function TripCard({ t: trip, onPrices }: { t: Trip; onPrices: (to: Airport) => void }) {
+  const short = (f: Fare) => siteOf(f)
   return (
-    <Pass tone="trip" label={t.out.to.city || t.out.to.name}
+    <Pass tone="trip" label={trip.out.to.city || trip.out.to.name}
       main={<>
-        <div className="pass-head"><span>Return trip</span><span className="muted">about {Math.round(t.hoursThere)} h there</span></div>
-        <PassRoute from={t.out.from} to={t.out.to} />
+        <div className="pass-head"><span>{t('Return trip', 'Tam i z powrotem')}</span><span className="muted">{t(`about ${Math.round(trip.hoursThere)} h there`, `około ${Math.round(trip.hoursThere)} h na miejscu`)}</span></div>
+        <PassRoute from={trip.out.from} to={trip.out.to} />
         <div className="pass-legs">
-          <LegRow k="Out" f={t.out} price={t.pricedTogether ? undefined : pln(t.out.pln)} />
-          <LegRow k="Back" f={t.back} price={t.pricedTogether ? undefined : pln(t.back.pln)} />
+          <LegRow k={t('Out', 'Tam')} f={trip.out} price={trip.pricedTogether ? undefined : pln(trip.out.pln)} />
+          <LegRow k={t('Back', 'Powrót')} f={trip.back} price={trip.pricedTogether ? undefined : pln(trip.back.pln)} />
         </div>
-        {t.pricedTogether && <p className="small muted" title="The price of a return ticket from a recent Aviasales search – check it on the airline's site or Google Flights.">
-          Return ticket seen on Aviasales {ago(t.out.fetchedAtUtc)} – the price may have changed.</p>}
+        {trip.pricedTogether && <p className="small muted" title={t('The price of a return ticket from a recent Aviasales search – check it on the airline\'s site or Google Flights.', 'Cena biletu w obie strony z niedawnego wyszukiwania na Aviasales – sprawdź ją na stronie linii albo w Google Flights.')}>
+          {t(`Return ticket seen on Aviasales ${ago(trip.out.fetchedAtUtc)} – the price may have changed.`, `Bilet w obie strony widziany na Aviasales ${ago(trip.out.fetchedAtUtc)} – cena mogła się zmienić.`)}</p>}
         {/* Google Flights is the main button already */}
-        <CompareLinks links={t.compare?.filter(l => !t.returnLink.startsWith('https://www.google.com') || l.name !== 'Google Flights') ?? null} />
+        <CompareLinks links={trip.compare?.filter(l => !trip.returnLink.startsWith('https://www.google.com') || l.name !== 'Google Flights') ?? null} />
       </>}
       stub={<>
-        <small className="stub-k">Return, total</small>
-        <b className="price-big">{pln(t.totalPln)}</b>
-        {t.returnLink
-          ? <a className="btn primary" href={t.returnLink} target="_blank" rel="noreferrer">{t.pricedTogether && !/ryanair|wizzair/.test(t.returnLink) ? 'Check return on Google Flights' : linkLabel(t.out).replace('Book on', 'Book return on')} <External size={15} /></a>
+        <small className="stub-k">{t('Return, total', 'Tam i z powrotem, razem')}</small>
+        <b className="price-big">{pln(trip.totalPln)}</b>
+        {trip.returnLink
+          ? <a className="btn primary" href={trip.returnLink} target="_blank" rel="noreferrer">{trip.pricedTogether && !/ryanair|wizzair/.test(trip.returnLink) ? t('Check return on Google Flights', 'Sprawdź powrót w Google Flights') : returnLabel(trip.out)} <External size={15} /></a>
           : <>
-              <a className="btn primary" href={t.out.link} target="_blank" rel="noreferrer">Out: {short(t.out)} <External size={15} /></a>
-              <a className="btn primary" href={t.back.link} target="_blank" rel="noreferrer">Back: {short(t.back)} <External size={15} /></a>
+              <a className="btn primary" href={trip.out.link} target="_blank" rel="noreferrer">{t('Out', 'Tam')}: {short(trip.out)} <External size={15} /></a>
+              <a className="btn primary" href={trip.back.link} target="_blank" rel="noreferrer">{t('Back', 'Powrót')}: {short(trip.back)} <External size={15} /></a>
             </>}
-        <WatchStar fares={[t.out, t.back]} title={`${t.out.from.city || t.out.from.iata} ⇄ ${t.out.to.city || t.out.to.iata}`} />
-        <button type="button" className="btn" onClick={() => onPrices(t.out.to)}><Calendar size={15} /> Price calendar</button>
+        <WatchStar fares={[trip.out, trip.back]} title={`${trip.out.from.city || trip.out.from.iata} ⇄ ${trip.out.to.city || trip.out.to.iata}`} />
+        <button type="button" className="btn" onClick={() => onPrices(trip.out.to)}><Calendar size={15} /> {t('Price calendar', 'Kalendarz cen')}</button>
       </>} />
   )
 }
 
 /** Why the list is empty – and what to change. */
 function EmptyTrips({ total, priced, minHours }: { total: number; priced: number; minHours: number }) {
-  if (total > 0 && priced === 0) return <p className="note">All {total} trips cost more than your total max – raise the limit or clear it.</p>
-  if (total > 0) return <p className="note">{total} trips found, but none in the picked continents or countries – clear the filters above.</p>
+  if (total > 0 && priced === 0) return <p className="note">{t(`All ${total} trips cost more than your total max – raise the limit or clear it.`, `Wszystkie wyjazdy (${total}) kosztują więcej niż Twój limit – podnieś go albo wyczyść.`)}</p>
+  if (total > 0) return <p className="note">{t(`${total} trips found, but none in the picked continents or countries – clear the filters above.`, `Znaleziono wyjazdy (${total}), ale żaden w wybranych kontynentach lub krajach – wyczyść filtry powyżej.`)}</p>
   return (
     <div className="note">
-      <b>No return flights for these days.</b> Nobody flies there and back from here directly in this window{minHours > 6 ? ` with at least ${minHours >= 24 ? `${minHours / 24} day${minHours > 24 ? 's' : ''}` : `${minHours} hours`} there` : ''}. Try:
+      <b>{t('No return flights for these days.', 'Brak lotów tam i z powrotem w te dni.')}</b> {t('Nobody flies there and back from here directly in this window', 'Nikt nie lata stąd bezpośrednio tam i z powrotem w tym terminie')}{minHours > 6 ? (pl ? ` przy co najmniej ${minHours >= 24 ? `${minHours / 24} dn.` : `${minHours} h`} na miejscu` : ` with at least ${minHours >= 24 ? `${minHours / 24} day${minHours > 24 ? 's' : ''}` : `${minHours} hours`} there`) : ''}. {t('Try:', 'Spróbuj:')}
       <ul>
-        {minHours > 6 && <li>a shorter time there,</li>}
-        <li>one more day for the outbound or the return,</li>
-        <li>another weekend from the suggestions, or the whole city instead of one airport.</li>
+        {minHours > 6 && <li>{t('a shorter time there,', 'krótszego pobytu,')}</li>}
+        <li>{t('one more day for the outbound or the return,', 'jednego dnia więcej na wylot lub powrót,')}</li>
+        <li>{t('another weekend from the suggestions, or the whole city instead of one airport.', 'innego weekendu z propozycji albo całego miasta zamiast jednego lotniska.')}</li>
       </ul>
     </div>
   )

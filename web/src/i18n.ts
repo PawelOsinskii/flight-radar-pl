@@ -1,0 +1,33 @@
+/**
+ * English or Polish. The choice is kept in this browser; the first visit follows the browser's language.
+ * t('Explore', 'Odkrywaj') – the text in the current language. Switching reloads the page (rare, and everything is in one language then).
+ */
+export type Lang = 'en' | 'pl'
+
+const pick = (): Lang => {
+  try {
+    const saved = localStorage.getItem('lang')
+    if (saved === 'en' || saved === 'pl') return saved
+  } catch { /* private mode */ }
+  return typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('pl') ? 'pl' : 'en'
+}
+
+export const lang: Lang = pick()
+export const pl = lang === 'pl'
+export const t = (en: string, polish: string) => (pl ? polish : en)
+export const locale = pl ? 'pl-PL' : 'en-GB'
+
+export function setLang(l: Lang) {
+  try { localStorage.setItem('lang', l) } catch { /* ignore */ }
+  location.reload()
+}
+
+/** Polish plural: 1 noc, 2–4 noce, 5+ nocy (12–14 nocy). */
+export const plural = (n: number, one: string, few: string, many: string) => {
+  if (n === 1) return one
+  const d = n % 10, h = n % 100
+  return d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many
+}
+/** "3 flights" / "3 loty" */
+export const count = (n: number, en1: string, enN: string, pl1: string, pl2: string, pl5: string) =>
+  `${n} ${pl ? plural(n, pl1, pl2, pl5) : n === 1 ? en1 : enN}`

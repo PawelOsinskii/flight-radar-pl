@@ -7,6 +7,7 @@ import { Arrow, Back, Calendar as CalIcon, Landing, Plane, Swap, TakeOff } from 
 import type { Airport, Fare, Origin, Stats } from './types'
 import { usePolling } from './usePolling'
 import { ShareButton, shareUrl } from './share'
+import { pl, t } from './i18n'
 
 /** A month-long price calendar for a route in both directions, each day rated against the typical price. */
 export function RouteView({ origin: from, dest, setDest, setOrigin, initialMonth }: {
@@ -20,19 +21,19 @@ export function RouteView({ origin: from, dest, setDest, setOrigin, initialMonth
   return (
     <>
       <div className="search-row">
-        <AirportPicker label="To" value={dest ? { airport: dest, only: false } : null} onChange={o => setDest(o.airport)} placeholder="e.g. Barcelona, LIS" cities={false} />
-        <div className="field"><span><CalIcon size={16} /> Month</span>
+        <AirportPicker label={t('To', 'Dokąd')} value={dest ? { airport: dest, only: false } : null} onChange={o => setDest(o.airport)} placeholder={t('e.g. Barcelona, LIS', 'np. Barcelona, LIS')} cities={false} />
+        <div className="field"><span><CalIcon size={16} /> {t('Month', 'Miesiąc')}</span>
           <MonthStepper month={month} onMonth={setMonth} />
         </div>
-        {dest && <button type="button" className="btn swap" onClick={() => { const o = origin; setOrigin({ airport: dest, only: false }); setDest(o) }} title="Swap direction"><Swap size={16} /> swap</button>}
-        {dest && <ShareButton title={`${origin.city} – ${dest.city} prices`} url={() => shareUrl(from, { tab: 'route', to: dest, month })} />}
+        {dest && <button type="button" className="btn swap" onClick={() => { const o = origin; setOrigin({ airport: dest, only: false }); setDest(o) }} title={t('Swap direction', 'Zamień kierunek')}><Swap size={16} /> {t('swap', 'zamień')}</button>}
+        {dest && <ShareButton title={`${origin.city} – ${dest.city}: ${t('prices', 'ceny')}`} url={() => shareUrl(from, { tab: 'route', to: dest, month })} />}
       </div>
-      {!dest && <p className="muted">Pick where you want to fly – or click a destination in Explore.</p>}
+      {!dest && <p className="muted">{t('Pick where you want to fly – or click a destination in Explore.', 'Wybierz, dokąd chcesz lecieć – albo kliknij kierunek w zakładce Odkrywaj.')}</p>}
       {error && <p className="error">{error}</p>}
-      {loading && <p className="loading">Checking prices for {monthName(month)}…</p>}
+      {loading && <p className="loading">{t('Checking prices for', 'Sprawdzam ceny:')} {monthName(month)}…</p>}
       {data && dest && (
         <>
-          {data.notes.filter(n => data.routeKnown || !n.startsWith('No airline we check')).map(n => <p key={n} className="note">⚠️ {n}</p>)}
+          {data.notes.filter(n => data.routeKnown || !(n.startsWith('No airline we check') || n.startsWith('Żadna ze sprawdzanych'))).map(n => <p key={n} className="note">⚠️ {n}</p>)}
           {data.routeKnown ? (
             <>
               <Calendar icon={<TakeOff />} title={`${place(origin)} → ${place(dest)}`} month={month} fares={data.outbound} stats={data.outboundStats}
@@ -43,9 +44,9 @@ export function RouteView({ origin: from, dest, setDest, setOrigin, initialMonth
             </>
           ) : (
             <section className="card empty-route">
-              <h2 className="with-icon"><Plane /> No direct flights between {origin.city} and {dest.city}</h2>
-              <p className="muted">None of the airlines we check (Ryanair, Wizz Air and others seen on Aviasales) flies this route directly.
-                See <b>Explore</b> for every place you can reach directly from {origin.city}.</p>
+              <h2 className="with-icon"><Plane /> {t(`No direct flights between ${origin.city} and ${dest.city}`, `Brak lotów bezpośrednich ${origin.city} – ${dest.city}`)}</h2>
+              <p className="muted">{t('None of the airlines we check (Ryanair, Wizz Air and others seen on Aviasales) flies this route directly.', 'Żadna ze sprawdzanych linii (Ryanair, Wizz Air i inne widziane na Aviasales) nie lata tą trasą bezpośrednio.')}
+                {' '}{t('See', 'Zobacz zakładkę')} <b>{t('Explore', 'Odkrywaj')}</b> {t(`for every place you can reach directly from ${origin.city}.`, `– wszystkie miejsca, do których dolecisz bezpośrednio z miasta ${origin.city}.`)}</p>
             </section>
           )}
         </>
@@ -75,14 +76,14 @@ function Calendar({ icon, title, month, fares, stats, next, onMonth }: {
     <section className="card">
       <h2 className="with-icon">{icon} {title}</h2>
       {stats
-        ? <p className="small stats">Cheapest <b className="great-text">{pln(stats.min)}</b> · typically <b>{pln(stats.median)}</b> (usually {pln(stats.p25)}–{pln(stats.p75)}) · most expensive {pln(stats.max)} <span className="muted">– from {stats.count} prices this month</span></p>
+        ? <p className="small stats">{t('Cheapest', 'Najtaniej')} <b className="great-text">{pln(stats.min)}</b> · {t('typically', 'zwykle')} <b>{pln(stats.median)}</b> ({t('usually', 'przeważnie')} {pln(stats.p25)}–{pln(stats.p75)}) · {t('most expensive', 'najdrożej')} {pln(stats.max)} <span className="muted">– {t(`from ${stats.count} prices this month`, `z ${stats.count} cen w tym miesiącu`)}</span></p>
         : next
-          ? <p className="next-flight">No flights this month. <b>Nearest flight: {longDay(next)} {next.slice(0, 4)}</b>
+          ? <p className="next-flight">{t('No flights this month.', 'Brak lotów w tym miesiącu.')} <b>{t('Nearest flight:', 'Najbliższy lot:')} {longDay(next)} {next.slice(0, 4)}</b>
               {next.slice(0, 7) !== month && months().includes(next.slice(0, 7)) &&
-                <button type="button" className="btn" onClick={() => onMonth(next.slice(0, 7))}>Show {monthName(next.slice(0, 7))} <Arrow size={14} /></button>}</p>
-          : <p className="muted">No flights this month, and none found in the next 12 months.</p>}
+                <button type="button" className="btn" onClick={() => onMonth(next.slice(0, 7))}>{t('Show', 'Pokaż')} {monthName(next.slice(0, 7))} <Arrow size={14} /></button>}</p>
+          : <p className="muted">{t('No flights this month, and none found in the next 12 months.', 'Brak lotów w tym miesiącu i w kolejnych 12 miesiącach.')}</p>}
       <div className="calendar" role="grid" aria-label={title}>
-        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <div key={d} className="dow">{d}</div>)}
+        {(pl ? ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']).map(d => <div key={d} className="dow">{d}</div>)}
         {cells.map((d, i) => {
           if (!d) return <div key={`x${i}`} />
           const list = byDay.get(d)
@@ -90,7 +91,7 @@ function Calendar({ icon, title, month, fares, stats, next, onMonth }: {
           return (
             <button key={d} type="button" role="gridcell" disabled={!best}
               className={`cell ${best ? best.rating.verdict.toLowerCase() : 'none'} ${picked === d ? 'picked' : ''}`}
-              onClick={() => setPicked(picked === d ? null : d)} aria-label={`${longDay(d)}${best ? `, from ${pln(best.pln)}` : ', no flights'}`}>
+              onClick={() => setPicked(picked === d ? null : d)} aria-label={`${longDay(d)}${best ? `, ${t('from', 'od')} ${pln(best.pln)}` : `, ${t('no flights', 'brak lotów')}`}`}>
               <span className="n">{Number(d.slice(8))}</span>
               {best && <b>{pln(best.pln)}</b>}
               {list && <span className="dots">{[...new Set(list.map(f => f.color))].map(c => <i key={c} style={{ background: c }} />)}</span>}
@@ -117,16 +118,16 @@ function MonthStepper({ month, onMonth, labels }: { month: string; onMonth: (m: 
   return (
     <span className="month-stepper">
       <button type="button" className="btn" disabled={!prev} onClick={() => prev && onMonth(prev)}
-        aria-label={prev ? `Previous month: ${monthName(prev)}` : 'Previous month'}>
+        aria-label={prev ? `${t('Previous month', 'Poprzedni miesiąc')}: ${monthName(prev)}` : t('Previous month', 'Poprzedni miesiąc')}>
         <Back size={15} />{labels && prev && <> {monthName(prev)}</>}
       </button>
       {!labels && (
-        <select value={month} onChange={e => onMonth(e.target.value)} aria-label="Month">
+        <select value={month} onChange={e => onMonth(e.target.value)} aria-label={t('Month', 'Miesiąc')}>
           {all.map(m => <option key={m} value={m}>{monthName(m)}</option>)}
         </select>
       )}
       <button type="button" className="btn" disabled={!next} onClick={() => next && onMonth(next)}
-        aria-label={next ? `Next month: ${monthName(next)}` : 'Next month'}>
+        aria-label={next ? `${t('Next month', 'Następny miesiąc')}: ${monthName(next)}` : t('Next month', 'Następny miesiąc')}>
         {labels && next && <>{monthName(next)} </>}<Arrow size={15} />
       </button>
     </span>

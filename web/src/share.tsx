@@ -3,6 +3,7 @@ import { api } from './api'
 import { Share as ShareIcon } from './icons'
 import type { Side } from './Places'
 import type { Airport, Origin, TripWindow } from './types'
+import { t } from './i18n'
 
 /**
  * A link to a search, e.g. #/match?from=WAW&team=...&date=2027-01-09 – whoever opens it sees the same search
@@ -114,13 +115,13 @@ export function ShareButton({ url, title }: { url: () => string | null; title: s
     if (navigator.share && matchMedia('(pointer: coarse)').matches) {
       try { await navigator.share({ title, url: u }); return } catch { /* closed – fall back to copying */ }
     }
-    try { await navigator.clipboard.writeText(u) } catch { window.prompt('Copy this link:', u); return }
-    setDone('Link copied')
+    try { await navigator.clipboard.writeText(u) } catch { window.prompt(t('Copy this link:', 'Skopiuj ten link:'), u); return }
+    setDone(t('Link copied', 'Link skopiowany'))
     setTimeout(() => setDone(''), 2500)
   }
   return (
     <span className="share">
-      <button type="button" className="btn" onClick={click}><ShareIcon size={16} /> Share this search</button>
+      <button type="button" className="btn" onClick={click}><ShareIcon size={16} /> {t('Share this search', 'Udostępnij wyszukiwanie')}</button>
       {done && <span role="status" className="small muted">{done}</span>}
     </span>
   )

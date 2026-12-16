@@ -3,14 +3,18 @@ import { FlightFields, Pass, PassRoute } from './Pass'
 import { Arrow, Calendar, External } from './icons'
 import type { Fare, LinkItem } from './types'
 import { WatchStar } from './Watched'
+import { t } from './i18n'
 
 const isWizz = (a: string) => ['W6', 'W4', 'W9'].includes(a)
 const isRyanair = (a: string) => ['FR', 'RK', 'AL', 'OE'].includes(a)
-export const linkLabel = (f: Fare) => (isWizz(f.airline) ? 'Book on wizzair.com' : isRyanair(f.airline) ? 'Book on ryanair.com' : 'Check on Google Flights')
+/** Where the button leads: the airline's own site for Ryanair and Wizz Air, Google Flights for the others. */
+export const siteOf = (f: Fare) => (isWizz(f.airline) ? 'wizzair.com' : isRyanair(f.airline) ? 'ryanair.com' : 'Google Flights')
+export const linkLabel = (f: Fare) => (siteOf(f) === 'Google Flights' ? t('Check on Google Flights', 'Sprawdź w Google Flights') : t(`Book on ${siteOf(f)}`, `Rezerwuj na ${siteOf(f)}`))
+export const returnLabel = (f: Fare) => t(`Book return on ${siteOf(f)}`, `Rezerwuj tam i z powrotem na ${siteOf(f)}`)
 
 export function Times({ f }: { f: Fare }) {
   if (f.times && f.times.length > 0)
-    return <span>{f.from.iata} → {f.to.iata} · {f.times.length === 1 ? `departs ${f.times[0]}` : `departures ${f.times.join(', ')}`}</span>
+    return <span>{f.from.iata} → {f.to.iata} · {f.times.length === 1 ? `${t('departs', 'wylot')} ${f.times[0]}` : `${t('departures', 'wyloty')} ${f.times.join(', ')}`}</span>
   return <span>{f.from.iata} {time(f.departure)} → {f.to.iata} {time(f.arrival)}{f.flightNumber ? ` · ${f.flightNumber}` : ''}</span>
 }
 
@@ -20,18 +24,19 @@ export function Airline({ f }: { f: Fare }) {
 
 export function Source({ f }: { f: Fare }) {
   return f.source === 'Travelpayouts'
-    ? <span className="muted" title="The cheapest price seen in Aviasales searches – it may have changed since.">seen on Aviasales {ago(f.fetchedAtUtc)}</span>
-    : <span className="muted">live price, {ago(f.fetchedAtUtc)}</span>
+    ? <span className="muted" title={t('The cheapest price seen in Aviasales searches – it may have changed since.', 'Najtańsza cena widziana w wyszukiwaniach na Aviasales – mogła się od tego czasu zmienić.')}>{t('seen on Aviasales', 'widziana na Aviasales')} {ago(f.fetchedAtUtc)}</span>
+    : <span className="muted">{t('live price', 'cena na żywo')}, {ago(f.fetchedAtUtc)}</span>
 }
 
 /** "−32% vs typical" – the deal badge, coloured by the verdict. */
 export function DealBadge({ price, rating }: { price: number | null; rating: Fare['rating'] }) {
   const pct = dealPercent(price, rating.median)
   const hint = rating.verdict === 'Unknown'
-    ? `Not enough prices in this route's history yet (${rating.count}) – the rating appears after more searches.`
-    : `Cheaper than ${rating.cheaperThan}% of ${rating.count} prices on this route (±30 days). Typically ${pln(rating.median)}, usually ${pln(rating.p25)}–${pln(rating.p75)}.`
+    ? t(`Not enough prices in this route's history yet (${rating.count}) – the rating appears after more searches.`, `Za mało cen w historii tej trasy (${rating.count}) – ocena pojawi się po kolejnych wyszukiwaniach.`)
+    : t(`Cheaper than ${rating.cheaperThan}% of ${rating.count} prices on this route (±30 days). Typically ${pln(rating.median)}, usually ${pln(rating.p25)}–${pln(rating.p75)}.`,
+        `Taniej niż ${rating.cheaperThan}% z ${rating.count} cen na tej trasie (±30 dni). Zwykle ${pln(rating.median)}, przeważnie ${pln(rating.p25)}–${pln(rating.p75)}.`)
   const text = rating.verdict === 'Unknown' ? verdictLabel.Unknown
-    : pct != null && Math.abs(pct) >= 5 ? `${pct > 0 ? '−' : '+'}${Math.abs(pct)}% vs typical · ${verdictLabel[rating.verdict]}` : verdictLabel[rating.verdict]
+    : pct != null && Math.abs(pct) >= 5 ? `${pct > 0 ? '−' : '+'}${Math.abs(pct)}% ${t('vs typical', 'wobec typowej')} · ${verdictLabel[rating.verdict]}` : verdictLabel[rating.verdict]
   return <span className={`deal ${rating.verdict.toLowerCase()}`} title={hint}>{text}</span>
 }
 
@@ -46,12 +51,12 @@ export function DealCard({ f, onPrices }: { f: Fare; onPrices?: () => void }) {
         <CompareLinks links={f.compare} />
       </>}
       stub={<>
-        <small className="stub-k">Price{f.currency !== 'PLN' ? ` · ${f.price} ${f.currency}` : ''}</small>
+        <small className="stub-k">{t('Price', 'Cena')}{f.currency !== 'PLN' ? ` · ${f.price} ${f.currency}` : ''}</small>
         <b className="price-big">{pln(f.pln)}</b>
         <DealBadge price={f.pln} rating={f.rating} />
         <a className="btn primary" href={f.link} target="_blank" rel="noreferrer">{linkLabel(f)} <External size={15} /></a>
         <WatchStar fares={[f]} title={`${f.from.city || f.from.iata} → ${f.to.city || f.to.iata}`} />
-        {onPrices && <button type="button" className="btn" onClick={onPrices}><Calendar size={15} /> Price calendar</button>}
+        {onPrices && <button type="button" className="btn" onClick={onPrices}><Calendar size={15} /> {t('Price calendar', 'Kalendarz cen')}</button>}
       </>} />
   )
 }
@@ -79,8 +84,8 @@ export function FareLine({ f }: { f: Fare }) {
 export function CompareLinks({ links }: { links: LinkItem[] | null }) {
   if (!links?.length) return null
   return (
-    <nav className="compare small" aria-label="Check the live price">
-      <span className="muted">Check the live price:</span>
+    <nav className="compare small" aria-label={t('Check the live price', 'Sprawdź aktualną cenę')}>
+      <span className="muted">{t('Check the live price:', 'Sprawdź aktualną cenę:')}</span>
       {links.map(l => <a key={l.name} href={l.url} target="_blank" rel="noreferrer">{l.name} <External size={12} /></a>)}
     </nav>
   )

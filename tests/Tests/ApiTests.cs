@@ -48,6 +48,23 @@ public class ApiTests
     }
 
     [Fact]
+    public async Task A_polish_page_gets_polish_city_names_and_messages()
+    {
+        using var f = new ApiFactory();
+        var en = f.CreateClient();
+        var pl = f.CreateClient();
+        pl.DefaultRequestHeaders.Add("X-Lang", "pl");
+
+        Assert.Equal("Milan", (await Json(en, "/api/airports/MXP")).GetProperty("airport").GetProperty("city").GetString());
+        var mxp = (await Json(pl, "/api/airports/MXP")).GetProperty("airport");
+        Assert.Equal("Mediolan", mxp.GetProperty("city").GetString());
+        Assert.Equal("Mediolan-Malpensa", mxp.GetProperty("name").GetString());
+        Assert.Equal("Nieznane lotnisko XXX.", await Error(pl, "/api/airports/XXX", HttpStatusCode.NotFound));
+        Assert.Equal("Unknown airport XXX.", await Error(en, "/api/airports/XXX", HttpStatusCode.NotFound));
+        Assert.Equal("Podaj datę (rrrr-mm-dd).", await Error(pl, "/api/day/WAW?date=jutro"));
+    }
+
+    [Fact]
     public async Task Routes_from_a_city_join_both_airports_and_airlines()
     {
         using var f = new ApiFactory();

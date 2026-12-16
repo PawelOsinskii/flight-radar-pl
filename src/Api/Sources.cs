@@ -34,7 +34,7 @@ public sealed class Rates(CacheStore cache, IWeb web, Notes notes)
         }
         catch (Exception)
         {
-            notes.Add("No NBP exchange rates – foreign-currency prices are not converted to PLN.");
+            notes.Add(Lang.T("No NBP exchange rates – foreign-currency prices are not converted to PLN.", "Brak kursów NBP – ceny w obcych walutach nie są przeliczone na złote."));
             return loaded = new Dictionary<string, decimal>();
         }
     }
@@ -154,7 +154,7 @@ public sealed class Ryanair(CacheStore cache, IWeb web, PriceLog log, Notes note
         try { return await cache.GetOrLoad(key, ttl, () => web.Get(url)); }
         // an airport Ryanair doesn't fly from – remembered like a normal answer so it isn't asked on every search
         catch (WebFailure e) when (quietWhenMissing && e.Status is 400 or 404) { return await cache.GetOrLoad(key, ttl, () => Task.FromResult("[]")); }
-        catch (Exception e) { notes.Add("Ryanair is not responding – some results may be missing.", e); return null; }
+        catch (Exception e) { notes.Add(Lang.T("Ryanair is not responding – some results may be missing.", "Ryanair nie odpowiada – części wyników może brakować."), e); return null; }
     }
 }
 
@@ -182,7 +182,7 @@ public sealed class Wizz(CacheStore cache, IWeb web, PriceLog log, Notes notes, 
         }
         catch (Exception e)
         {
-            notes.Add("Wizz Air is not responding – no Wizz Air routes or prices.", e);
+            notes.Add(Lang.T("Wizz Air is not responding – no Wizz Air routes or prices.", "Wizz Air nie odpowiada – brak tras i cen Wizz Air."), e);
             return [];
         }
     }
@@ -224,7 +224,7 @@ public sealed class Wizz(CacheStore cache, IWeb web, PriceLog log, Notes notes, 
                 if (days.Count > 0) return days[0];
             }
         }
-        catch (Exception e) { notes.Add("Wizz Air is not responding – the next Wizz Air flight date is unknown.", e); }
+        catch (Exception e) { notes.Add(Lang.T("Wizz Air is not responding – the next Wizz Air flight date is unknown.", "Wizz Air nie odpowiada – nie wiadomo, kiedy jest najbliższy lot Wizz Air."), e); }
         return null;
     }
 
@@ -386,6 +386,6 @@ public sealed class Travelpayouts(CacheStore cache, IWeb web, PriceLog log, Note
     {
         // the token goes in a header, so it never ends up in URLs, logs or the cache
         try { return await cache.GetOrLoad(key, ttl, () => web.Get(url, new Dictionary<string, string> { ["X-Access-Token"] = token.Value! })); }
-        catch (Exception e) { notes.Add("Travelpayouts is not responding – no prices from other airlines.", e); return null; }
+        catch (Exception e) { notes.Add(Lang.T("Travelpayouts is not responding – no prices from other airlines.", "Travelpayouts nie odpowiada – brak cen innych linii."), e); return null; }
     }
 }

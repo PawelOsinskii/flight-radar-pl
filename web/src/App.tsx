@@ -12,15 +12,16 @@ import { useWatches, watches } from './watch'
 import { cheaperCount, checkAll, WatchedView } from './Watched'
 import { TripView } from './TripView'
 import type { Airport, Origin } from './types'
+import { lang, setLang, t } from './i18n'
 
 type Tab = 'routes' | 'day' | 'trip' | 'route' | 'match' | 'watch'
 const TABS: { id: Tab; icon: React.ReactNode; title: string; text: string }[] = [
-  { id: 'routes', icon: <Globe size={20} />, title: 'Explore', text: 'Where can I fly direct?' },
-  { id: 'match', icon: <SoccerBall size={22} />, title: 'Fly to a match', text: 'Land before kickoff' },
-  { id: 'day', icon: <Calendar size={20} />, title: 'One day', text: 'Every flight on a date' },
-  { id: 'trip', icon: <Suitcase size={20} />, title: 'Trip', text: 'There and back, any dates' },
-  { id: 'route', icon: <Chart size={20} />, title: 'Route prices', text: 'A month of prices' },
-  { id: 'watch', icon: <Star size={20} />, title: 'Watched', text: 'Prices you follow' },
+  { id: 'routes', icon: <Globe size={20} />, title: t('Explore', 'Odkrywaj'), text: t('Where can I fly direct?', 'Dokąd polecę bezpośrednio?') },
+  { id: 'match', icon: <SoccerBall size={22} />, title: t('Fly to a match', 'Doleć na mecz'), text: t('Land before kickoff', 'Wyląduj przed meczem') },
+  { id: 'day', icon: <Calendar size={20} />, title: t('One day', 'Jeden dzień'), text: t('Every flight on a date', 'Wszystkie loty danego dnia') },
+  { id: 'trip', icon: <Suitcase size={20} />, title: t('Trip', 'Wyjazd'), text: t('There and back, any dates', 'Tam i z powrotem, dowolne daty') },
+  { id: 'route', icon: <Chart size={20} />, title: t('Route prices', 'Ceny trasy'), text: t('A month of prices', 'Ceny na cały miesiąc') },
+  { id: 'watch', icon: <Star size={20} />, title: t('Watched', 'Obserwowane'), text: t('Prices you follow', 'Ceny, które śledzisz') },
 ]
 
 const saved = (): { code: string; only: boolean } => {
@@ -103,18 +104,22 @@ export default function App() {
             <span className="logo"><Plane size={28} /></span>
             <div>
               <h1>Flight Radar</h1>
-              <p>Cheap direct flights – and whether the price is really a deal</p>
+              <p>{t('Cheap direct flights – and whether the price is really a deal', 'Tanie loty bezpośrednie – i czy cena to naprawdę okazja')}</p>
             </div>
           </div>
-          <div className="origin">
-            <AirportPicker label="Flying from" value={origin} text={originText(origin, cityAirports)} onChange={setOrigin} />
-            {airports.length > 1 && <small>Together: {airports.map(a => `${a.name} (${a.iata})`).join(' + ')}</small>}
+          <div className="lang" role="group" aria-label={t('Language', 'Język')}>
+            <button type="button" aria-pressed={lang === 'en'} onClick={() => lang !== 'en' && setLang('en')} lang="en">EN</button>
+            <button type="button" aria-pressed={lang === 'pl'} onClick={() => lang !== 'pl' && setLang('pl')} lang="pl">PL</button>
           </div>
-          <nav className="modes" role="tablist" aria-label="What to search">
-            {TABS.map(t => (
-              <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className="mode" onClick={() => { open(t.id); setCameFrom(null); setShared(null) }}>
-                {t.icon}
-                <span><b>{t.title}{t.id === 'watch' && watched.length > 0 && <i className="count" title={`${cheaper} cheaper than when added`}>{cheaper > 0 ? `↓${cheaper}` : watched.length}</i>}</b><small>{t.text}</small></span>
+          <div className="origin">
+            <AirportPicker label={t('Flying from', 'Wylot z')} value={origin} text={originText(origin, cityAirports)} onChange={setOrigin} />
+            {airports.length > 1 && <small>{t('Together', 'Razem')}: {airports.map(a => `${a.name} (${a.iata})`).join(' + ')}</small>}
+          </div>
+          <nav className="modes" role="tablist" aria-label={t('What to search', 'Czego szukasz')}>
+            {TABS.map(m => (
+              <button key={m.id} type="button" role="tab" aria-selected={tab === m.id} className="mode" onClick={() => { open(m.id); setCameFrom(null); setShared(null) }}>
+                {m.icon}
+                <span><b>{m.title}{m.id === 'watch' && watched.length > 0 && <i className="count" title={t(`${cheaper} cheaper than when added`, `${cheaper} taniej niż przy dodaniu`)}>{cheaper > 0 ? `↓${cheaper}` : watched.length}</i>}</b><small>{m.text}</small></span>
               </button>
             ))}
           </nav>
@@ -122,7 +127,7 @@ export default function App() {
       </header>
       <main className="content">
         {error && <p className="error">{error}</p>}
-        {demo && <p className="note">Demo mode: saved prices for January 2027 (most data from Warsaw: 16 Jan, the weekend of 15–18 Jan, the Barcelona and Lisbon routes; Fly to a match: Inter – Juventus on 10 Jan).</p>}
+        {demo && <p className="note">{t('Demo mode: saved prices for January 2027 (most data from Warsaw: 16 Jan, the weekend of 15–18 Jan, the Barcelona and Lisbon routes; Fly to a match: Inter – Juventus on 10 Jan).', 'Tryb pokazowy: zapisane ceny ze stycznia 2027 (najwięcej danych z Warszawy: 16 stycznia, weekend 15–18 stycznia, trasy do Barcelony i Lizbony; Doleć na mecz: Inter – Juventus 10 stycznia).')}</p>}
         {origin && ready && (
           <>
             {/* views stay in the page once opened (hidden), so going back keeps their filters and results */}
@@ -133,7 +138,7 @@ export default function App() {
             {tab === 'watch' && <div className="view"><WatchedView /></div>}
             {tab === 'route' && (
               <div className="view">
-                {cameFrom && <button type="button" className="btn back" onClick={back}><Back size={16} /> Back to {cameFromTitle}</button>}
+                {cameFrom && <button type="button" className="btn back" onClick={back}><Back size={16} /> {t('Back to', 'Wróć do')} {cameFromTitle}</button>}
                 <RouteView origin={origin} dest={dest} setDest={setDest} setOrigin={setOrigin} initialMonth={initial('route')?.month} />
               </div>
             )}
@@ -141,8 +146,8 @@ export default function App() {
         )}
       </main>
       <footer>
-        Live prices from Ryanair and Wizz Air, other airlines from recent Aviasales searches (Travelpayouts) – you always book on the airline's site.
-        Price ratings come from the history saved on this computer. · <a href="https://github.com/PawelOsinskii/flight-radar-pl">Source on GitHub</a>
+        {t("Live prices from Ryanair and Wizz Air, other airlines from recent Aviasales searches (Travelpayouts) – you always book on the airline's site. Price ratings come from the history of prices seen here.", 'Ceny na żywo z Ryanaira i Wizz Aira, inne linie z ostatnich wyszukiwań na Aviasales (Travelpayouts) – zawsze rezerwujesz na stronie linii. Oceny cen pochodzą z historii cen widzianych tutaj.')}
+        {' · '}<a href="https://github.com/PawelOsinskii/flight-radar-pl">{t('Source on GitHub', 'Kod na GitHubie')}</a>
       </footer>
     </div>
   )
