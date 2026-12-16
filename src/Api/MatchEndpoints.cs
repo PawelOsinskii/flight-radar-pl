@@ -50,7 +50,7 @@ public static partial class Endpoints
         });
 
         api.MapGet("/flights", async (double? lat, double? lon, string? country, string? kickoff, string? from, string? fromCity, double? radius,
-            string? changes, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp, FetchQueue queue, PriceLog log, Rates rates,
+            string? changes, int? before, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp, FetchQueue queue, PriceLog log, Rates rates,
             Notes notes, TimeProvider clock) =>
         {
             if (lat is null || lon is null || string.IsNullOrWhiteSpace(country)) return Error("Pick the stadium.");
@@ -125,7 +125,8 @@ public static partial class Endpoints
 
             var r8 = await rates.Get();
             decimal? Pln(Fare f) => Money.Pln(f.Price, f.Currency, r8);
-            var there = MatchTravel.There(m, fares, homeSet, nearMap, book, Pln);
+            var leave = before ?? MatchTravel.DaysBefore;
+            var there = MatchTravel.There(m, fares, homeSet, nearMap, book, Pln, daysBefore: leave);
             var back = MatchTravel.Back(m, fares, homeSet, nearMap, book, Pln);
 
             // one change on separate tickets (Ryanair / Wizz Air): asked for, or nothing direct when everything has arrived
@@ -159,7 +160,7 @@ public static partial class Endpoints
                 firsts = firsts.Where(f => f.Day >= today).ToList();
                 seconds = seconds.Where(f => f.Day >= today).ToList();
                 there = MatchTravel.There(m, fares, homeSet, nearMap, book, Pln,
-                    firsts.Where(f => homeSet.Contains(f.From)), seconds.Where(f => nearMap.ContainsKey(f.To)));
+                    firsts.Where(f => homeSet.Contains(f.From)), seconds.Where(f => nearMap.ContainsKey(f.To)), leave);
                 back = MatchTravel.Back(m, fares, homeSet, nearMap, book, Pln,
                     seconds.Where(f => nearMap.ContainsKey(f.From)), firsts.Where(f => homeSet.Contains(f.To)));
                 if (hubs.Count == 0) notes.Add("No connection with one change on Ryanair or Wizz Air either – try a bigger radius or another home airport.");

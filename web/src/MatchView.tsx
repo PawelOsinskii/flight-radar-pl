@@ -6,7 +6,7 @@ import { country, day, isoDate, longDay, pln, time, today } from './format'
 import { Flag } from './Flag'
 import { Pass, PassRoute } from './Pass'
 import { useStored } from './Filters'
-import { Ball, Clock, External, Hourglass, Landing, Pin, TakeOff } from './icons'
+import { Ball, Calendar, Clock, External, Hourglass, Landing, Pin, TakeOff } from './icons'
 import type { Fare, Fixture, Journey, MatchQuery, NearAirport, Origin, Team, TransitInfo } from './types'
 import { usePolling } from './usePolling'
 
@@ -36,6 +36,8 @@ export function MatchView({ origin }: { origin: Origin }) {
   const [from, setFrom] = useStored<string>('match-from', 'PL')
   const [radiusText, setRadius] = useStored<string>('match-radius', '250')
   const radius = Number(radiusText) || 250
+  const [beforeText, setBefore] = useStored<string>('match-before', '2')
+  const before = Number(beforeText)
   const [changes, setChanges] = useState(false)
   const [homeCountries, setHomeCountries] = useState<string[]>([])
   const [moreOpen, setMoreOpen] = useState(false)
@@ -81,7 +83,7 @@ export function MatchView({ origin }: { origin: Origin }) {
     : team ? { lat: team.lat, lon: team.lon, country: team.country, name: team.venue ?? team.name } : null
 
   const q: MatchQuery | null = venue && date && kick
-    ? { lat: venue.lat, lon: venue.lon, country: venue.country.split('-')[0], kickoff: `${date}T${kick}`, from, radius, changes }
+    ? { lat: venue.lat, lon: venue.lon, country: venue.country.split('-')[0], kickoff: `${date}T${kick}`, from, radius, changes, before }
     : null
   const key = q ? JSON.stringify(q) : null
   const { data, error, loading } = usePolling(key, () => api.match(q!))
@@ -158,6 +160,11 @@ export function MatchView({ origin }: { origin: Origin }) {
         <label className="field"><span><Pin size={16} /> Airports up to</span>
           <select value={radius} onChange={e => setRadius(e.target.value)} aria-label="Airports up to">
             <option value={100}>100 km from the stadium</option><option value={250}>250 km from the stadium</option><option value={500}>500 km from the stadium</option>
+          </select>
+        </label>
+        <label className="field"><span><Calendar size={16} /> Leaving home</span>
+          <select value={before} onChange={e => setBefore(e.target.value)} aria-label="Leaving home">
+            <option value={0}>On match day</option><option value={1}>The day before or match day</option><option value={2}>Up to 2 days before</option>
           </select>
         </label>
         <label className="check"><input type="checkbox" checked={changes} onChange={e => setChanges(e.target.checked)} /> Also with one change</label>

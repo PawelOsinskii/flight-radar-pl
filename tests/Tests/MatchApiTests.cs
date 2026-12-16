@@ -56,6 +56,19 @@ public class MatchApiTests
     }
 
     [Fact]
+    public async Task Leaving_home_on_match_day_drops_earlier_flights_and_trips()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        var j = await UntilReady(c, $"/api/match/flights?{SanSiro}&fromCity=WMI&radius=100&before=0");
+        static string Dep(JsonElement journey) => journey.GetProperty("legs")[0].GetProperty("departure").GetString()!;
+        var there = j.GetProperty("there").EnumerateArray().Select(Dep).ToList();
+        Assert.Contains("2027-01-10T14:10:00", there);
+        Assert.All(there, d => Assert.StartsWith("2027-01-10", d));
+        Assert.All(j.GetProperty("trips").EnumerateArray(), t => Assert.StartsWith("2027-01-10", Dep(t.GetProperty("out"))));
+    }
+
+    [Fact]
     public async Task Bus_to_the_stadium_from_the_free_timetables_or_nothing()
     {
         using var f = new ApiFactory();

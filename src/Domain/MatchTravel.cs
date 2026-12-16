@@ -110,11 +110,13 @@ public static class MatchTravel
     /// <summary>
     /// Ways there: direct flights from home airports landing near the stadium in time, and – from `firsts` (home → hub) and
     /// `seconds` (hub → near) – connections at the same hub airport with at least 3 hours to change. Cheapest per flight first.
+    /// daysBefore: leave home at the earliest this many days before the match day (0 = on match day).
     /// </summary>
     public static List<Journey> There(MatchPlace m, IEnumerable<Fare> fares, ISet<string> home, IReadOnlyDictionary<string, (Airport Airport, double Km)> near,
-        AirportBook book, Func<Fare, decimal?> pln, IEnumerable<Fare>? firsts = null, IEnumerable<Fare>? seconds = null)
+        AirportBook book, Func<Fare, decimal?> pln, IEnumerable<Fare>? firsts = null, IEnumerable<Fare>? seconds = null, int daysBefore = DaysBefore)
     {
-        var lo = Zones.ToLocal(m.KickoffUtc, m.Country).Date.AddDays(-DaysBefore);
+        daysBefore = Math.Clamp(daysBefore, 0, DaysBefore);
+        var lo = Zones.ToLocal(m.KickoffUtc, m.Country).Date.AddDays(-daysBefore);
         bool InTime(Fare f) => near.TryGetValue(f.To, out var n) && Utc(ArrivalLocal(f, book), f.To, book) <= LandBy(m, n.Km) && f.Departure >= lo;
         var list = new List<Journey>();
         foreach (var f in fares.Where(f => home.Contains(f.From) && InTime(f)))
@@ -122,7 +124,8 @@ public static class MatchTravel
         if (firsts is not null && seconds is not null)
         {
             var second = seconds.Where(InTime).ToList();
-            foreach (var a in firsts.Where(f => home.Contains(f.From) && f.Departure >= lo.AddDays(-1)))
+            // with the whole window the first flight may leave a day earlier still; a narrower choice is kept as it is
+            foreach (var a in firsts.Where(f => home.Contains(f.From) && f.Departure >= (daysBefore == DaysBefore ? lo.AddDays(-1) : lo)))
             {
                 if (pln(a) is not { } pa) continue;
                 var landed = Utc(ArrivalLocal(a, book), a.To, book);

@@ -24,7 +24,10 @@ MANUAL = {   # club name in teams-raw.json -> names used by fixture lists
     'Lincoln Red Imps F.C.': ['L. Red Imps'], "Hapoel Be'er Sheva F.C.": ['H. Beer-Sheva'],
 }
 # wrong guesses of the automatic matching (alias -> the club it was wrongly given to)
-WRONG = {'Club Brugge': 'Cercle Brugge K.S.V.', 'RCD Espanyol de Barcelona': 'FC Barcelona', 'RC Deportivo': 'Deportivo Alavés'}
+WRONG = {'Club Brugge': 'Cercle Brugge K.S.V.', 'RCD Espanyol de Barcelona': 'FC Barcelona', 'RC Deportivo': 'Deportivo Alavés',
+         'Inter': "Inter Club d'Escaldes", 'Sporting CP': "Sporting Club d'Escaldes", 'Paris': 'Paris FC',
+         'Paris Saint-Germain': 'Paris FC', 'Arsenal': 'FC Arsenal Dzerzhinsk', 'AEK Athens': 'AEK Larnaca F.C.',
+         'Celtic': 'Donegal Celtic F.C.', 'Dundee United': 'Dundee F.C.'}
 # teams found on Wikidata that are not what the fixture list means
 DROP = {'Atlético Huila'}
 # clubs of one country playing in another country's league

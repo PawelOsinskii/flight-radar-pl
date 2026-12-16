@@ -70,6 +70,20 @@ public class MatchTests
     }
 
     [Fact]
+    public void Leaving_on_match_day_keeps_only_flights_of_that_day()
+    {
+        var near = Near(SanSiro, 100);
+        var fares = new[]
+        {
+            F("WMI", "BGY", "2027-01-09T08:20", "2027-01-09T10:20", 99),    // the day before
+            F("WAW", "BGY", "2027-01-10T07:00", "2027-01-10T09:00", 199),   // match day
+        };
+        var home = new HashSet<string> { "WMI", "WAW" };
+        Assert.Equal([199m], MatchTravel.There(SanSiro, fares, home, near, Book, Pln, daysBefore: 0).Select(j => j.Pln));
+        Assert.Equal([99m, 199m], MatchTravel.There(SanSiro, fares, home, near, Book, Pln, daysBefore: 1).Select(j => j.Pln));
+    }
+
+    [Fact]
     public void Flights_back_leave_after_the_match_and_the_way_to_the_airport()
     {
         var near = Near(SanSiro, 100);
@@ -184,6 +198,46 @@ public class MatchTests
     [InlineData("Torino", "Stadio Olimpico Grande Torino", "IT", null)]   // unknown – no stadium rather than a wrong one
     public void Fixture_names_find_the_club(string name, string? venue, string country, string? id) =>
         Assert.Equal(id, Teams.Match(name, venue, country)?.Id);
+
+    [Fact]
+    public void A_name_two_clubs_share_needs_the_leagues_country()
+    {
+        var book = new TeamBook([
+            new Team("Q9617", "Arsenal F.C.", "GB-ENG", "Premier League", "Emirates Stadium", "London", 51.555, -0.1086, ["Arsenal"]),
+            new Team("Q1", "FC Arsenal Dzerzhinsk", "BY", "Belarusian Premier League", null, "Dzyarzhynsk", 53.68, 27.13, ["Arsenal"]),
+        ]);
+        Assert.Equal("Q9617", book.Match("Arsenal", null, "GB-ENG")?.Id);
+        Assert.Equal("Q1", book.Match("Arsenal", null, "BY")?.Id);
+    }
+
+    /// <summary>The real club list: cup fixture lists (no country) must find the big clubs, not a namesake from a small league.</summary>
+    [Theory]
+    [InlineData("Inter", "Stadio San Siro", "Q631")]
+    [InlineData("Paris", "Parc des Princes", "Q483020")]
+    [InlineData("Arsenal", "Emirates Stadium", "Q9617")]
+    [InlineData("Celtic", "Celtic Park", "Q19593")]
+    [InlineData("AEK Athens", "OPAP Arena", "Q201584")]
+    [InlineData("Sporting CP", "Estádio José Alvalade", "Q75729")]
+    public void Cup_fixture_names_find_the_right_club(string name, string venue, string id) =>
+        Assert.Equal(id, RealTeams.Value.Match(name, venue, null)?.Id);
+
+    [Fact]
+    public void No_fixture_name_belongs_to_two_clubs_in_the_real_list()
+    {
+        var shared = RealTeams.Value.All
+            .SelectMany(t => (t.Aliases ?? []).Select(a => (Key: Text.Normalize(a), t.Name)))
+            .Concat(RealTeams.Value.All.Select(t => (Key: Text.Normalize(t.Name), t.Name)))
+            .Distinct().GroupBy(x => x.Key).Where(g => g.Select(x => x.Name).Distinct().Count() > 1 && g.Any(x => x.Key != Text.Normalize(x.Name)))
+            .Select(g => $"{g.Key}: {string.Join(", ", g.Select(x => x.Name))}");
+        Assert.Empty(shared);
+    }
+
+    static readonly Lazy<TeamBook> RealTeams = new(() =>
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "src", "Api", "Data", "teams.json"))) dir = dir.Parent;
+        return TeamBook.FromJson(File.ReadAllText(Path.Combine(dir!.FullName, "src", "Api", "Data", "teams.json")));
+    });
 
     [Fact]
     public void Fixture_list_gives_kickoff_and_both_clubs_and_midnight_means_not_set()

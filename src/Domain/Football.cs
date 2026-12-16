@@ -64,14 +64,18 @@ public static class FixtureJson
 public sealed class TeamBook
 {
     readonly Dictionary<string, Team> byId;
-    readonly Dictionary<string, Team> byAlias = new(StringComparer.Ordinal);
+    readonly Dictionary<string, List<Team>> byAlias = new(StringComparer.Ordinal);
 
     public TeamBook(IEnumerable<Team> teams)
     {
         byId = teams.GroupBy(t => t.Id).ToDictionary(g => g.Key, g => g.First());
         foreach (var t in byId.Values)
             foreach (var a in (t.Aliases ?? []).Append(t.Name))
-                byAlias.TryAdd(Text.Normalize(a), t);
+            {
+                var key = Text.Normalize(a);
+                if (!byAlias.TryGetValue(key, out var list)) byAlias[key] = list = [];
+                if (!list.Contains(t)) list.Add(t);
+            }
     }
 
     public IReadOnlyCollection<Team> All => byId.Values;
@@ -110,15 +114,23 @@ public sealed class TeamBook
     /// </summary>
     public Team? Match(string name, string? venue, string? country)
     {
-        if (byAlias.TryGetValue(Text.Normalize(name), out var exact)) return exact;
+        // an exact name – of a club in the league's country when the league has one; a name two clubs share needs that country
+        if (byAlias.TryGetValue(Text.Normalize(name), out var exact))
+        {
+            var fit = country is null ? exact : exact.Where(t => t.Country == country).ToList();
+            if (fit.Count == 1) return fit[0];
+        }
         Team? best = null;
-        double top = 0;
+        double top = 0, rank = double.MinValue;
         foreach (var t in byId.Values)
         {
             if (country is not null && t.Country != country) continue;
             var s = Similar(name, t.Name);
-            if (venue is { Length: > 0 } && t.Venue is not null) s = Math.Max(s, 0.9 * Similar(venue, t.Venue) + (s > 0 ? 0.1 : 0));
-            if (s > top) (top, best) = (s, t);
+            var place = venue is { Length: > 0 } && t.Venue is not null ? Similar(venue, t.Venue) : 0;
+            s = Math.Max(s, 0.9 * place + (s > 0 ? 0.1 : 0));
+            // a tie ("Arsenal": Arsenal F.C. and FC Arsenal Dzerzhinsk) goes to the right stadium, then to the name with fewer other words
+            var r = s + 0.01 * place - 0.001 * Words(t.Name).Count;
+            if (s > 0 && r > rank) (top, rank, best) = (s, r, t);
         }
         return top >= 0.99 ? best : null;
     }
