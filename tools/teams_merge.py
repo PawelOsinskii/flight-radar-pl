@@ -19,18 +19,30 @@ MANUAL = {   # club name in teams-raw.json -> names used by fixture lists
     'Borussia Dortmund': ['B. Dortmund', 'Dortmund'], 'FC Bayern Munich': ['Bayern München', 'FC Bayern', 'Bayern'],
     'Lille OSC': ['LOSC Lille', 'Lille'], 'S.L. Benfica': ['SL Benfica', 'Benfica'], 'Wolverhampton Wanderers F.C.': ['Wolves'],
     'Brighton & Hove Albion F.C.': ['Brighton'], 'Paris Saint-Germain FC': ['PSG', 'Paris'], 'Sporting CP': ['Sporting CP', 'Sporting'],
+    'Club Brugge K.V.': ['Club Brugge'], 'RCD Espanyol de Barcelona': ['RCD Espanyol de Barcelona', 'Espanyol'],
+    'Deportivo de A Coruña': ['RC Deportivo', 'Deportivo'], 'ŠK Slovan Bratislava': ['S. Bratislava'], 'CS Universitatea Craiova': ['U. Craiova'],
+    'Lincoln Red Imps F.C.': ['L. Red Imps'], "Hapoel Be'er Sheva F.C.": ['H. Beer-Sheva'],
 }
+# wrong guesses of the automatic matching (alias -> the club it was wrongly given to)
+WRONG = {'Club Brugge': 'Cercle Brugge K.S.V.', 'RCD Espanyol de Barcelona': 'FC Barcelona', 'RC Deportivo': 'Deportivo Alavés'}
+# teams found on Wikidata that are not what the fixture list means
+DROP = {'Atlético Huila'}
+# clubs of one country playing in another country's league
+COUNTRY = {'Cardiff City F.C.': 'GB-WLS', 'Swansea City A.F.C.': 'GB-WLS', 'Wrexham A.F.C.': 'GB-WLS', 'FK Kauno Žalgiris': 'LT',
+           'S.C.U. Torreense': 'PT', 'Académico de Viseu FC': 'PT', 'Erzurumspor': 'TR'}
 
 out, seen = [], set()
 for t in teams + res.get('extra', []):
-    if t['id'] in seen or t.get('lat') is None:
+    # national teams play at changing stadiums – their home matches are picked by city
+    if t['id'] in seen or t.get('lat') is None or t['name'] in DROP or t.get('league') == 'National team':
         continue
     seen.add(t['id'])
     city = t.get('city')
     if city and re.fullmatch(r'Q\d+', city):
         city = None
-    aliases = sorted(set(res.get('aliases', {}).get(t['id'], []) + t.get('aliases', []) + MANUAL.get(t['name'], [])) - {t['name']})
-    out.append({'id': t['id'], 'name': t['name'], 'country': t['country'], 'league': t['league'], 'venue': t.get('venue'),
+    found = [a for a in res.get('aliases', {}).get(t['id'], []) + t.get('aliases', []) if WRONG.get(a) != t['name']]
+    aliases = sorted(set(found + MANUAL.get(t['name'], [])) - {t['name']})
+    out.append({'id': t['id'], 'name': t['name'], 'country': COUNTRY.get(t['name'], t['country']), 'league': t['league'], 'venue': t.get('venue'),
                 'city': city, 'lat': round(t['lat'], 5), 'lon': round(t['lon'], 5), **({'aliases': aliases} if aliases else {})})
 
 out.sort(key=lambda t: (t['country'], t['name']))
