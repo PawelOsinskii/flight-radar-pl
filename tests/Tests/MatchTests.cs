@@ -70,6 +70,21 @@ public class MatchTests
     }
 
     [Fact]
+    public void Coming_back_within_a_day_drops_later_flights()
+    {
+        var near = Near(SanSiro, 100);
+        var fares = new[]
+        {
+            F("BGY", "WMI", "2027-01-11T06:00", "2027-01-11T08:00", 120),   // the day after
+            F("BGY", "WMI", "2027-01-12T06:00", "2027-01-12T08:00", 60),    // 2 days after
+        };
+        var home = new HashSet<string> { "WMI" };
+        Assert.Equal([120m], MatchTravel.Back(SanSiro, fares, home, near, Book, Pln, daysAfter: 1).Select(j => j.Pln));
+        Assert.Empty(MatchTravel.Back(SanSiro, fares, home, near, Book, Pln, daysAfter: 0));
+        Assert.Equal([60m, 120m], MatchTravel.Back(SanSiro, fares, home, near, Book, Pln).Select(j => j.Pln));
+    }
+
+    [Fact]
     public void Leaving_on_match_day_keeps_only_flights_of_that_day()
     {
         var near = Near(SanSiro, 100);

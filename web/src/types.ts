@@ -44,4 +44,4 @@ export type MatchResult = {
 }
 export type TransitInfo = { minutes: number; changes: number; lines: string[]; departLocal: string; arriveLocal: string; typical: boolean }
 /** Where the match is and when: the stadium (a club's ground or any city) and the local kickoff "yyyy-mm-ddThh:mm". */
-export type MatchQuery = { lat: number; lon: number; country: string; kickoff: string; from: string; radius: number; changes: boolean; before: number }
+export type MatchQuery = { lat: number; lon: number; country: string; kickoff: string; from: string; radius: number; changes: boolean; before: number; after: number }

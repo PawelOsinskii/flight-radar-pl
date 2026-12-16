@@ -38,6 +38,8 @@ export function MatchView({ origin }: { origin: Origin }) {
   const radius = Number(radiusText) || 250
   const [beforeText, setBefore] = useStored<string>('match-before', '2')
   const before = Number(beforeText)
+  const [afterText, setAfter] = useStored<string>('match-after', '1')
+  const after = Number(afterText)
   const [changes, setChanges] = useState(false)
   const [homeCountries, setHomeCountries] = useState<string[]>([])
   const [moreOpen, setMoreOpen] = useState(false)
@@ -83,7 +85,7 @@ export function MatchView({ origin }: { origin: Origin }) {
     : team ? { lat: team.lat, lon: team.lon, country: team.country, name: team.venue ?? team.name } : null
 
   const q: MatchQuery | null = venue && date && kick
-    ? { lat: venue.lat, lon: venue.lon, country: venue.country.split('-')[0], kickoff: `${date}T${kick}`, from, radius, changes, before }
+    ? { lat: venue.lat, lon: venue.lon, country: venue.country.split('-')[0], kickoff: `${date}T${kick}`, from, radius, changes, before, after }
     : null
   const key = q ? JSON.stringify(q) : null
   const { data, error, loading } = usePolling(key, () => api.match(q!))
@@ -165,6 +167,11 @@ export function MatchView({ origin }: { origin: Origin }) {
         <label className="field"><span><Calendar size={16} /> Leaving home</span>
           <select value={before} onChange={e => setBefore(e.target.value)} aria-label="Leaving home">
             <option value={0}>On match day</option><option value={1}>The day before or match day</option><option value={2}>Up to 2 days before</option>
+          </select>
+        </label>
+        <label className="field"><span><Landing size={16} /> Coming back</span>
+          <select value={after} onChange={e => setAfter(e.target.value)} aria-label="Coming back">
+            <option value={0}>The same night</option><option value={1}>Up to 1 day after</option><option value={2}>Up to 2 days after</option>
           </select>
         </label>
         <label className="check"><input type="checkbox" checked={changes} onChange={e => setChanges(e.target.checked)} /> Also with one change</label>

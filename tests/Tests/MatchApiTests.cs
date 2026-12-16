@@ -66,6 +66,9 @@ public class MatchApiTests
         Assert.Contains("2027-01-10T14:10:00", there);
         Assert.All(there, d => Assert.StartsWith("2027-01-10", d));
         Assert.All(j.GetProperty("trips").EnumerateArray(), t => Assert.StartsWith("2027-01-10", Dep(t.GetProperty("out"))));
+
+        var j2 = await UntilReady(c, $"/api/match/flights?{SanSiro}&fromCity=WMI&radius=100&after=0");
+        Assert.All(j2.GetProperty("back").EnumerateArray().Select(Dep), d => Assert.StartsWith("2027-01-10", d));
     }
 
     [Fact]

@@ -140,11 +140,14 @@ public static class MatchTravel
         return Cheapest(list);
     }
 
-    /// <summary>Ways back home after the match: direct flights and connections (near → hub → home), cheapest first.</summary>
+    /// <summary>
+    /// Ways back home after the match: direct flights and connections (near → hub → home), cheapest first.
+    /// daysAfter: the last day to fly back, counted from the match day (0 = the same night).
+    /// </summary>
     public static List<Journey> Back(MatchPlace m, IEnumerable<Fare> fares, ISet<string> home, IReadOnlyDictionary<string, (Airport Airport, double Km)> near,
-        AirportBook book, Func<Fare, decimal?> pln, IEnumerable<Fare>? firsts = null, IEnumerable<Fare>? seconds = null)
+        AirportBook book, Func<Fare, decimal?> pln, IEnumerable<Fare>? firsts = null, IEnumerable<Fare>? seconds = null, int daysAfter = DaysAfter)
     {
-        var hi = Zones.ToLocal(m.KickoffUtc, m.Country).Date.AddDays(DaysAfter + 1);
+        var hi = Zones.ToLocal(m.KickoffUtc, m.Country).Date.AddDays(Math.Clamp(daysAfter, 0, DaysAfter) + 1);
         bool After(Fare f) => near.TryGetValue(f.From, out var n) && Utc(f.Departure, f.From, book) >= LeaveFrom(m, n.Km) && f.Departure < hi;
         var list = new List<Journey>();
         foreach (var f in fares.Where(f => home.Contains(f.To) && After(f)))
