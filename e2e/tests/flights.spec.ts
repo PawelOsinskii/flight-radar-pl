@@ -214,3 +214,17 @@ test('back from route prices to Explore keeps the filters and the list', async (
   await page.getByRole('tab', { name: /Route prices/ }).click()
   await expect(page.getByRole('button', { name: /Back to/ })).toHaveCount(0)
 })
+
+test('explore map: still zoomed to the destinations after being hidden behind another tab', async ({ page }) => {
+  const zooms: number[] = []
+  page.on('request', r => { const m = r.url().match(/tile\.openstreetmap\.org\/(\d+)\//); if (m) zooms.push(Number(m[1])) })
+  await page.addInitScript(() => localStorage.setItem('explore-view', 'map'))
+  await page.route('**/api/routes/**', async r => { await new Promise(f => setTimeout(f, 1000)); await r.continue() })   // a slow answer
+  await page.goto('/')
+  await page.getByRole('tab', { name: /One day/ }).click()          // results arrive while the map is hidden
+  await page.waitForTimeout(2500)
+  zooms.length = 0
+  await page.getByRole('tab', { name: /Explore/ }).click()
+  await expect.poll(() => zooms.length).toBeGreaterThan(0)
+  expect(Math.min(...zooms)).toBeGreaterThanOrEqual(3)
+})

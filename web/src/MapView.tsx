@@ -34,16 +34,25 @@ export function MapView({ origins, points, height = 460 }: { origins: Airport[];
   const el = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const layer = useRef<L.LayerGroup | null>(null)
+  const fitView = useRef<(() => void) | null>(null)
 
   useEffect(() => {
-    const m = L.map(el.current!, { worldCopyJump: true, attributionControl: true }).setView([50, 15], 4)
+    const m = L.map(el.current!, { worldCopyJump: true, attributionControl: true, minZoom: 2,
+      maxBounds: [[-75, -400], [85, 400]], maxBoundsViscosity: 1 }).setView([50, 15], 4)
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 12, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(m)
     layer.current = L.layerGroup().addTo(m)
     map.current = m
     // a view kept in the page while another tab is shown has no size – redraw when it is shown again
-    const seen = new ResizeObserver(() => m.invalidateSize())
+    // and zoom to the pins again if they were placed while it had no size (fitting a 0×0 map zooms out to the whole world)
+    let wasEmpty = el.current!.clientWidth === 0
+    const seen = new ResizeObserver(() => {
+      const empty = el.current!.clientWidth === 0
+      if (empty) { wasEmpty = true; return }
+      m.invalidateSize()
+      if (wasEmpty) { wasEmpty = false; fitView.current?.() }
+    })
     seen.observe(el.current!)
     return () => { seen.disconnect(); m.remove(); map.current = null }
   }, [])
@@ -71,11 +80,17 @@ export function MapView({ origins, points, height = 460 }: { origins: Airport[];
       L.circleMarker([a.lat, a.lon], { radius: 8, color: '#fff', weight: 2, fillColor: '#111827', fillOpacity: 1 })
         .bindTooltip(`${a.city} – ${a.name} (${a.iata})`).addTo(g)
     // far destinations (Bangkok, New York) would zoom the map out to the whole world – fit to the nearer ones when there are enough
-    const near = start[0] ? bounds.filter(b => km(start[0], b as [number, number]) < 3200) : bounds
-    const fit = near.length >= 4 ? near : bounds
-    m.invalidateSize()   // the map may have been created before its box got its final size
-    if (fit.length > 1) m.fitBounds(L.latLngBounds(fit), { padding: [30, 30], maxZoom: 7 })
-    else if (bounds.length === 1) m.setView(bounds[0], 6)
+    // and a few outliers (Lapland, Egypt) would leave Europe tiny – fit to the nearest 80% of the rest
+    const near = start[0]
+      ? bounds.map(b => ({ b, d: km(start[0], b as [number, number]) })).filter(x => x.d < 3200).sort((x, y) => x.d - y.d).map(x => x.b)
+      : bounds
+    const fit = near.length >= 4 ? near.slice(0, Math.max(4, Math.ceil(near.length * 0.8))) : bounds
+    fitView.current = () => {
+      m.invalidateSize()   // the map may have been created before its box got its final size
+      if (fit.length > 1) m.fitBounds(L.latLngBounds(fit), { padding: [30, 30], maxZoom: 7 })
+      else if (bounds.length === 1) m.setView(bounds[0], 6)
+    }
+    if (el.current!.clientWidth > 0) fitView.current()
   }, [origins, points])
 
   return <div ref={el} className="map" style={{ height }} role="region" aria-label="Route map" />
