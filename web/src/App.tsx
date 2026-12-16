@@ -3,21 +3,24 @@ import { AirportPicker, originText } from './AirportPicker'
 import { api } from './api'
 import { setToday } from './format'
 import { DayView } from './DayView'
-import { Back, Calendar, Chart, Globe, Plane, SoccerBall, Suitcase } from './icons'
+import { Back, Calendar, Chart, Globe, Plane, SoccerBall, Star, Suitcase } from './icons'
 import { MatchView } from './MatchView'
 import { RoutesView } from './RoutesView'
 import { RouteView } from './RouteView'
 import { readShared, type Shared } from './share'
+import { useWatches, watches } from './watch'
+import { cheaperCount, checkAll, WatchedView } from './Watched'
 import { TripView } from './TripView'
 import type { Airport, Origin } from './types'
 
-type Tab = 'routes' | 'day' | 'trip' | 'route' | 'match'
+type Tab = 'routes' | 'day' | 'trip' | 'route' | 'match' | 'watch'
 const TABS: { id: Tab; icon: React.ReactNode; title: string; text: string }[] = [
   { id: 'routes', icon: <Globe size={20} />, title: 'Explore', text: 'Where can I fly direct?' },
   { id: 'match', icon: <SoccerBall size={22} />, title: 'Fly to a match', text: 'Land before kickoff' },
   { id: 'day', icon: <Calendar size={20} />, title: 'One day', text: 'Every flight on a date' },
   { id: 'trip', icon: <Suitcase size={20} />, title: 'Trip', text: 'There and back, any dates' },
   { id: 'route', icon: <Chart size={20} />, title: 'Route prices', text: 'A month of prices' },
+  { id: 'watch', icon: <Star size={20} />, title: 'Watched', text: 'Prices you follow' },
 ]
 
 const saved = (): { code: string; only: boolean } => {
@@ -59,6 +62,16 @@ export default function App() {
     })
     Promise.all([health, link]).finally(() => setReady(true))
   }, [load])
+  // watched prices: checked when the page opens and every 3 hours while it stays open (quietly – errors show in the Watched tab)
+  const watched = useWatches()
+  const cheaper = cheaperCount(watched)
+  useEffect(() => {
+    if (!ready) return
+    const tick = () => { if (watches.all().length > 0 && watches.due()) checkAll().catch(() => {}) }
+    tick()
+    const t = setInterval(tick, 15 * 60_000)
+    return () => clearInterval(t)
+  }, [ready])
   const initial = <T extends Shared['tab']>(t: T) => (shared?.tab === t ? shared as Extract<Shared, { tab: T }> : undefined)
 
   // "← Back": from Route prices to the view the destination was picked in, with its filters and scroll position
@@ -101,7 +114,7 @@ export default function App() {
             {TABS.map(t => (
               <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className="mode" onClick={() => { open(t.id); setCameFrom(null); setShared(null) }}>
                 {t.icon}
-                <span><b>{t.title}</b><small>{t.text}</small></span>
+                <span><b>{t.title}{t.id === 'watch' && watched.length > 0 && <i className="count" title={`${cheaper} cheaper than when added`}>{cheaper > 0 ? `↓${cheaper}` : watched.length}</i>}</b><small>{t.text}</small></span>
               </button>
             ))}
           </nav>
@@ -117,6 +130,7 @@ export default function App() {
             {visited.includes('day') && <div className="view" hidden={tab !== 'day'}><DayView origin={origin} onPrices={showPrices} initial={initial('day')} /></div>}
             {visited.includes('trip') && <div className="view" hidden={tab !== 'trip'}><TripView origin={origin} onPrices={showPrices} initial={initial('trip')} /></div>}
             {visited.includes('match') && <div className="view" hidden={tab !== 'match'}><MatchView origin={origin} initial={initial('match')?.match} /></div>}
+            {tab === 'watch' && <div className="view"><WatchedView /></div>}
             {tab === 'route' && (
               <div className="view">
                 {cameFrom && <button type="button" className="btn back" onClick={back}><Back size={16} /> Back to {cameFromTitle}</button>}

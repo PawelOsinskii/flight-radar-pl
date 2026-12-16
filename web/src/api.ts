@@ -1,4 +1,5 @@
 import { sideQuery } from './Places'
+import type { LegNow, WatchLeg } from './watch'
 import type { Airport, DayResult, MonthResult, Origin, RoutesResult, TripResult, TripWindow, Fixture, MatchQuery, MatchResult, Team, TransitInfo } from './types'
 
 async function get<T>(url: string): Promise<T> {
@@ -30,6 +31,12 @@ export const api = {
   match: (q: MatchQuery) => get<MatchResult>(`/api/match/flights?lat=${q.lat}&lon=${q.lon}&country=${q.country}&kickoff=${q.kickoff}` +
     `&radius=${q.radius}&before=${q.before}&after=${q.after}&changes=${q.changes ? 'yes' : 'auto'}&travellers=${q.travellers}` +
     sideQuery('from', q.out) + (q.oneWay ? '&oneWay=true' : sideQuery('to', q.back))),
+  /** Today's prices of watched flights (they are kept in the browser). */
+  watch: async (legs: WatchLeg[]): Promise<{ prices: LegNow[]; notes: string[] }> => {
+    const r = await fetch('/api/watch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ legs }) })
+    if (!r.ok) throw new Error((await r.json().catch(() => null))?.error ?? `Server error (${r.status})`)
+    return r.json()
+  },
   transit: async (airport: string, q: MatchQuery): Promise<TransitInfo | null> => {
     const r = await fetch(`/api/match/transit?airport=${airport}&lat=${q.lat}&lon=${q.lon}&country=${q.country}&kickoff=${q.kickoff}`)
     return r.status === 200 ? r.json() : null

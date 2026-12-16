@@ -2,6 +2,7 @@ import { ago, dealPercent, pln, time, verdictLabel } from './format'
 import { FlightFields, Pass, PassRoute } from './Pass'
 import { Arrow, Calendar, External } from './icons'
 import type { Fare, LinkItem } from './types'
+import { WatchStar } from './Watched'
 
 const isWizz = (a: string) => ['W6', 'W4', 'W9'].includes(a)
 const isRyanair = (a: string) => ['FR', 'RK', 'AL', 'OE'].includes(a)
@@ -49,6 +50,7 @@ export function DealCard({ f, onPrices }: { f: Fare; onPrices?: () => void }) {
         <b className="price-big">{pln(f.pln)}</b>
         <DealBadge price={f.pln} rating={f.rating} />
         <a className="btn primary" href={f.link} target="_blank" rel="noreferrer">{linkLabel(f)} <External size={15} /></a>
+        <WatchStar fares={[f]} title={`${f.from.city || f.from.iata} → ${f.to.city || f.to.iata}`} />
         {onPrices && <button type="button" className="btn" onClick={onPrices}><Calendar size={15} /> Price calendar</button>}
       </>} />
   )
@@ -66,6 +68,7 @@ export function FareLine({ f }: { f: Fare }) {
         <b className="price">{pln(f.pln)}</b>
         <DealBadge price={f.pln} rating={f.rating} />
         <a href={f.link} target="_blank" rel="noreferrer">{linkLabel(f)} <Arrow size={14} /></a>
+        <WatchStar fares={[f]} title={`${f.from.city || f.from.iata} → ${f.to.city || f.to.iata}`} />
       </div>
       <CompareLinks links={f.compare} />
     </li>

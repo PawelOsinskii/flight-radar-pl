@@ -333,3 +333,46 @@ test('share: links to one day, a trip and route prices open those searches; a br
   await expect(page.getByRole('tab', { name: /Explore/ })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('combobox', { name: 'Flying from' })).toHaveValue(/Warsaw/)
 })
+
+test('watched prices: a star on a flight, the Watched tab with today\'s price, kept after reload, removed again', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('tab', { name: /One day/ }).click()
+  await page.getByLabel('Departure date').fill('2027-01-16')
+  const bcn = page.getByRole('list', { name: 'Flights' }).locator('li').filter({ hasText: 'Wizz Air' }).filter({ hasText: 'Barcelona' })
+  await bcn.getByRole('button', { name: 'Watch price' }).click()
+  await expect(bcn.getByRole('button', { name: 'Watching' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('tab', { name: /Watched/ })).toContainText('1')
+
+  await page.reload()   // kept in the browser
+  await page.getByRole('tab', { name: /Watched/ }).click()
+  const card = page.getByRole('list', { name: 'Watched flights' }).locator('li')
+  await expect(card).toHaveCount(1)
+  await expect(card).toContainText('Warsaw → Barcelona')
+  await expect(card).toContainText('PLN 469')
+  await expect(page.locator('.summary:visible')).toContainText('prices checked')   // checked by itself when the page opened
+  await expect(card).toContainText('Same as when added')
+  await expect(card).not.toContainText("cheapest price that day")   // Wizz Air's day price covers its departures that day
+  await expect(card.getByRole('link', { name: /wizzair\.com/ })).toHaveAttribute('href', /WAW\/BCN\/2027-01-16/)
+  await page.getByRole('button', { name: 'Check prices now' }).click()
+  await expect(page.getByRole('button', { name: 'Check prices now' })).toBeEnabled()
+
+  await card.getByRole('button', { name: 'Stop watching' }).click()
+  await expect(page.getByText('No watched flights yet')).toBeVisible()
+})
+
+test('watched prices: a whole match trip (out and back) is one watch with a total', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('tab', { name: /Fly to a match/ }).click()
+  await page.getByLabel('Team country').selectOption({ label: 'Italy' })
+  await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
+  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Internazionale – Juventus/ }).click()
+  const straight = page.getByRole('region', { name: 'Straight to the city' })
+  await expect(straight).toContainText('BGY → WMI')   // the way back arrives in the background
+  await straight.getByRole('button', { name: 'Watch price' }).click()
+  await page.getByRole('tab', { name: /Watched/ }).click()
+  const card = page.getByRole('list', { name: 'Watched flights' }).locator('li')
+  await expect(card).toHaveCount(1)
+  await expect(card).toContainText('Total now')
+  await expect(card.locator('.pass-leg')).toHaveCount(2)
+  await expect(card).toContainText('Giuseppe Meazza Stadium, Sun 10 Jan')
+})

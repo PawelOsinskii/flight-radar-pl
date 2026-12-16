@@ -10,6 +10,7 @@ import { useStored } from './Filters'
 import { Ball, Calendar, Clock, External, Hourglass, Landing, Pin, TakeOff, Bed } from './icons'
 import type { Fare, Fixture, Journey, MatchQuery, NearAirport, Origin, StayInfo, Team, TransitInfo } from './types'
 import { usePolling } from './usePolling'
+import { WatchStar } from './Watched'
 import { ShareButton, shareUrl, type MatchShare, type Venue } from './share'
 
 const NATIONS: Record<string, string> = { 'GB-ENG': 'England', 'GB-SCT': 'Scotland', 'GB-WLS': 'Wales', 'GB-NIR': 'Northern Ireland', XK: 'Kosovo' }
@@ -130,6 +131,7 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
   const sortJ = (l: Journey[]) => byKm ? [...l].sort((a, b) => a.km - b.km || a.pln - b.pln) : l
   const trips = data ? (byKm ? [...data.trips].sort((a, b) => a.out.km + a.back.km - b.out.km - b.back.km || a.totalPln - b.totalPln) : data.trips) : []
   const s = data?.straight
+  const watchTitle = `${venue?.name ?? 'Match'}, ${date ? day(`${date}T12:00:00`) : ''}`
   // the straight trip is shown on its own – not again among the alternatives
   const alt = s && s.back ? trips.filter(t => !(sameJ(t.out, s.out) && sameJ(t.back, s.back!))) : trips
 
@@ -274,7 +276,8 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
                     {!data.oneWay && s.back && !s.backStraight && <p className="small muted">Nothing flies straight back from {s.out.near.city} on these days – this is the cheapest way back.</p>}
                     {s.stay && <StayLine s={s.stay} back={s.back} travellers={travellers} />}
                   </>}
-                  stub={<><small className="stub-k">{data.oneWay || !s.back ? 'One way' : 'Return, total'}</small><b className="price-big">{pln(s.totalPln)}</b></>} />
+                  stub={<><small className="stub-k">{data.oneWay || !s.back ? 'One way' : 'Return, total'}</small><b className="price-big">{pln(s.totalPln)}</b>
+                    <WatchStar fares={[...s.out.legs, ...(s.back?.legs ?? [])]} title={watchTitle} /></>} />
               </ul>
             </section>
           )}
@@ -292,14 +295,15 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
                       <JourneyLegs j={t.back} icon={<Landing size={16} />} />
                       {t.stay && <StayLine s={t.stay} back={t.back} travellers={travellers} />}
                     </>}
-                    stub={<><small className="stub-k">Return, total</small><b className="price-big">{pln(t.totalPln)}</b></>} />
+                    stub={<><small className="stub-k">Return, total</small><b className="price-big">{pln(t.totalPln)}</b>
+                      <WatchStar fares={[...t.out.legs, ...t.back.legs]} title={watchTitle} /></>} />
                 ))}
               </ul>
             </section>
           )}
 
-          <JourneyList title="Getting there – landing in time" list={sortJ(data.there)} empty={data.pending > 0 ? 'Still checking…' : 'No flight lands in time – try a bigger radius, one change, or flying from the whole country.'} />
-          {!data.oneWay && <JourneyList title="Getting back – after the match" list={sortJ(data.back)} empty={data.pending > 0 ? 'Still checking…' : 'No flight back on the days you picked.'} />}
+          <JourneyList watch={`${watchTitle} – there`} title="Getting there – landing in time" list={sortJ(data.there)} empty={data.pending > 0 ? 'Still checking…' : 'No flight lands in time – try a bigger radius, one change, or flying from the whole country.'} />
+          {!data.oneWay && <JourneyList watch={`${watchTitle} – back`} title="Getting back – after the match" list={sortJ(data.back)} empty={data.pending > 0 ? 'Still checking…' : 'No flight back on the days you picked.'} />}
           {!data.changes && <p className="small muted">Showing direct flights. Tick “Also with one change” for connections at a hub on separate tickets.</p>}
         </>
       )}
@@ -333,7 +337,7 @@ function NearCard({ n, q }: { n: NearAirport; q: MatchQuery }) {
   )
 }
 
-function JourneyList({ title, list, empty }: { title: string; list: Journey[]; empty: string }) {
+function JourneyList({ title, list, empty, watch }: { title: string; list: Journey[]; empty: string; watch: string }) {
   return (
     <section aria-label={title}>
       <h2 className="section-title">{title}</h2>
@@ -342,7 +346,7 @@ function JourneyList({ title, list, empty }: { title: string; list: Journey[]; e
           {list.map(j => (
             <li key={j.legs.map(l => l.flightNumber ?? l.from.iata + l.departure).join()} className="fare-line">
               <div><JourneyLegs j={j} /></div>
-              <div className="fare-line-side"><b className="price">{pln(j.pln)}</b>{!j.direct && <small className="muted">2 tickets</small>}</div>
+              <div className="fare-line-side"><b className="price">{pln(j.pln)}</b>{!j.direct && <small className="muted">2 tickets</small>}<WatchStar fares={j.legs} title={watch} /></div>
             </li>
           ))}
         </ul>

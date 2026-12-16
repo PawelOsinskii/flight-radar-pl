@@ -55,6 +55,7 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapFlightEndpoints();
 app.MapMatchEndpoints();
+app.MapWatchEndpoints();
 app.MapFallbackToFile("index.html");
 app.Run();
 

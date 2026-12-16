@@ -8,6 +8,7 @@ import { MapView, type MapPoint } from './MapView'
 import { LegRow, Pass, PassRoute } from './Pass'
 import type { Airport, Fare, Origin, Trip, TripWindow } from './types'
 import { usePolling } from './usePolling'
+import { WatchStar } from './Watched'
 import { ShareButton, shareUrl } from './share'
 
 type Sort = 'cheap' | 'az' | 'long'
@@ -140,6 +141,7 @@ function TripCard({ t, onPrices }: { t: Trip; onPrices: (to: Airport) => void })
               <a className="btn primary" href={t.out.link} target="_blank" rel="noreferrer">Out: {short(t.out)} <External size={15} /></a>
               <a className="btn primary" href={t.back.link} target="_blank" rel="noreferrer">Back: {short(t.back)} <External size={15} /></a>
             </>}
+        <WatchStar fares={[t.out, t.back]} title={`${t.out.from.city || t.out.from.iata} ⇄ ${t.out.to.city || t.out.to.iata}`} />
         <button type="button" className="btn" onClick={() => onPrices(t.out.to)}><Calendar size={15} /> Price calendar</button>
       </>} />
   )
