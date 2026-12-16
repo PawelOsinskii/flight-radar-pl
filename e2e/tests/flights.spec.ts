@@ -1,27 +1,58 @@
 import { expect, test } from './setup'
 
-test('where from here: destinations from both Warsaw airports on the map and list, country filter, go to prices', async ({ page }) => {
+test('explore: destinations of both Warsaw airports A–Z, continent and country filters, map view, go to prices', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('Demo mode')).toBeVisible()
-  await expect(page.getByLabel('Flying from')).toHaveValue(/Warsaw/)
+  await expect(page.getByRole('combobox', { name: 'Flying from' })).toHaveValue(/Warsaw – all airports/)
   await expect(page.locator('.summary')).toContainText('direct from WAW + WMI')
+
+  const tiles = page.getByRole('list', { name: 'Destinations' }).locator('li')
+  const names = await tiles.locator('.tile-text b').allTextContents()
+  expect(names.length).toBeGreaterThan(50)
+  expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })))
+
+  // a whole continent, then a few countries
+  await page.getByRole('group', { name: 'Continents' }).getByRole('button', { name: /Africa/ }).click()
+  await expect(tiles.filter({ hasText: 'Barcelona' })).toHaveCount(0)
+  await page.getByRole('group', { name: 'Continents' }).getByRole('button', { name: /Africa/ }).click()
+  await page.getByRole('button', { name: /Countries/ }).click()
+  await page.getByRole('dialog', { name: 'Countries' }).getByLabel('Find a country').fill('spa')
+  await page.getByRole('dialog', { name: 'Countries' }).getByRole('checkbox').first().check()
+  await page.keyboard.press('Escape')
+  const bcn = tiles.filter({ hasText: 'Barcelona' })
+  await expect(bcn).toContainText('Ryanair')
+  await expect(bcn).toContainText('Wizz Air')
+  await expect(tiles.filter({ hasText: 'Dublin' })).toHaveCount(0)
+
+  await page.getByRole('group', { name: 'View' }).getByRole('button', { name: /Map/ }).click()
   await expect(page.locator('.map .leaflet-interactive').first()).toBeAttached()
+  await page.getByRole('group', { name: 'View' }).getByRole('button', { name: /List/ }).click()
 
-  await page.getByLabel('Country').selectOption('ES')
-  const bcn = page.locator('.dests li', { hasText: 'BCN' })
-  await expect(bcn).toContainText('Barcelona')
-  await expect(bcn).toContainText('Ryanair from WMI')
-  await expect(bcn).toContainText('Wizz Air from WAW')
-  await expect(page.locator('.dests li', { hasText: 'Dublin' })).toHaveCount(0)
-
-  await bcn.getByRole('button', { name: 'Prices →' }).click()
+  await bcn.getByRole('button', { name: 'Barcelona – prices' }).click()
   await expect(page.getByRole('tab', { name: /Route prices/ })).toHaveAttribute('aria-selected', 'true')
-  await expect(page.getByLabel('To')).toHaveValue(/Barcelona/)
+  await expect(page.getByRole('combobox', { name: 'To' })).toHaveValue(/Barcelona/)
 })
 
-test('on a chosen day: Ryanair at once, Wizz Air arrives in the background, price rating and link to the airline site', async ({ page }) => {
+test('airport picker: a city or one of its airports, typed search from 3 letters', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('tab', { name: /On a chosen day/ }).click()
+  const from = page.getByRole('combobox', { name: 'Flying from' })
+  await from.click()
+  await expect(page.getByRole('option').first()).toBeVisible()            // the list is there before typing
+  await from.fill('modl')
+  await page.getByRole('option', { name: /Warsaw Modlin/ }).click()
+  await expect(from).toHaveValue(/WMI/)
+  await expect(page.locator('.summary')).toContainText('direct from WMI')
+  await expect(page.locator('.summary')).not.toContainText('WAW')
+
+  await from.click()
+  await from.fill('war')
+  await page.getByRole('option', { name: /Warsaw – all airports/ }).click()
+  await expect(page.locator('.summary')).toContainText('WAW + WMI')
+})
+
+test('one day: Ryanair at once, Wizz Air arrives in the background, deal rating and link to the airline site', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('tab', { name: /One day/ }).click()
   await page.getByLabel('Departure date').fill('2027-01-16')
   await expect(page.locator('.summary')).toContainText('Saturday 16 January')
   await expect(page.getByRole('status')).toHaveCount(0, { timeout: 30_000 })   // background queue finished
@@ -34,7 +65,6 @@ test('on a chosen day: Ryanair at once, Wizz Air arrives in the background, pric
 
   const wizz = fares.filter({ hasText: 'Wizz Air' })
   await expect(wizz).toContainText('Barcelona')
-  await expect(wizz).toContainText('departures 06:20, 15:05')
   await expect(wizz).toContainText('PLN 469')
   await expect(wizz).toContainText('expensive')
   await expect(wizz.getByRole('link', { name: /wizzair\.com/ })).toHaveAttribute('href', 'https://www.wizzair.com/en-gb/booking/select-flight/WAW/BCN/2027-01-16/null/1/0/0/null')
@@ -43,23 +73,31 @@ test('on a chosen day: Ryanair at once, Wizz Air arrives in the background, pric
   await expect(fares.filter({ hasText: 'Barcelona' })).toHaveCount(0)
 })
 
-test('weekend: out Fri/Sat, back Sun/Mon – total price and a return link', async ({ page }) => {
+test('trip: a suggested weekend fills the dates, own dates can be typed, total price and a return link', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('tab', { name: /Weekend/ }).click()
-  await page.getByRole('button', { name: /15 Jan/ }).click()
+  await page.getByRole('tab', { name: /Trip/ }).click()
+  await page.getByRole('group', { name: 'Suggested weekends' }).getByRole('button', { name: /15 Jan/ }).click()
+  await expect(page.getByLabel('Outbound from')).toHaveValue('2027-01-15')
+  await expect(page.getByLabel('Return to')).toHaveValue('2027-01-18')
   await page.getByLabel('Time there at least').selectOption('6')
+
   const trips = page.getByRole('list', { name: 'Trips' }).locator('li')
   const bts = trips.filter({ hasText: 'Bratislava' })
   await expect(bts).toContainText('PLN 134')
-  await expect(bts).toContainText('return')
   await expect(bts.getByRole('link', { name: /Book return/ })).toHaveAttribute('href', /isReturn=true/)
-  await expect(trips.first()).toContainText('Bratislava')   // cheapest on top
+  await expect(trips.first()).toContainText('PLN 134')   // cheapest on top
+
+  // own dates: out only on Saturday – the Friday departures drop out
+  await page.getByLabel('Outbound from').fill('2027-01-16')
+  await expect(page.getByRole('group', { name: 'Suggested weekends' }).getByRole('button', { pressed: true })).toHaveCount(0)
+  await expect(page.locator('.summary')).toContainText('out Sat 16 Jan')
+  await expect(trips.filter({ hasText: 'Fri 15 Jan' })).toHaveCount(0)
 })
 
-test('route prices: month calendar both ways with the typical price and flights on a picked day', async ({ page }) => {
+test('route prices: month calendar both ways, flights on a picked day, and the nearest flight when a month is empty', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('tab', { name: /Route prices/ }).click()
-  await page.getByLabel('To').fill('barcel')
+  await page.getByRole('combobox', { name: 'To' }).fill('barcel')
   await page.getByRole('option', { name: /Barcelona/ }).first().click()
   await page.getByLabel('Month').selectOption('2027-01')
 
@@ -67,9 +105,17 @@ test('route prices: month calendar both ways with the typical price and flights 
   await expect(out.getByRole('gridcell')).toHaveCount(31)
   await expect(page.locator('.stats').first()).toContainText('typically')
   await out.getByRole('gridcell', { name: /16 January/ }).click()
-  await expect(page.locator('.card').first().locator('.fares li').first()).toContainText('Wizz Air')
-
+  await expect(page.locator('.fare-lines li').first()).toContainText('Wizz Air')
   await expect(page.getByRole('grid', { name: /Barcelona.*→ Warsaw/ })).toBeVisible()
+
+  // Lisbon in February: no flights, but Ryanair's first one is shown with a jump to its month
+  await page.getByRole('combobox', { name: 'To' }).fill('lisb')
+  await page.getByRole('option', { name: /Lisbon/ }).first().click()
+  await page.getByLabel('Month').selectOption('2027-02')
+  await expect(page.locator('.next-flight').first()).toContainText('Nearest flight: Sunday 28 March 2027')
+  await page.getByRole('button', { name: /Show March 2027/ }).first().click()
+  await expect(page.getByLabel('Month')).toHaveValue('2027-03')
+
   await page.getByRole('button', { name: /swap/ }).click()
-  await expect(page.getByLabel('Flying from')).toHaveValue(/Barcelona/)
+  await expect(page.getByRole('combobox', { name: 'Flying from' })).toHaveValue(/Lisbon/)
 })

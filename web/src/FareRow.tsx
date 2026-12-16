@@ -1,10 +1,11 @@
-import { ago, country, flag, time } from './format'
-import { RatingChip } from './RatingChip'
+import { ago, country, dealPercent, pln, time, verdictLabel } from './format'
+import { Flag } from './Flag'
+import { Arrow, Calendar, Clock, External } from './icons'
 import type { Fare } from './types'
 
-export const linkLabel = (f: Fare) =>
-  f.airline === 'W6' || f.airline === 'W4' || f.airline === 'W9' ? 'Book on wizzair.com ↗'
-    : ['FR', 'RK', 'AL', 'OE'].includes(f.airline) ? 'Book on ryanair.com ↗' : 'Check on Google Flights ↗'
+const isWizz = (a: string) => ['W6', 'W4', 'W9'].includes(a)
+const isRyanair = (a: string) => ['FR', 'RK', 'AL', 'OE'].includes(a)
+export const linkLabel = (f: Fare) => (isWizz(f.airline) ? 'Book on wizzair.com' : isRyanair(f.airline) ? 'Book on ryanair.com' : 'Check on Google Flights')
 
 export function Times({ f }: { f: Fare }) {
   if (f.times && f.times.length > 0)
@@ -12,24 +13,62 @@ export function Times({ f }: { f: Fare }) {
   return <span>{f.from.iata} {time(f.departure)} → {f.to.iata} {time(f.arrival)}{f.flightNumber ? ` · ${f.flightNumber}` : ''}</span>
 }
 
-/** One flight: where, when, airline, price with rating and a link to the prefilled search on the airline's site. */
-export function FareRow({ f, onPrices, showPlace = true }: { f: Fare; onPrices?: () => void; showPlace?: boolean }) {
+export function Airline({ f }: { f: Fare }) {
+  return <span className="airline"><i style={{ background: f.color }} />{f.airlineName}</span>
+}
+
+export function Source({ f }: { f: Fare }) {
+  return f.source === 'Travelpayouts'
+    ? <span className="muted" title="The cheapest price seen in Aviasales searches – it may have changed since.">seen on Aviasales {ago(f.fetchedAtUtc)}</span>
+    : <span className="muted">live price, {ago(f.fetchedAtUtc)}</span>
+}
+
+/** "−32% vs typical" – the deal badge, coloured by the verdict. */
+export function DealBadge({ price, rating }: { price: number | null; rating: Fare['rating'] }) {
+  const pct = dealPercent(price, rating.median)
+  const hint = rating.verdict === 'Unknown'
+    ? `Not enough prices in this route's history yet (${rating.count}) – the rating appears after more searches.`
+    : `Cheaper than ${rating.cheaperThan}% of ${rating.count} prices on this route (±30 days). Typically ${pln(rating.median)}, usually ${pln(rating.p25)}–${pln(rating.p75)}.`
+  const text = rating.verdict === 'Unknown' ? verdictLabel.Unknown
+    : pct != null && Math.abs(pct) >= 5 ? `${pct > 0 ? '−' : '+'}${Math.abs(pct)}% vs typical · ${verdictLabel[rating.verdict]}` : verdictLabel[rating.verdict]
+  return <span className={`deal ${rating.verdict.toLowerCase()}`} title={hint}>{text}</span>
+}
+
+/** One flight as a deal card: destination, big price with the deal badge, when, airline and where to book. */
+export function DealCard({ f, onPrices }: { f: Fare; onPrices?: () => void }) {
   return (
-    <li className="fare">
-      <div className="fare-main">
-        {showPlace && <b>{flag(f.to.country)} {f.to.city || f.to.name} <small>{country(f.to.country)}</small></b>}
-        <div className="small"><Times f={f} /></div>
-        <div className="small">
-          <span className="badge" style={{ borderColor: f.color }}>{f.airlineName}</span>
-          <span className="muted"> {f.source === 'Travelpayouts'
-            ? <span title="The cheapest price seen in Aviasales searches – it may have changed since.">seen on Aviasales, {ago(f.fetchedAtUtc)}</span>
-            : <>price from {ago(f.fetchedAtUtc)}</>}{f.currency !== 'PLN' ? ` · ${f.price} ${f.currency}` : ''}</span>
+    <li className={`deal-card ${f.rating.verdict.toLowerCase()}`}>
+      <div className="deal-top">
+        <Flag code={f.to.country} big />
+        <div>
+          <h3>{f.to.city || f.to.name}</h3>
+          <small className="muted">{country(f.to.country)}</small>
         </div>
+        <div className="price-big">{pln(f.pln)}</div>
       </div>
-      <div className="fare-side">
-        <RatingChip price={f.pln} rating={f.rating} />
-        <a href={f.link} target="_blank" rel="noreferrer">{linkLabel(f)}</a>
-        {onPrices && <button type="button" className="link" onClick={onPrices}>Price calendar →</button>}
+      <DealBadge price={f.pln} rating={f.rating} />
+      <div className="small line"><Clock size={15} /> <Times f={f} /></div>
+      <div className="small line"><Airline f={f} /> · <Source f={f} />{f.currency !== 'PLN' ? <span className="muted"> · {f.price} {f.currency}</span> : null}</div>
+      <div className="deal-actions">
+        <a className="btn primary" href={f.link} target="_blank" rel="noreferrer">{linkLabel(f)} <External size={15} /></a>
+        {onPrices && <button type="button" className="btn" onClick={onPrices}><Calendar size={15} /> Price calendar</button>}
+      </div>
+    </li>
+  )
+}
+
+/** A compact flight line (under a calendar day). */
+export function FareLine({ f }: { f: Fare }) {
+  return (
+    <li className="fare-line">
+      <div>
+        <div><Times f={f} /></div>
+        <div className="small"><Airline f={f} /> · <Source f={f} /></div>
+      </div>
+      <div className="fare-line-side">
+        <b className="price">{pln(f.pln)}</b>
+        <DealBadge price={f.pln} rating={f.rating} />
+        <a href={f.link} target="_blank" rel="noreferrer">{linkLabel(f)} <Arrow size={14} /></a>
       </div>
     </li>
   )

@@ -42,13 +42,17 @@ public class TravelpayoutsTests
         using var f = new ApiFactory();
         var month = await Json(f.CreateClient(), "/api/month?from=WAW&to=LIS&month=2027-01");
         var outbound = month.GetProperty("outbound").EnumerateArray().ToList();
-        Assert.Equal(16, outbound.Count);                                   // TAP 15 + LOT 1; Ryanair/Wizz come from their own sites
+        Assert.Equal(25, outbound.Count);                                   // TAP 15 + LOT 1 + 9 Wizz Air stand-ins; Ryanair always live
+        var wizz = outbound.Where(x => x.GetProperty("airline").GetString() == "W6").ToList();
+        Assert.Equal(9, wizz.Count);                                        // no live Wizz Air prices on this route in the saved data
+        Assert.All(wizz, x => Assert.Equal("Travelpayouts", x.GetProperty("source").GetString()));
+        Assert.DoesNotContain(outbound, x => x.GetProperty("airline").GetString() == "FR");
         var tap = outbound.Where(x => x.GetProperty("airline").GetString() == "TP").MinBy(x => x.GetProperty("pln").GetDecimal());
         Assert.Equal(437m, tap.GetProperty("pln").GetDecimal());
         Assert.Equal("TAP Air Portugal", tap.GetProperty("airlineName").GetString());
         Assert.Equal("Travelpayouts", tap.GetProperty("source").GetString());
         Assert.StartsWith("https://www.google.com/travel/flights?hl=en", tap.GetProperty("link").GetString());
-        Assert.Equal(16, month.GetProperty("inbound").GetArrayLength());     // TAP 10 + LOT 6
+        Assert.Equal(28, month.GetProperty("inbound").GetArrayLength());     // TAP 10 + LOT 6 + Wizz Air 12
         // the token is sent in a header – never in the address
         Assert.DoesNotContain(f.Web.Calls, c => c.Contains("token", StringComparison.OrdinalIgnoreCase));
     }

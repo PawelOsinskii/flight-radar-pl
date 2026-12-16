@@ -7,6 +7,12 @@ export type MapPoint = { airport: Airport; color: string; label?: string; title:
 
 const valid = (a: Airport) => !(a.lat === 0 && a.lon === 0)
 
+function km(a: Airport, [lat, lon]: [number, number]) {
+  const r = Math.PI / 180
+  const h = Math.sin((lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(lat * r) * Math.sin((lon - a.lon) * r / 2) ** 2
+  return 12742 * Math.asin(Math.sqrt(h))
+}
+
 /** Gently curved arc between airports, so lines to nearby cities don't merge into one. */
 function arc(a: Airport, b: Airport): L.LatLngExpression[] {
   const [x1, y1, x2, y2] = [a.lon, a.lat, b.lon, b.lat]
@@ -24,7 +30,7 @@ function arc(a: Airport, b: Airport): L.LatLngExpression[] {
 }
 
 /** OpenStreetMap map: origin airport, destinations with arcs in airline colours, optionally a price on the pin. */
-export function MapView({ origins, points, height = 420 }: { origins: Airport[]; points: MapPoint[]; height?: number }) {
+export function MapView({ origins, points, height = 460 }: { origins: Airport[]; points: MapPoint[]; height?: number }) {
   const el = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const layer = useRef<L.LayerGroup | null>(null)
@@ -61,7 +67,11 @@ export function MapView({ origins, points, height = 420 }: { origins: Airport[];
     for (const a of start)
       L.circleMarker([a.lat, a.lon], { radius: 8, color: '#fff', weight: 2, fillColor: '#111827', fillOpacity: 1 })
         .bindTooltip(`${a.city} – ${a.name} (${a.iata})`).addTo(g)
-    if (bounds.length > 1) m.fitBounds(L.latLngBounds(bounds), { padding: [30, 30], maxZoom: 7 })
+    // far destinations (Bangkok, New York) would zoom the map out to the whole world – fit to the nearer ones when there are enough
+    const near = start[0] ? bounds.filter(b => km(start[0], b as [number, number]) < 3200) : bounds
+    const fit = near.length >= 4 ? near : bounds
+    m.invalidateSize()   // the map may have been created before its box got its final size
+    if (fit.length > 1) m.fitBounds(L.latLngBounds(fit), { padding: [30, 30], maxZoom: 7 })
     else if (bounds.length === 1) m.setView(bounds[0], 6)
   }, [origins, points])
 

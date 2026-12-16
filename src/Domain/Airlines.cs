@@ -32,6 +32,7 @@ public static class Airlines
         new AirlineInfo("V7", "Volotea", "#5B2A86"), new AirlineInfo("X3", "TUI fly", "#D40E14"),
         new AirlineInfo("DE", "Condor", "#FDB913"), new AirlineInfo("EK", "Emirates", "#D71921"),
         new AirlineInfo("FZ", "flydubai", "#1B3E6F"), new AirlineInfo("J2", "Azerbaijan Airlines", "#00B5E2"),
+        new AirlineInfo("3Z", "Smartwings Poland", "#0067B1"), new AirlineInfo("QS", "Smartwings", "#0067B1"),
     }.ToDictionary(a => a.Code, StringComparer.OrdinalIgnoreCase);
 
     public static AirlineInfo Info(string code) => Known.GetValueOrDefault(code) ?? new AirlineInfo(code.ToUpperInvariant(), code.ToUpperInvariant(), "#6B7280");

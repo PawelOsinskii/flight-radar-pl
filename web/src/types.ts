@@ -1,4 +1,6 @@
-export type Airport = { iata: string; name: string; city: string; country: string; lat: number; lon: number }
+export type Airport = { iata: string; name: string; city: string; country: string; lat: number; lon: number; cityKey: string }
+/** Where you fly from: a whole city (all its airports) or only one airport. */
+export type Origin = { airport: Airport; only: boolean }
 export type AirlineRoute = { code: string; name: string; color: string; from: string; since: string | null }
 export type Destination = { airport: Airport; km: number; airlines: AirlineRoute[] }
 export type RoutesResult = { airports: Airport[]; destinations: Destination[]; notes: string[] }
@@ -14,7 +16,10 @@ export type Stats = { count: number; min: number; p25: number; median: number; p
 export type MonthResult = {
   from: Airport; to: Airport; month: string; outbound: Fare[]; inbound: Fare[]
   outboundStats: Stats | null; inboundStats: Stats | null; pending: number; notes: string[]
+  /** false – no airline we check flies this route directly; nextOutbound / nextInbound – the nearest flight when the month is empty */
+  routeKnown: boolean; nextOutbound: string | null; nextInbound: string | null
 }
-export type WeekendWindow = { friday: string; saturday: string; sunday: string; monday: string }
+/** Trip dates: out between outFrom and outTo, back between backFrom and backTo. */
+export type TripWindow = { outFrom: string; outTo: string; backFrom: string; backTo: string }
 export type Trip = { out: Fare; back: Fare; totalPln: number; hoursThere: number; returnLink: string }
-export type WeekendResult = { weekend: WeekendWindow; airports: Airport[]; trips: Trip[]; pending: number; notes: string[] }
+export type TripResult = { window: TripWindow; airports: Airport[]; trips: Trip[]; pending: number; notes: string[] }

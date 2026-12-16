@@ -6,6 +6,38 @@ public record WeekendWindow(DateOnly Friday)
     public DateOnly Saturday => Friday.AddDays(1);
     public DateOnly Sunday => Friday.AddDays(2);
     public DateOnly Monday => Friday.AddDays(3);
+    public TripWindow Trip => new(Friday, Saturday, Sunday, Monday);
+}
+
+/// <summary>Any trip: out on a day between OutFrom and OutTo, back on a day between BackFrom and BackTo.</summary>
+public record TripWindow(DateOnly OutFrom, DateOnly OutTo, DateOnly BackFrom, DateOnly BackTo)
+{
+    public const int MaxWindowDays = 7;
+    public const int MaxTripDays = 31;
+
+    public bool IsOut(DateOnly d) => d >= OutFrom && d <= OutTo;
+    public bool IsBack(DateOnly d) => d >= BackFrom && d <= BackTo;
+
+    /// <summary>The first day of every month the trip touches (Wizz Air prices come per month).</summary>
+    public IReadOnlyList<DateOnly> Months()
+    {
+        var res = new List<DateOnly>();
+        for (var m = new DateOnly(OutFrom.Year, OutFrom.Month, 1); m <= BackTo; m = m.AddMonths(1)) res.Add(m);
+        return res;
+    }
+
+    /// <summary>Why the window can't be searched, or null when it is fine.</summary>
+    public string? Problem(DateOnly today)
+    {
+        if (OutTo < OutFrom || BackTo < BackFrom) return "The end of a date range is before its start.";
+        if (OutTo < today) return "Those dates have passed – pick today or later.";
+        if (BackFrom < OutFrom) return "The return can't be before the outbound flight.";
+        if (OutTo.DayNumber - OutFrom.DayNumber >= MaxWindowDays || BackTo.DayNumber - BackFrom.DayNumber >= MaxWindowDays)
+            return $"Pick at most {MaxWindowDays} days for the outbound and for the return.";
+        if (BackTo.DayNumber - OutFrom.DayNumber > MaxTripDays) return $"A trip can be at most {MaxTripDays} days long.";
+        if (OutFrom > today.AddDays(365)) return "Airlines sell flights at most a year ahead.";
+        return null;
+    }
 }
 
 /// <summary>A round trip; the airlines may differ (out with Ryanair, back with Wizz Air).</summary>

@@ -1,69 +1,93 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AirportPicker } from './AirportPicker'
+import { AirportPicker, originText } from './AirportPicker'
 import { api } from './api'
 import { setToday } from './format'
 import { DayView } from './DayView'
+import { Calendar, Chart, Globe, Plane, Suitcase } from './icons'
 import { RoutesView } from './RoutesView'
 import { RouteView } from './RouteView'
-import type { Airport } from './types'
-import { WeekendView } from './WeekendView'
+import { TripView } from './TripView'
+import type { Airport, Origin } from './types'
 
-type Tab = 'routes' | 'day' | 'weekend' | 'route'
-const TABS: [Tab, string][] = [['routes', '🗺️ Where from here'], ['day', '📅 On a chosen day'], ['weekend', '🏖️ Weekend'], ['route', '🔎 Route prices']]
+type Tab = 'routes' | 'day' | 'trip' | 'route'
+const TABS: { id: Tab; icon: React.ReactNode; title: string; text: string }[] = [
+  { id: 'routes', icon: <Globe size={26} />, title: 'Explore', text: 'Where can I fly direct?' },
+  { id: 'day', icon: <Calendar size={26} />, title: 'One day', text: 'Every flight on a date' },
+  { id: 'trip', icon: <Suitcase size={26} />, title: 'Trip', text: 'There and back, any dates' },
+  { id: 'route', icon: <Chart size={26} />, title: 'Route prices', text: 'A month of prices' },
+]
+
+const saved = (): { code: string; only: boolean } => {
+  try { return JSON.parse(localStorage.getItem('origin2') ?? '') } catch { return { code: localStorage.getItem('origin') ?? 'WAW', only: false } }
+}
 
 export default function App() {
-  const [origin, setOriginState] = useState<Airport | null>(null)
+  const [origin, setOriginState] = useState<Origin | null>(null)
   const [cityAirports, setCityAirports] = useState<Airport[]>([])
   const [dest, setDest] = useState<Airport | null>(null)
   const [tab, setTab] = useState<Tab>('routes')
   const [error, setError] = useState('')
-
-  const setOrigin = useCallback((a: Airport) => {
-    setOriginState(a)
-    localStorage.setItem('origin', a.iata)
-    api.airport(a.iata).then(i => setCityAirports(i.cityAirports)).catch(() => setCityAirports([a]))
-  }, [])
-
   const [ready, setReady] = useState(false)
   const [demo, setDemo] = useState(false)
 
-  useEffect(() => {
-    api.health().then(h => { setToday(h.today); setDemo(h.demo) }).catch(() => {}).finally(() => setReady(true))
-    api.airport(localStorage.getItem('origin') ?? 'WAW')
-      .catch(() => api.airport('WAW'))
-      .then(i => { setOriginState(i.airport); setCityAirports(i.cityAirports) })
-      .catch(e => setError(e.message))
+  const load = useCallback((code: string, only: boolean) =>
+    api.airport(code).then(i => { setOriginState({ airport: i.airport, only }); setCityAirports(i.cityAirports) }), [])
+
+  const setOrigin = useCallback((o: Origin) => {
+    setOriginState(o)
+    localStorage.setItem('origin2', JSON.stringify({ code: o.airport.iata, only: o.only }))
+    api.airport(o.airport.iata).then(i => setCityAirports(i.cityAirports)).catch(() => setCityAirports([o.airport]))
   }, [])
 
-  const showPrices = useCallback((to: Airport) => { setDest(to); setTab('route'); window.scrollTo({ top: 0 }) }, [])
+  useEffect(() => {
+    api.health().then(h => { setToday(h.today); setDemo(h.demo) }).catch(() => {}).finally(() => setReady(true))
+    const s = saved()
+    load(s.code, s.only).catch(() => load('WAW', false)).catch(e => setError(e.message))
+  }, [load])
+
+  const showPrices = useCallback((to: Airport) => { setDest(to); setTab('route'); window.scrollTo({ top: 0, behavior: 'smooth' }) }, [])
+  const airports = origin?.only ? [origin.airport] : cityAirports
 
   return (
-    <div className="app">
-      <header>
-        <h1>✈️ Flight Radar</h1>
-        <div className="origin">
-          <AirportPicker label="Flying from" value={origin} onChange={setOrigin} />
-          {cityAirports.length > 1 && <small>All city airports together: {cityAirports.map(a => `${a.name} (${a.iata})`).join(', ')}</small>}
+    <div className="page">
+      <header className="hero">
+        <div className="hero-inner">
+          <div className="brand">
+            <span className="logo"><Plane size={28} /></span>
+            <div>
+              <h1>Flight Radar</h1>
+              <p>Cheap direct flights – and whether the price is really a deal</p>
+            </div>
+          </div>
+          <div className="origin">
+            <AirportPicker label="Flying from" value={origin} text={originText(origin, cityAirports)} onChange={setOrigin} />
+            {airports.length > 1 && <small>Together: {airports.map(a => `${a.name} (${a.iata})`).join(' + ')}</small>}
+          </div>
+          <nav className="modes" role="tablist" aria-label="What to search">
+            {TABS.map(t => (
+              <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className="mode" onClick={() => setTab(t.id)}>
+                {t.icon}
+                <span><b>{t.title}</b><small>{t.text}</small></span>
+              </button>
+            ))}
+          </nav>
         </div>
       </header>
-      <nav className="tabs" role="tablist">
-        {TABS.map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>{label}</button>
-        ))}
-      </nav>
-      {error && <p className="error">{error}</p>}
-      {demo && <p className="note">Demo mode: saved prices for January 2027 (most data from Warsaw: 16 Jan, the weekend of 15–18 Jan, the Barcelona route).</p>}
-      {origin && ready && (
-        <main>
-          {tab === 'routes' && <RoutesView origin={origin} onPrices={showPrices} />}
-          {tab === 'day' && <DayView origin={origin} onPrices={showPrices} />}
-          {tab === 'weekend' && <WeekendView origin={origin} onPrices={showPrices} />}
-          {tab === 'route' && <RouteView origin={origin} dest={dest} setDest={setDest} setOrigin={setOrigin} />}
-        </main>
-      )}
+      <main className="content">
+        {error && <p className="error">{error}</p>}
+        {demo && <p className="note">Demo mode: saved prices for January 2027 (most data from Warsaw: 16 Jan, the weekend of 15–18 Jan, the Barcelona and Lisbon routes).</p>}
+        {origin && ready && (
+          <>
+            {tab === 'routes' && <RoutesView origin={origin} onPrices={showPrices} />}
+            {tab === 'day' && <DayView origin={origin} onPrices={showPrices} />}
+            {tab === 'trip' && <TripView origin={origin} onPrices={showPrices} />}
+            {tab === 'route' && <RouteView origin={origin} dest={dest} setDest={setDest} setOrigin={setOrigin} />}
+          </>
+        )}
+      </main>
       <footer>
-        Prices live from Ryanair and Wizz Air, other airlines from recent Aviasales searches (Travelpayouts); you always book on the airline's site. Price ratings come from the history saved on this computer.
-        · <a href="https://github.com/PawelOsinskii/flight-radar-pl">source on GitHub</a>
+        Live prices from Ryanair and Wizz Air, other airlines from recent Aviasales searches (Travelpayouts) – you always book on the airline's site.
+        Price ratings come from the history saved on this computer. · <a href="https://github.com/PawelOsinskii/flight-radar-pl">Source on GitHub</a>
       </footer>
     </div>
   )

@@ -47,6 +47,15 @@ public static class RyanairJson
     }
 
     /// <summary>/farfnd/v4/oneWayFares/{from}/{to}/cheapestPerDay – a price for every day of the month (sold-out days skipped).</summary>
+    /// <summary>availabilities: every day with a flight on the route (["2027-03-28", …]).</summary>
+    public static List<DateOnly> Dates(string json)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != System.Text.Json.JsonValueKind.Array) return [];
+        return doc.RootElement.EnumerateArray().Select(e => e.GetString()).Where(s => s is { Length: >= 10 })
+            .Select(s => DateOnly.ParseExact(s![..10], "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)).Order().ToList();
+    }
+
     public static List<Fare> PerDay(string json, string from, string to, DateTimeOffset fetchedAt)
     {
         using var doc = JsonDocument.Parse(json);

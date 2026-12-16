@@ -35,6 +35,11 @@ public sealed class DemoWeb(string dir) : IWeb
             return Ok($$"""<html><script>window.cfg={apiUrl:"https://be.wizzair.com/{{v}}/Api"}</script></html>""");
         }
         if (url.Contains("/Api/asset/map")) return Ok(Read("wizz-map.json"));
+        if (url.Contains("/oneWayFares/WMI/LIS/availabilities")) return Ok("""["2027-03-28","2027-03-30"]""");
+        if (url.Contains("/oneWayFares/LIS/WMI/availabilities")) return Ok("""["2027-03-29"]""");
+        if (url.Contains("/availabilities")) return Ok("[]");
+        if (url.Contains("/Api/search/flightDates?departureStation=WAW&arrivalStation=FCO")) return Ok("""{"flightDates":["2027-03-02T00:00:00"]}""");
+        if (url.Contains("/Api/search/flightDates")) return Ok("""{"flightDates":[]}""");
         if (url.Contains("api.travelpayouts.com/v1/prices/direct?origin=WAW&")) return Ok(Read("tp-direct-waw.json"));
         if (url.Contains("api.travelpayouts.com/v1/prices/direct")) return Ok("""{"success":true,"data":{}}""");
         if (url.Contains("prices_for_dates?origin=WAW&destination=LIS&departure_at=2027-01&")) return Ok(Read("tp-waw-lis.json"));

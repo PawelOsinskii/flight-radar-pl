@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react'
 import { AirportPicker } from './AirportPicker'
 import { api } from './api'
 import { isoDate, longDay, monthName, place, pln, today } from './format'
-import { FareRow } from './FareRow'
-import type { Airport, Fare, Stats } from './types'
+import { FareLine } from './FareRow'
+import { Arrow, Calendar as CalIcon, Landing, Plane, Swap, TakeOff } from './icons'
+import type { Airport, Fare, Origin, Stats } from './types'
 import { usePolling } from './usePolling'
 
 function months() {
@@ -12,39 +13,54 @@ function months() {
 }
 
 /** A month-long price calendar for a route in both directions, each day rated against the typical price. */
-export function RouteView({ origin, dest, setDest, setOrigin }: {
-  origin: Airport; dest: Airport | null; setDest: (a: Airport) => void; setOrigin: (a: Airport) => void
+export function RouteView({ origin: from, dest, setDest, setOrigin }: {
+  origin: Origin; dest: Airport | null; setDest: (a: Airport) => void; setOrigin: (o: Origin) => void
 }) {
+  const origin = from.airport
   const [month, setMonth] = useState(months()[0])
   const { data, error, loading } = usePolling(dest ? `${origin.iata}:${dest.iata}:${month}` : null,
     () => api.month(origin.iata, dest!.iata, month))
 
   return (
     <>
-      <div className="filters">
-        <AirportPicker label="To" value={dest} onChange={setDest} placeholder="e.g. Barcelona, LIS" />
-        <label>Month
+      <div className="search-row">
+        <AirportPicker label="To" value={dest ? { airport: dest, only: false } : null} onChange={o => setDest(o.airport)} placeholder="e.g. Barcelona, LIS" cities={false} />
+        <label className="field"><span><CalIcon size={16} /> Month</span>
           <select value={month} onChange={e => setMonth(e.target.value)} aria-label="Month">
             {months().map(m => <option key={m} value={m}>{monthName(m)}</option>)}
           </select>
         </label>
-        {dest && <button type="button" onClick={() => { const o = origin; setOrigin(dest); setDest(o) }} title="Swap direction">⇄ swap</button>}
+        {dest && <button type="button" className="btn swap" onClick={() => { const o = origin; setOrigin({ airport: dest, only: false }); setDest(o) }} title="Swap direction"><Swap size={16} /> swap</button>}
       </div>
-      {!dest && <p className="muted">Pick where you want to fly – or click a destination on the map in "Where from here".</p>}
+      {!dest && <p className="muted">Pick where you want to fly – or click a destination in Explore.</p>}
       {error && <p className="error">{error}</p>}
-      {loading && <p className="muted">Checking prices for {monthName(month)}…</p>}
+      {loading && <p className="loading">Checking prices for {monthName(month)}…</p>}
       {data && dest && (
         <>
-          {data.notes.map(n => <p key={n} className="note">⚠️ {n}</p>)}
-          <Calendar title={`🛫 ${place(origin)} → ${place(dest)}`} month={month} fares={data.outbound} stats={data.outboundStats} />
-          <Calendar title={`🛬 ${place(dest)} → ${place(origin)}`} month={month} fares={data.inbound} stats={data.inboundStats} />
+          {data.notes.filter(n => data.routeKnown || !n.startsWith('No airline we check')).map(n => <p key={n} className="note">⚠️ {n}</p>)}
+          {data.routeKnown ? (
+            <>
+              <Calendar icon={<TakeOff />} title={`${place(origin)} → ${place(dest)}`} month={month} fares={data.outbound} stats={data.outboundStats}
+                next={data.nextOutbound} onMonth={setMonth} />
+              <Calendar icon={<Landing />} title={`${place(dest)} → ${place(origin)}`} month={month} fares={data.inbound} stats={data.inboundStats}
+                next={data.nextInbound} onMonth={setMonth} />
+            </>
+          ) : (
+            <section className="card empty-route">
+              <h2 className="with-icon"><Plane /> No direct flights between {origin.city} and {dest.city}</h2>
+              <p className="muted">None of the airlines we check (Ryanair, Wizz Air and others seen on Aviasales) flies this route directly.
+                See <b>Explore</b> for every place you can reach directly from {origin.city}.</p>
+            </section>
+          )}
         </>
       )}
     </>
   )
 }
 
-function Calendar({ title, month, fares, stats }: { title: string; month: string; fares: Fare[]; stats: Stats | null }) {
+function Calendar({ icon, title, month, fares, stats, next, onMonth }: {
+  icon: React.ReactNode; title: string; month: string; fares: Fare[]; stats: Stats | null; next: string | null; onMonth: (m: string) => void
+}) {
   const [picked, setPicked] = useState<string | null>(null)
   const byDay = useMemo(() => {
     const m = new Map<string, Fare[]>()
@@ -61,10 +77,14 @@ function Calendar({ title, month, fares, stats }: { title: string; month: string
 
   return (
     <section className="card">
-      <h2>{title}</h2>
+      <h2 className="with-icon">{icon} {title}</h2>
       {stats
         ? <p className="small stats">Cheapest <b className="great-text">{pln(stats.min)}</b> · typically <b>{pln(stats.median)}</b> (usually {pln(stats.p25)}–{pln(stats.p75)}) · most expensive {pln(stats.max)} <span className="muted">– from {stats.count} prices this month</span></p>
-        : <p className="muted">No direct Ryanair or Wizz Air flights this month.</p>}
+        : next
+          ? <p className="next-flight">No flights this month. <b>Nearest flight: {longDay(next)} {next.slice(0, 4)}</b>
+              {next.slice(0, 7) !== month && months().includes(next.slice(0, 7)) &&
+                <button type="button" className="btn" onClick={() => onMonth(next.slice(0, 7))}>Show {monthName(next.slice(0, 7))} <Arrow size={14} /></button>}</p>
+          : <p className="muted">No flights this month, and none found in the next 12 months.</p>}
       <div className="calendar" role="grid" aria-label={title}>
         {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <div key={d} className="dow">{d}</div>)}
         {cells.map((d, i) => {
@@ -85,7 +105,7 @@ function Calendar({ title, month, fares, stats }: { title: string; month: string
       {picked && byDay.get(picked) && (
         <>
           <h3>{longDay(picked)}</h3>
-          <ul className="fares">{byDay.get(picked)!.map(f => <FareRow key={f.airline + f.from.iata + f.departure} f={f} showPlace={false} />)}</ul>
+          <ul className="fare-lines">{byDay.get(picked)!.map(f => <FareLine key={f.airline + f.from.iata + f.departure} f={f} />)}</ul>
         </>
       )}
     </section>

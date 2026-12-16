@@ -1,4 +1,4 @@
-import type { Airport, DayResult, MonthResult, RoutesResult, WeekendResult, WeekendWindow } from './types'
+import type { Airport, DayResult, MonthResult, Origin, RoutesResult, TripResult, TripWindow } from './types'
 
 async function get<T>(url: string): Promise<T> {
   const r = await fetch(url)
@@ -9,13 +9,19 @@ async function get<T>(url: string): Promise<T> {
   return r.json()
 }
 
+const scope = (o: Origin) => (o.only ? '&only=true' : '')
+let listed: Promise<Airport[]> | null = null
+
 export const api = {
   health: () => get<{ ok: boolean; today: string; demo: boolean }>('/api/health'),
   search: (q: string) => get<Airport[]>(`/api/airports?q=${encodeURIComponent(q)}`),
+  /** The airline airports for the picker – loaded once. */
+  listed: () => (listed ??= get<Airport[]>('/api/airports/list').catch(e => { listed = null; throw e })),
   airport: (code: string) => get<{ airport: Airport; cityAirports: Airport[] }>(`/api/airports/${code}`),
-  routes: (code: string) => get<RoutesResult>(`/api/routes/${code}`),
-  day: (code: string, date: string) => get<DayResult>(`/api/day/${code}?date=${date}`),
+  routes: (o: Origin) => get<RoutesResult>(`/api/routes/${o.airport.iata}?x=1${scope(o)}`),
+  day: (o: Origin, date: string) => get<DayResult>(`/api/day/${o.airport.iata}?date=${date}${scope(o)}`),
   month: (from: string, to: string, month: string) => get<MonthResult>(`/api/month?from=${from}&to=${to}&month=${month}`),
-  weekends: () => get<WeekendWindow[]>('/api/weekends'),
-  weekend: (code: string, friday: string, minHours: number) => get<WeekendResult>(`/api/weekend/${code}?friday=${friday}&minHours=${minHours}`),
+  weekends: () => get<TripWindow[]>('/api/weekends'),
+  trip: (o: Origin, w: TripWindow, minHours: number) =>
+    get<TripResult>(`/api/trip/${o.airport.iata}?outFrom=${w.outFrom}&outTo=${w.outTo}&backFrom=${w.backFrom}&backTo=${w.backTo}&minHours=${minHours}${scope(o)}`),
 }

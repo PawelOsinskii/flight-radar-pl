@@ -110,12 +110,20 @@ public sealed class Ryanair(CacheStore cache, IWeb web, PriceLog log, Notes note
         return await Fares(hit, h => RyanairJson.PerDay(h.Body, from, to, At(h)));
     }
 
-    /// <summary>The cheapest out (Fri–Sat) and back (Sun–Mon) pair to every destination.</summary>
-    public async Task<List<(Fare Out, Fare Back)>> Weekend(string airport, WeekendWindow w)
+    /// <summary>Days with a flight on the route – one request, the same list ryanair.com uses to grey out its calendar.</summary>
+    public async Task<List<DateOnly>> Dates(string from, string to)
     {
-        var hit = await Load($"fr:weekend:{airport}:{D(w.Friday)}", TimeSpan.FromHours(3),
-            $"{Farfnd}/roundTripFares?departureAirportIataCode={airport}&outboundDepartureDateFrom={D(w.Friday)}&outboundDepartureDateTo={D(w.Saturday)}" +
-            $"&inboundDepartureDateFrom={D(w.Sunday)}&inboundDepartureDateTo={D(w.Monday)}&currency=PLN&market=pl-pl");
+        var hit = await Load($"fr:dates:{from}:{to}", TimeSpan.FromHours(24),
+            $"https://www.ryanair.com/api/farfnd/v4/oneWayFares/{from}/{to}/availabilities", quietWhenMissing: true);
+        return hit is null ? [] : RyanairJson.Dates(hit.Body);
+    }
+
+    /// <summary>The cheapest out-and-back pair to every destination for the trip window (one request, as ryanair.com does).</summary>
+    public async Task<List<(Fare Out, Fare Back)>> Trip(string airport, TripWindow w)
+    {
+        var hit = await Load($"fr:trip:{airport}:{D(w.OutFrom)}:{D(w.OutTo)}:{D(w.BackFrom)}:{D(w.BackTo)}", TimeSpan.FromHours(3),
+            $"{Farfnd}/roundTripFares?departureAirportIataCode={airport}&outboundDepartureDateFrom={D(w.OutFrom)}&outboundDepartureDateTo={D(w.OutTo)}" +
+            $"&inboundDepartureDateFrom={D(w.BackFrom)}&inboundDepartureDateTo={D(w.BackTo)}&currency=PLN&market=pl-pl");
         if (hit is null) return [];
         var pairs = RyanairJson.RoundTrips(hit.Body, At(hit));
         if (hit.Fresh) await log.Save(pairs.SelectMany(p => new[] { p.Out, p.Back }), hit.FetchedAtUtc);
@@ -186,6 +194,29 @@ public sealed class Wizz(CacheStore cache, IWeb web, PriceLog log, Notes notes, 
         var fares = WizzJson.Timetable(hit.Body, new DateTimeOffset(hit.FetchedAtUtc, TimeSpan.Zero));
         if (hit.Fresh) await log.Save(fares, hit.FetchedAtUtc);
         return fares;
+    }
+
+    /// <summary>
+    /// The first day with a flight from `after` on, up to a year ahead. Wizz Air answers at most about two months per request,
+    /// so it asks window by window and stops at the first one with a flight.
+    /// </summary>
+    public async Task<DateOnly?> NextDate(string from, string to, DateOnly after)
+    {
+        try
+        {
+            for (var start = after; start <= after.AddDays(365); start = start.AddDays(59))
+            {
+                var end = start.AddDays(58);
+                var url = $"https://be.wizzair.com/{await Version()}/Api/search/flightDates?departureStation={from}&arrivalStation={to}" +
+                    $"&from={start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}&to={end.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
+                var hit = await cache.GetOrLoad($"w6:dates:{from}:{to}:{start:yyyy-MM-dd}", TimeSpan.FromHours(24),
+                    () => web.Get(url, new Dictionary<string, string> { ["Origin"] = "https://www.wizzair.com", ["Referer"] = "https://www.wizzair.com/" }));
+                var days = WizzJson.FlightDates(hit.Body).Where(d => d >= after).ToList();
+                if (days.Count > 0) return days[0];
+            }
+        }
+        catch (Exception e) { notes.Add("Wizz Air is not responding – the next Wizz Air flight date is unknown.", e); }
+        return null;
     }
 
     /// <summary>The month from saved responses only (null – it still has to be fetched).</summary>
@@ -268,7 +299,8 @@ public sealed record TravelpayoutsToken(string? Value);
 
 /// <summary>
 /// Other airlines (LOT, TAP, Norwegian…) from the Travelpayouts (Aviasales) Data API: the cheapest direct flight per day seen in
-/// Aviasales searches. Ryanair and Wizz Air are skipped here – their prices come live from their own sites.
+/// Aviasales searches. Ryanair is skipped – its prices always come live. Wizz Air prices are kept as a stand-in until the
+/// live Wizz Air prices arrive (see Endpoints.WithoutLiveDuplicates).
 /// </summary>
 public sealed class Travelpayouts(CacheStore cache, IWeb web, PriceLog log, Notes notes, TravelpayoutsToken token)
 {
@@ -293,12 +325,21 @@ public sealed class Travelpayouts(CacheStore cache, IWeb web, PriceLog log, Note
         Prices($"tp:month:{TravelpayoutsJson.City(from)}:{TravelpayoutsJson.City(to)}:{month:yyyy-MM}",
             $"origin={TravelpayoutsJson.City(from)}&destination={TravelpayoutsJson.City(to)}&departure_at={month.ToString("yyyy-MM", CultureInfo.InvariantCulture)}");
 
+    /// <summary>The first day with a direct flight from `after` on (other airlines; Aviasales searches only cover some days).</summary>
+    public async Task<DateOnly?> NextDate(string from, string to, DateOnly after)
+    {
+        var fares = await Prices($"tp:any:{TravelpayoutsJson.City(from)}:{TravelpayoutsJson.City(to)}",
+            $"origin={TravelpayoutsJson.City(from)}&destination={TravelpayoutsJson.City(to)}");
+        var days = fares.Where(f => !Airlines.IsWizz(f.Airline)).Select(f => f.Day).Where(d => d >= after).Order().ToList();
+        return days.Count > 0 ? days[0] : null;
+    }
+
     async Task<List<Fare>> Prices(string key, string query)
     {
         if (!Enabled) return [];
         var hit = await Load(key, TimeSpan.FromHours(6), $"{Api}/aviasales/v3/prices_for_dates?{query}&direct=true&one_way=true&currency=pln&sorting=price&limit=1000");
         if (hit is null) return [];
-        var fares = TravelpayoutsJson.Prices(hit.Body, "PLN", new DateTimeOffset(hit.FetchedAtUtc, TimeSpan.Zero)).Where(f => Other(f.Airline)).ToList();
+        var fares = TravelpayoutsJson.Prices(hit.Body, "PLN", new DateTimeOffset(hit.FetchedAtUtc, TimeSpan.Zero)).Where(f => !Airlines.IsRyanair(f.Airline)).ToList();
         if (hit.Fresh) await log.Save(fares, hit.FetchedAtUtc);
         return fares;
     }

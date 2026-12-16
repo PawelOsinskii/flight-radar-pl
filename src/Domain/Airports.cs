@@ -4,7 +4,8 @@ namespace Domain;
 /// An airport. City and Name in English (as the airlines write them, keeping diacritics from OurAirports where the names match);
 /// CityPl and NamePl – Polish names from the Polish airline sites, used only for search ("walencja" finds Valencia).
 /// </summary>
-public record Airport(string Iata, string Name, string City, string Country, double Lat, double Lon, string Size, string? CityPl = null, string? NamePl = null);
+/// Listed – on the Ryanair / Wizz Air airport lists (the airports shown in the picker before typing).
+public record Airport(string Iata, string Name, string City, string Country, double Lat, double Lon, string Size, string? CityPl = null, string? NamePl = null, bool Listed = false);
 
 /// <summary>Airports from OurAirports (IATA code, scheduled service) – search by code, city (English or Polish) and airport name.</summary>
 public sealed class AirportBook
@@ -15,6 +16,9 @@ public sealed class AirportBook
         byIata = airports.GroupBy(a => a.Iata.ToUpperInvariant()).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
     public IReadOnlyCollection<Airport> All => byIata.Values;
+
+    /// <summary>Airports on the airline lists, A–Z by city – the picker's list before typing.</summary>
+    public IReadOnlyList<Airport> Listed => byIata.Values.Where(a => a.Listed).OrderBy(a => a.City, StringComparer.Create(System.Globalization.CultureInfo.InvariantCulture, true)).ThenBy(a => a.Name).ToList();
 
     public Airport? Find(string? iata) => iata is null ? null : byIata.GetValueOrDefault(iata.Trim());
 
@@ -49,7 +53,7 @@ public sealed class AirportBook
                 cityPl = n[3].Length > 0 ? n[3] : null;
                 namePl = n[4].Length > 0 ? n[4] : null;
             }
-            list.Add(new Airport(f[0], name, city, f[3], lat, lon, f[6], cityPl, namePl));
+            list.Add(new Airport(f[0], name, city, f[3], lat, lon, f[6], cityPl, namePl, n is not null));
         }
         return new AirportBook(list);
     }

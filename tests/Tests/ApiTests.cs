@@ -190,10 +190,11 @@ public class ApiTests
         using var f = new ApiFactory();
         var c = f.CreateClient();
         var weekends = await Json(c, "/api/weekends");
-        Assert.Equal("2026-12-18", weekends[0].GetProperty("friday").GetString());
+        Assert.Equal("2026-12-18", weekends[0].GetProperty("outFrom").GetString());
+        Assert.Equal("2026-12-21", weekends[0].GetProperty("backTo").GetString());
 
-        var j = await UntilReady(c, "/api/weekend/WAW?friday=2027-01-15");
-        Assert.Equal("2027-01-18", j.GetProperty("weekend").GetProperty("monday").GetString());
+        var j = await UntilReady(c, "/api/trip/WAW?outFrom=2027-01-15&outTo=2027-01-16&backFrom=2027-01-17&backTo=2027-01-18");
+        Assert.Equal("2027-01-18", j.GetProperty("window").GetProperty("backTo").GetString());
         var trips = j.GetProperty("trips").EnumerateArray().ToList();
         var totals = trips.Select(t => t.GetProperty("totalPln").GetDecimal()).ToList();
         Assert.Equal(totals.Order(), totals);
@@ -205,7 +206,56 @@ public class ApiTests
         Assert.True(bcn.GetProperty("totalPln").GetDecimal() <= 378m);             // Wizz Fri 259 + Sun 119, or cheaper with Ryanair
         Assert.True(bcn.GetProperty("hoursThere").GetDouble() >= 6);
 
-        Assert.Equal("Give the Friday the weekend starts on (yyyy-mm-dd).", await Error(c, "/api/weekend/WAW?friday=2027-01-16"));
-        Assert.Equal("That weekend has passed.", await Error(c, "/api/weekend/WAW?friday=2026-12-11"));
+        Assert.Equal("Give the outbound and return dates (yyyy-mm-dd).", await Error(c, "/api/trip/WAW?outFrom=2027-01-15&outTo=2027-01-16"));
+        Assert.Equal("Those dates have passed – pick today or later.",
+            await Error(c, "/api/trip/WAW?outFrom=2026-12-11&outTo=2026-12-12&backFrom=2026-12-13&backTo=2026-12-14"));
+        Assert.Equal("The return can't be before the outbound flight.",
+            await Error(c, "/api/trip/WAW?outFrom=2027-01-15&outTo=2027-01-16&backFrom=2027-01-10&backTo=2027-01-18"));
+    }
+
+    [Fact]
+    public async Task Only_this_airport_leaves_out_the_other_airports_of_the_city()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        var all = await Json(c, "/api/routes/WMI");
+        Assert.Equal(["WAW", "WMI"], all.GetProperty("airports").EnumerateArray().Select(a => a.GetProperty("iata").GetString()).Order());
+        var only = await Json(c, "/api/routes/WMI?only=true");
+        Assert.Equal(["WMI"], only.GetProperty("airports").EnumerateArray().Select(a => a.GetProperty("iata").GetString()));
+        var froms = only.GetProperty("destinations").EnumerateArray()
+            .SelectMany(d => d.GetProperty("airlines").EnumerateArray()).Select(a => a.GetProperty("from").GetString()).Distinct();
+        Assert.Equal(["WMI"], froms);
+    }
+
+    [Fact]
+    public async Task Picker_list_has_airline_airports_with_a_shared_city_key()
+    {
+        using var f = new ApiFactory();
+        var list = (await Json(f.CreateClient(), "/api/airports/list")).EnumerateArray().ToList();
+        Assert.True(list.Count > 200);
+        var warsaw = list.Where(a => a.GetProperty("city").GetString() == "Warsaw").ToList();
+        Assert.Equal(["WAW", "WMI"], warsaw.Select(a => a.GetProperty("iata").GetString()).Order());
+        Assert.All(warsaw, a => Assert.Equal("WAW", a.GetProperty("cityKey").GetString()));
+        var cities = list.Select(a => a.GetProperty("city").GetString()!).ToList();
+        Assert.Equal(cities.Order(StringComparer.Create(System.Globalization.CultureInfo.InvariantCulture, true)), cities);   // A–Z, accents ignored
+    }
+
+    [Fact]
+    public async Task Empty_month_tells_the_nearest_flight_or_that_nobody_flies_the_route()
+    {
+        using var f = new ApiFactory { Token = "" };
+        var c = f.CreateClient();
+        var lis = await Json(c, "/api/month?from=WAW&to=LIS&month=2027-02");
+        Assert.Empty(lis.GetProperty("outbound").EnumerateArray());
+        Assert.True(lis.GetProperty("routeKnown").GetBoolean());
+        Assert.Equal("2027-03-28", lis.GetProperty("nextOutbound").GetString());   // Ryanair's first day with a flight
+        Assert.Equal(JsonValueKind.Null, lis.GetProperty("nextInbound").ValueKind);   // Ryanair's routes from Lisbon aren't in the saved data
+
+        var rome = await Json(c, "/api/month?from=WAW&to=FCO&month=2027-02");
+        Assert.Equal("2027-03-02", rome.GetProperty("nextOutbound").GetString());   // Wizz Air's first day, asked window by window
+
+        var cmb = await Json(c, "/api/month?from=WAW&to=CMB&month=2027-02");
+        Assert.False(cmb.GetProperty("routeKnown").GetBoolean());
+        Assert.Contains("No airline we check flies Warsaw – Colombo directly.", cmb.GetProperty("notes").EnumerateArray().Select(n => n.GetString()));
     }
 }

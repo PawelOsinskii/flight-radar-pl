@@ -45,3 +45,13 @@ export const ago = (utc: string) => {
   const h = Math.round((Date.now() - new Date(utc.endsWith('Z') ? utc : `${utc}Z`).getTime()) / 3_600_000)
   return h < 1 ? 'just now' : h < 24 ? `${h} h ago` : `${Math.round(h / 24)} days ago`
 }
+
+/** How much cheaper than the route's typical price (positive = a deal), or null without enough history. */
+export const dealPercent = (price: number | null, median: number | null) =>
+  price == null || median == null || median <= 0 ? null : Math.round((1 - price / median) * 100)
+
+export const addDays = (iso: string, n: number) => {
+  const d = new Date(`${iso}T12:00:00`)
+  d.setDate(d.getDate() + n)
+  return isoDate(d)
+}

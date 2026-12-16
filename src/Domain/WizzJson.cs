@@ -38,6 +38,15 @@ public static partial class WizzJson
     }
 
     /// <summary>/Api/search/timetable – the lowest price for every day and the departure times (both ways, if asked).</summary>
+    /// <summary>search/flightDates: the days with a flight in the asked range ({"flightDates":["2027-01-02T00:00:00", …]}).</summary>
+    public static List<DateOnly> FlightDates(string json)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        if (!doc.RootElement.TryGetProperty("flightDates", out var d) || d.ValueKind != System.Text.Json.JsonValueKind.Array) return [];
+        return d.EnumerateArray().Select(e => e.GetString()).Where(s => s is { Length: >= 10 })
+            .Select(s => DateOnly.ParseExact(s![..10], "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)).Order().ToList();
+    }
+
     public static List<Fare> Timetable(string json, DateTimeOffset fetchedAt)
     {
         using var doc = JsonDocument.Parse(json);

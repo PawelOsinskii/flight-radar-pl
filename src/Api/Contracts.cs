@@ -2,7 +2,8 @@ using Domain;
 
 namespace Api;
 
-public record AirportDto(string Iata, string Name, string City, string Country, double Lat, double Lon);
+/// <summary>CityKey – the same for all airports of one city ("WAW" for Chopin and Modlin).</summary>
+public record AirportDto(string Iata, string Name, string City, string Country, double Lat, double Lon, string CityKey);
 
 public record AirportInfo(AirportDto Airport, IReadOnlyList<AirportDto> CityAirports);
 
@@ -23,10 +24,12 @@ public record DayResult(DateOnly Date, IReadOnlyList<AirportDto> Airports, IRead
 
 public record MonthResult(
     AirportDto From, AirportDto To, string Month, IReadOnlyList<FareDto> Outbound, IReadOnlyList<FareDto> Inbound,
-    PriceStats? OutboundStats, PriceStats? InboundStats, int Pending, IReadOnlyList<string> Notes);
+    PriceStats? OutboundStats, PriceStats? InboundStats, int Pending, IReadOnlyList<string> Notes,
+    bool RouteKnown = true, DateOnly? NextOutbound = null, DateOnly? NextInbound = null);
 
 public record TripDto(FareDto Out, FareDto Back, decimal TotalPln, double HoursThere, string ReturnLink);
 
-public record WeekendDto(DateOnly Friday, DateOnly Saturday, DateOnly Sunday, DateOnly Monday);
+/// <summary>Trip dates: out between OutFrom and OutTo, back between BackFrom and BackTo.</summary>
+public record WindowDto(DateOnly OutFrom, DateOnly OutTo, DateOnly BackFrom, DateOnly BackTo);
 
-public record WeekendResult(WeekendDto Weekend, IReadOnlyList<AirportDto> Airports, IReadOnlyList<TripDto> Trips, int Pending, IReadOnlyList<string> Notes);
+public record TripResult(WindowDto Window, IReadOnlyList<AirportDto> Airports, IReadOnlyList<TripDto> Trips, int Pending, IReadOnlyList<string> Notes);

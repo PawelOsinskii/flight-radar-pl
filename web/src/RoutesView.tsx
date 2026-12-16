@@ -1,38 +1,48 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from './api'
-import { country, day, flag } from './format'
+import { country, day } from './format'
+import { Flag } from './Flag'
+import { anyPlace, matches, PlaceFilter, Toolbar, useStored, type Place } from './Filters'
+import { Arrow } from './icons'
 import { MapView, type MapPoint } from './MapView'
-import type { Airport, Destination, RoutesResult } from './types'
+import type { Airport, Destination, Origin, RoutesResult } from './types'
 
 const MIXED = '#7c3aed'
+type Sort = 'az' | 'near' | 'country'
 
-/** "Where from here": every direct destination from a city (all its airports), on a map and listed by country. */
-export function RoutesView({ origin, onPrices }: { origin: Airport; onPrices: (to: Airport) => void }) {
+/** "Explore": every direct destination from the city (or one airport) – tiles A–Z or a map, filtered by continents and countries. */
+export function RoutesView({ origin, onPrices }: { origin: Origin; onPrices: (to: Airport) => void }) {
   const [data, setData] = useState<RoutesResult | null>(null)
   const [error, setError] = useState('')
-  const [countryCode, setCountry] = useState('')
+  const [place, setPlace] = useState<Place>(anyPlace)
   const [airline, setAirline] = useState('')
+  const [sort, setSort] = useStored<Sort>('explore-sort', 'az')
+  const [view, setView] = useStored<'list' | 'map'>('explore-view', 'list')
+  const key = `${origin.airport.iata}:${origin.only}`
 
   useEffect(() => {
-    setData(null); setError(''); setCountry(''); setAirline('')
-    api.routes(origin.iata).then(setData).catch(e => setError(e.message))
-  }, [origin.iata])
+    let stop = false   // a slow answer for the previous airport must not overwrite the new one
+    setData(null); setError(''); setAirline('')
+    api.routes(origin).then(d => { if (!stop) setData(d) }).catch(e => { if (!stop) setError(e.message) })
+    return () => { stop = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
 
   const airlines = useMemo(() => {
-    const m = new Map<string, number>()
-    for (const d of data?.destinations ?? []) for (const n of new Set(d.airlines.map(a => a.name))) m.set(n, (m.get(n) ?? 0) + 1)
-    return [...m].sort((a, b) => b[1] - a[1])
+    const m = new Map<string, { n: number; color: string }>()
+    for (const d of data?.destinations ?? [])
+      for (const a of new Map(d.airlines.map(x => [x.name, x])).values()) m.set(a.name, { n: (m.get(a.name)?.n ?? 0) + 1, color: a.color })
+    return [...m].sort((a, b) => b[1].n - a[1].n)
   }, [data])
 
-  const shown = useMemo(() => (data?.destinations ?? []).filter(d =>
-    (!countryCode || d.airport.country === countryCode) && (!airline || d.airlines.some(a => a.name === airline))), [data, countryCode, airline])
-
-  const countries = useMemo(() => {
-    const m = new Map<string, number>()
-    for (const d of (data?.destinations ?? []).filter(d => !airline || d.airlines.some(a => a.name === airline)))
-      m.set(d.airport.country, (m.get(d.airport.country) ?? 0) + 1)
-    return [...m].sort((a, b) => country(a[0]).localeCompare(country(b[0]), 'pl'))
-  }, [data, airline])
+  const byAirline = useMemo(() => (data?.destinations ?? []).filter(d => !airline || d.airlines.some(a => a.name === airline)), [data, airline])
+  const shown = useMemo(() => {
+    const list = byAirline.filter(d => matches(place, d.airport.country))
+    const city = (d: Destination) => d.airport.city || d.airport.name
+    return list.sort(sort === 'near' ? (a, b) => a.km - b.km
+      : sort === 'country' ? (a, b) => country(a.airport.country).localeCompare(country(b.airport.country), 'en') || city(a).localeCompare(city(b), 'en')
+      : (a, b) => city(a).localeCompare(city(b), 'en'))
+  }, [byAirline, place, sort])
 
   const points: MapPoint[] = useMemo(() => shown.map(d => {
     const names = [...new Set(d.airlines.map(a => a.name))]
@@ -44,64 +54,58 @@ export function RoutesView({ origin, onPrices }: { origin: Airport; onPrices: (t
   }), [shown, onPrices])
 
   if (error) return <p className="error">{error}</p>
-  if (!data) return <p className="muted">Looking for routes from {origin.city}…</p>
-
-  const byCountry = Map.groupBy(shown, d => d.airport.country)
+  if (!data) return <p className="loading">Looking for routes from {origin.airport.city}…</p>
 
   return (
     <>
-      <div className="filters">
-        <label>Country
-          <select value={countryCode} onChange={e => setCountry(e.target.value)} aria-label="Country">
-            <option value="">all ({countries.reduce((s, c) => s + c[1], 0)})</option>
-            {countries.map(([c, n]) => <option key={c} value={c}>{flag(c)} {country(c)} ({n})</option>)}
-          </select>
-        </label>
-        <label>Airline
-          <select value={airline} onChange={e => setAirline(e.target.value)} aria-label="Airline">
-            <option value="">all</option>
-            {airlines.map(([n, c]) => <option key={n} value={n}>{n} ({c})</option>)}
-          </select>
-        </label>
-        <p className="summary"><b>{shown.length}</b> {shown.length === 1 ? 'destination' : 'destinations'} direct
-          from {data.airports.map(a => a.iata).join(' + ')}</p>
+      <PlaceFilter value={place} onChange={setPlace} countryCodes={byAirline.map(d => d.airport.country)} />
+      <div className="chips airlines" role="group" aria-label="Airline">
+        <button type="button" className="chip" aria-pressed={!airline} onClick={() => setAirline('')}>All airlines</button>
+        {airlines.map(([n, { n: count, color }]) => (
+          <button key={n} type="button" className="chip" aria-pressed={airline === n} onClick={() => setAirline(airline === n ? '' : n)}>
+            <i className="dot" style={{ background: color }} /> {n} <small>{count}</small>
+          </button>
+        ))}
       </div>
+      <Toolbar sort={sort} onSort={setSort} view={view} onView={setView}
+        sorts={[['az', 'City A–Z'], ['near', 'Nearest first'], ['country', 'By country']]}>
+        <p className="summary"><b>{shown.length}</b> {shown.length === 1 ? 'destination' : 'destinations'} direct from {data.airports.map(a => a.iata).join(' + ')}</p>
+      </Toolbar>
       {data.notes.map(n => <p key={n} className="note">⚠️ {n}</p>)}
-      <MapView origins={data.airports} points={points} />
-      <p className="legend small">
-        {airlines.map(([n]) => {
-          const c = data.destinations.flatMap(d => d.airlines).find(a => a.name === n)!.color
-          return <span key={n}><i style={{ background: c }} /> {n}</span>
-        })}
-        <span><i style={{ background: MIXED }} /> several airlines</span>
-        <span className="muted">Click a destination to see prices. Ryanair and Wizz Air live from their sites, other airlines from Aviasales searches (Travelpayouts).</span>
-      </p>
-      {[...byCountry].sort((a, b) => country(a[0]).localeCompare(country(b[0]), 'pl')).map(([c, list]) => (
-        <section key={c} className="card">
-          <h2>{flag(c)} {country(c)} <small>({list.length})</small></h2>
-          <ul className="dests">
-            {list.sort((a, b) => a.airport.city.localeCompare(b.airport.city, 'pl')).map(d => <DestRow key={d.airport.iata} d={d} onPrices={onPrices} />)}
-          </ul>
-        </section>
-      ))}
+      {view === 'map' && (
+        <>
+          <MapView origins={data.airports} points={points} />
+          <p className="legend small"><span><i style={{ background: MIXED }} /> several airlines</span> Click a pin to see prices.</p>
+        </>
+      )}
+      {view === 'list' && (
+        <ul className="tiles" aria-label="Destinations">
+          {shown.map(d => <Tile key={d.airport.iata} d={d} onPrices={onPrices} />)}
+        </ul>
+      )}
+      {shown.length === 0 && <p className="muted">No destinations match the filters.</p>}
+      <p className="small muted">Ryanair and Wizz Air routes come from their sites, other airlines from recent Aviasales searches (Travelpayouts).</p>
     </>
   )
 }
 
-function DestRow({ d, onPrices }: { d: Destination; onPrices: (to: Airport) => void }) {
+function Tile({ d, onPrices }: { d: Destination; onPrices: (to: Airport) => void }) {
+  const names = [...new Map(d.airlines.map(a => [a.name, a])).values()]
+  const since = d.airlines.find(a => a.since)?.since
   return (
     <li>
-      <div>
-        <b>{d.airport.city || d.airport.name}</b> <small>{d.airport.iata} · {d.km} km</small>
-        <div className="badges">
-          {d.airlines.map(a => (
-            <span key={a.code + a.from} className="badge" style={{ borderColor: a.color }}>
-              {a.name} from {a.from}{a.since ? ` · from ${day(a.since)}` : ''}
-            </span>
-          ))}
-        </div>
-      </div>
-      <button type="button" onClick={() => onPrices(d.airport)}>Prices →</button>
+      <button type="button" className="tile" onClick={() => onPrices(d.airport)} aria-label={`${d.airport.city} – prices`}>
+        <Flag code={d.airport.country} big />
+        <span className="tile-text">
+          <b>{d.airport.city || d.airport.name}</b>
+          <small>{country(d.airport.country)} · {d.airport.iata} · {d.km.toLocaleString('en-GB')} km</small>
+          <span className="tile-airlines">
+            {names.map(a => <span key={a.name} className="airline"><i style={{ background: a.color }} />{a.name}</span>)}
+          </span>
+          {since && <span className="new">New route from {day(since)}</span>}
+        </span>
+        <Arrow size={18} />
+      </button>
     </li>
   )
 }

@@ -79,4 +79,20 @@ public class WeekendTests
         var backs = new[] { F("W6", "LTN", "WAW", "2027-01-17 19:00", 100) };
         Assert.Empty(Weekend.Combine(outs, backs, "WAW", Pln));
     }
+
+    [Fact]
+    public void Trip_window_checks_dates_and_lists_months()
+    {
+        var today = new DateOnly(2026, 12, 15);
+        var w = new TripWindow(new(2027, 1, 28), new(2027, 1, 30), new(2027, 2, 2), new(2027, 2, 4));
+        Assert.Null(w.Problem(today));
+        Assert.Equal([new DateOnly(2027, 1, 1), new DateOnly(2027, 2, 1)], w.Months());
+        Assert.True(w.IsOut(new(2027, 1, 29)) && !w.IsOut(new(2027, 1, 31)) && w.IsBack(new(2027, 2, 4)));
+        Assert.Equal(new TripWindow(new(2026, 12, 18), new(2026, 12, 19), new(2026, 12, 20), new(2026, 12, 21)), Weekend.Upcoming(today)[0].Trip);
+
+        Assert.NotNull(new TripWindow(new(2027, 1, 5), new(2027, 1, 3), new(2027, 1, 6), new(2027, 1, 7)).Problem(today));    // range backwards
+        Assert.NotNull(new TripWindow(new(2027, 1, 1), new(2027, 1, 9), new(2027, 1, 10), new(2027, 1, 11)).Problem(today));   // 9-day window
+        Assert.NotNull(new TripWindow(new(2027, 1, 1), new(2027, 1, 2), new(2027, 2, 10), new(2027, 2, 11)).Problem(today));   // 41 days
+        Assert.NotNull(new TripWindow(new(2026, 12, 1), new(2026, 12, 2), new(2026, 12, 3), new(2026, 12, 4)).Problem(today)); // past
+    }
 }

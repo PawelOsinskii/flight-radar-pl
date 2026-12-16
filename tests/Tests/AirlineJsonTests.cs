@@ -89,4 +89,13 @@ public class AirlineJsonTests
         Assert.Empty(WizzJson.Timetable("{\"outboundFlights\":[]}", Fixture.Now));
         Assert.Empty(WizzJson.Routes("{}"));
     }
+
+    [Fact]
+    public void Days_with_flights_from_ryanair_and_wizz_air()
+    {
+        Assert.Equal([new DateOnly(2027, 3, 28), new DateOnly(2027, 3, 30)], RyanairJson.Dates("""["2027-03-30","2027-03-28"]"""));
+        Assert.Equal([new DateOnly(2026, 12, 17), new DateOnly(2026, 12, 19)],
+            WizzJson.FlightDates("""{"flightDates":["2026-12-19T00:00:00","2026-12-17T00:00:00"]}"""));
+        Assert.Empty(WizzJson.FlightDates("""{"validationCodes":["InvalidTimeDateRange"]}"""));
+    }
 }
