@@ -47,6 +47,10 @@ export function MatchView({ origin }: { origin: Origin }) {
   const [afterText, setAfter] = useStored<string>('match-after', '1')
   const after = Number(afterText)
   const [changes, setChanges] = useState(false)
+  const [tripText, setTrip] = useStored<string>('match-trip', 'return')
+  const oneWay = tripText === 'oneway'
+  const [sortText, setSort] = useStored<string>('match-sort', 'price')
+  const byKm = sortText === 'distance'
   const [homeCountries, setHomeCountries] = useState<string[]>([])
   const [moreOpen, setMoreOpen] = useState(false)
   const [retry, setRetry] = useState(0)
@@ -91,7 +95,7 @@ export function MatchView({ origin }: { origin: Origin }) {
     : team ? { lat: team.lat, lon: team.lon, country: team.country, name: team.venue ?? team.name } : null
 
   const q: MatchQuery | null = venue && date && kick
-    ? { lat: venue.lat, lon: venue.lon, country: venue.country.split('-')[0], kickoff: `${date}T${kick}`, out, back, radius, changes, before, after }
+    ? { lat: venue.lat, lon: venue.lon, country: venue.country.split('-')[0], kickoff: `${date}T${kick}`, out, back, radius, changes, before, after, oneWay }
     : null
   const key = q ? JSON.stringify(q) : null
   const { data, error, loading } = usePolling(key, () => api.match(q!))
@@ -99,7 +103,13 @@ export function MatchView({ origin }: { origin: Origin }) {
   const used = new Set((data ? [...data.there, ...data.back] : []).map(j => j.near.iata))
   const mainNear = (data?.near ?? []).filter((n, i) => used.has(n.airport.iata) || i < 3)
   const otherNear = (data?.near ?? []).filter(n => !mainNear.includes(n))
-  const fromLabel = sideText(out) + (back.kind === 'same' ? '' : `, back to ${sideText(back)}`)
+  const fromLabel = sideText(out) + (oneWay ? ', one way' : back.kind === 'same' ? '' : `, back to ${sideText(back)}`)
+  // price, or the distance of the airport from the stadium (then price)
+  const sortJ = (l: Journey[]) => byKm ? [...l].sort((a, b) => a.km - b.km || a.pln - b.pln) : l
+  const trips = data ? (byKm ? [...data.trips].sort((a, b) => a.out.km + a.back.km - b.out.km - b.back.km || a.totalPln - b.totalPln) : data.trips) : []
+  const s = data?.straight
+  // the straight trip is shown on its own – not again among the alternatives
+  const alt = s && s.back ? trips.filter(t => !(sameJ(t.out, s.out) && sameJ(t.back, s.back!))) : trips
 
   return (
     <>
@@ -161,7 +171,12 @@ export function MatchView({ origin }: { origin: Origin }) {
       <div className="search-row">
         <PlacePicker label="Fly out of" value={out.kind === 'same' ? { kind: 'country', cc: 'PL' } : out} onChange={setOut}
           countries={homeCountries} home={origin.airport} />
-        <PlacePicker label="Fly back to" value={back} onChange={setBack} countries={homeCountries} home={origin.airport} back />
+        <label className="field"><span><Landing size={16} /> Trip</span>
+          <select value={tripText} onChange={e => setTrip(e.target.value)} aria-label="Trip">
+            <option value="return">There and back</option><option value="oneway">One way – only there</option>
+          </select>
+        </label>
+        {!oneWay && <PlacePicker label="Fly back to" value={back} onChange={setBack} countries={homeCountries} home={origin.airport} back />}
         <label className="field"><span><Pin size={16} /> Airports up to</span>
           <select value={radius} onChange={e => setRadius(e.target.value)} aria-label="Airports up to">
             <option value={100}>100 km from the stadium</option><option value={250}>250 km from the stadium</option><option value={500}>500 km from the stadium</option>
@@ -172,11 +187,11 @@ export function MatchView({ origin }: { origin: Origin }) {
             <option value={0}>On match day</option><option value={1}>The day before or match day</option><option value={2}>Up to 2 days before</option>
           </select>
         </label>
-        <label className="field"><span><Landing size={16} /> Coming back</span>
+        {!oneWay && <label className="field"><span><Landing size={16} /> Coming back</span>
           <select value={after} onChange={e => setAfter(e.target.value)} aria-label="Coming back">
             <option value={0}>The same night</option><option value={1}>Up to 1 day after</option><option value={2}>Up to 2 days after</option>
           </select>
-        </label>
+        </label>}
         <label className="check"><input type="checkbox" checked={changes} onChange={e => setChanges(e.target.checked)} /> Also with one change</label>
       </div>
 
@@ -192,6 +207,11 @@ export function MatchView({ origin }: { origin: Origin }) {
           <p className="summary">
             Kickoff <b>{longDay(data.kickoffLocal)} {data.kickoffLocal.slice(0, 4)}, {hm(data.kickoffLocal)}</b> local time · {venue.name} · flying from {fromLabel}
           </p>
+          <label className="field sort-field"><span>Sort by</span>
+            <select value={sortText} onChange={e => setSort(e.target.value)} aria-label="Sort by">
+              <option value="price">Price – cheapest first</option><option value="distance">Distance – airport nearest the stadium first</option>
+            </select>
+          </label>
           {data.pending > 0 && <p className="progress" role="status"><Hourglass size={16} /> Checking Ryanair and Wizz Air timetables – {data.pending} left. Results fill in as they arrive.</p>}
           {data.notes.map(n => <p key={n} className="note">⚠️ {n}</p>)}
 
@@ -203,17 +223,35 @@ export function MatchView({ origin }: { origin: Origin }) {
             </ul>
             {otherNear.length > 0 && (
               <details className="unsure" onToggle={e => setMoreOpen((e.target as HTMLDetailsElement).open)}>
-                <summary>{otherNear.length} more airport{otherNear.length > 1 ? 's' : ''} without flights from {fromLabel} on these days</summary>
+                <summary>{otherNear.length} more airport{otherNear.length > 1 ? 's' : ''} without flights from {sideText(out)} on these days</summary>
                 {moreOpen && <ul className="near-list">{otherNear.map(n => <NearCard key={n.airport.iata} n={n} q={q} />)}</ul>}
               </details>
             )}
           </section>
 
-          {data.trips.length > 0 && (
-            <section aria-label="Cheapest trips">
-              <h2 className="section-title">Cheapest there and back</h2>
+          {s && (
+            <section aria-label="Straight to the city">
+              <h2 className="section-title">Straight to {s.out.near.city}</h2>
               <ul className="cards">
-                {data.trips.map(t => (
+                <Pass tone="good" label={`Straight to ${s.out.near.city}`}
+                  main={<>
+                    <div className="pass-head"><span>From {s.out.legs[0].from.city}</span><span className="muted">no change · {s.out.km} km from the stadium</span></div>
+                    <PassRoute from={s.out.legs[0].from} to={s.out.near} />
+                    <JourneyLegs j={s.out} icon={<TakeOff size={16} />} />
+                    {s.back && <JourneyLegs j={s.back} icon={<Landing size={16} />} />}
+                    {!data.oneWay && !s.back && <p className="small muted">No flight back on these days.</p>}
+                    {!data.oneWay && s.back && !s.backStraight && <p className="small muted">Nothing flies straight back from {s.out.near.city} on these days – this is the cheapest way back.</p>}
+                  </>}
+                  stub={<><small className="stub-k">{data.oneWay || !s.back ? 'One way' : 'Return, total'}</small><b className="price-big">{pln(s.totalPln)}</b></>} />
+              </ul>
+            </section>
+          )}
+
+          {alt.length > 0 && (
+            <section aria-label="Cheapest trips">
+              <h2 className="section-title">{s ? 'Other options – cheapest there and back' : 'Cheapest there and back'}</h2>
+              <ul className="cards">
+                {alt.map(t => (
                   <Pass key={t.out.legs[0].from.iata + t.out.legs[0].departure} tone="trip" label={`From ${t.out.legs[0].from.city}`}
                     main={<>
                       <div className="pass-head"><span>From {t.out.legs[0].from.city}</span><span className="muted">to {t.out.near.city} · back from {t.back.near.city}{t.back.legs.at(-1)!.to.city !== t.out.legs[0].from.city ? ` to ${t.back.legs.at(-1)!.to.city}` : ''}</span></div>
@@ -227,8 +265,8 @@ export function MatchView({ origin }: { origin: Origin }) {
             </section>
           )}
 
-          <JourneyList title="Getting there – landing in time" list={data.there} empty={data.pending > 0 ? 'Still checking…' : 'No flight lands in time – try a bigger radius, one change, or flying from the whole country.'} />
-          <JourneyList title="Getting back – after the match" list={data.back} empty={data.pending > 0 ? 'Still checking…' : 'No flight back within 2 days after the match.'} />
+          <JourneyList title="Getting there – landing in time" list={sortJ(data.there)} empty={data.pending > 0 ? 'Still checking…' : 'No flight lands in time – try a bigger radius, one change, or flying from the whole country.'} />
+          {!data.oneWay && <JourneyList title="Getting back – after the match" list={sortJ(data.back)} empty={data.pending > 0 ? 'Still checking…' : 'No flight back on the days you picked.'} />}
           {!data.changes && <p className="small muted">Showing direct flights. Tick “Also with one change” for connections at a hub on separate tickets.</p>}
         </>
       )}
@@ -279,6 +317,8 @@ function JourneyList({ title, list, empty }: { title: string; list: Journey[]; e
     </section>
   )
 }
+
+const sameJ = (a: Journey, b: Journey) => a.legs.map(l => l.from.iata + l.departure).join() === b.legs.map(l => l.from.iata + l.departure).join()
 
 const change = (a: Fare, b: Fare) => {
   const h = (new Date(b.departure).getTime() - new Date(a.arrival ?? a.departure).getTime()) / 36e5

@@ -188,7 +188,25 @@ test('fly to a match: a club, one of its fixtures, airports near the stadium, bu
   await expect(there).toContainText('WMI → BGY')
   await expect(there).not.toContainText('Mon 11 Jan')
   await expect(page.getByRole('region', { name: /Getting back/ })).toContainText('Mon 11 Jan 15:05')
-  await expect(page.getByRole('region', { name: 'Cheapest trips' }).locator('li').first()).toContainText('From Warsaw')
+  await expect(page.getByRole('region', { name: 'Straight to the city' })).toContainText('From Warsaw')
+})
+
+test('fly to a match: one way hides the way back; sort by distance', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('tab', { name: /Fly to a match/ }).click()
+  await page.getByLabel('Team country').selectOption({ label: 'Italy' })
+  await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
+  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Internazionale – Juventus/ }).click()
+  await expect(page.getByRole('region', { name: /Getting back/ })).toBeVisible()
+  await page.getByLabel('Trip', { exact: true }).selectOption('oneway')
+  await expect(page.getByLabel('Fly back to', { exact: true })).toHaveCount(0)
+  await expect(page.getByText(/flying from .*, one way/)).toBeVisible()
+  await expect(page.getByRole('region', { name: /Getting there/ })).toContainText('WMI → BGY')
+  await expect(page.getByRole('region', { name: /Getting back/ })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Cheapest trips' })).toHaveCount(0)
+  await page.getByLabel('Sort by').selectOption('distance')
+  await expect(page.getByLabel('Sort by')).toHaveValue('distance')
+  await page.getByLabel('Trip', { exact: true }).selectOption('return')
 })
 
 test('fly to a match: out of one city ± km, back to a typed city', async ({ page }) => {

@@ -77,6 +77,21 @@ public class MatchApiTests
     }
 
     [Fact]
+    public async Task One_way_shows_only_flights_there()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        var j = await UntilReady(c, $"/api/match/flights?{SanSiro}&fromCity=WMI&radius=100&changes=no&oneWay=true");
+        Assert.True(j.GetProperty("oneWay").GetBoolean());
+        Assert.NotEmpty(j.GetProperty("there").EnumerateArray());
+        Assert.Empty(j.GetProperty("back").EnumerateArray());
+        Assert.Empty(j.GetProperty("trips").EnumerateArray());
+        Assert.Empty(j.GetProperty("returnTo").EnumerateArray());
+        var straight = j.GetProperty("straight");
+        if (straight.ValueKind != JsonValueKind.Null) Assert.Equal(JsonValueKind.Null, straight.GetProperty("back").ValueKind);
+    }
+
+    [Fact]
     public async Task Leaving_home_on_match_day_drops_earlier_flights_and_trips()
     {
         using var f = new ApiFactory();

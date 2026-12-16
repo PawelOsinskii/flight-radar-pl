@@ -29,7 +29,7 @@ export const api = {
   fixtures: (team: string) => get<{ fixtures: Fixture[]; notes: string[] }>(`/api/match/fixtures?team=${encodeURIComponent(team)}`),
   match: (q: MatchQuery) => get<MatchResult>(`/api/match/flights?lat=${q.lat}&lon=${q.lon}&country=${q.country}&kickoff=${q.kickoff}` +
     `&radius=${q.radius}&before=${q.before}&after=${q.after}&changes=${q.changes ? 'yes' : 'auto'}` +
-    sideQuery('from', q.out) + sideQuery('to', q.back)),
+    sideQuery('from', q.out) + (q.oneWay ? '&oneWay=true' : sideQuery('to', q.back))),
   transit: async (airport: string, q: MatchQuery): Promise<TransitInfo | null> => {
     const r = await fetch(`/api/match/transit?airport=${airport}&lat=${q.lat}&lon=${q.lon}&country=${q.country}&kickoff=${q.kickoff}`)
     return r.status === 200 ? r.json() : null

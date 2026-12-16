@@ -56,6 +56,9 @@ public record Journey(IReadOnlyList<Fare> Legs, Airport Near, double Km, decimal
 /// <summary>There and back to the same home city, with the total price.</summary>
 public record MatchTrip(Journey Out, Journey Back, decimal TotalPln);
 
+/// <summary>A flight straight to the stadium's own city, and – when there is one – straight back from it (BackStraight), else the cheapest way back.</summary>
+public record StraightTrip(Journey Out, Journey? Back, bool BackStraight, decimal TotalPln);
+
 /// <summary>
 /// "Fly to a match": the airports near a stadium (any country), when you must land to make the kickoff
 /// (1 hour + 1 minute per km to the stadium), when you can fly back, and connections with a change.
@@ -213,6 +216,25 @@ public static class MatchTravel
             .Where(o => backs.ContainsKey(Metro.Key(o.First.From)))
             .Select(o => new MatchTrip(o, backs[Metro.Key(o.First.From)], o.Pln + backs[Metro.Key(o.First.From)].Pln))
             .OrderBy(t => t.TotalPln).ToList();
+    }
+
+    /// <summary>
+    /// The cheapest flight without a change to the stadium's own city (the airports of the city of the nearest airport),
+    /// shown first even when a flight to an airport further away is cheaper. The way back: straight from that city if there is
+    /// such a flight (to the city you left from, unless you fly back elsewhere), otherwise the cheapest way back. Null when no flight goes straight there.
+    /// </summary>
+    public static StraightTrip? Straight(IEnumerable<Journey> there, IEnumerable<Journey> back,
+        IReadOnlyList<(Airport Airport, double Km)> near, bool sameCity = true)
+    {
+        if (near.Count == 0) return null;
+        var city = Metro.Key(near.MinBy(x => x.Km).Airport.Iata);
+        bool InCity(Journey j) => Metro.Key(j.Near.Iata) == city;
+        var out1 = there.Where(j => j.Legs.Count == 1 && InCity(j)).MinBy(j => j.Pln);
+        if (out1 is null) return null;
+        var ways = back.Where(j => !sameCity || Metro.Key(j.Last.To) == Metro.Key(out1.First.From)).ToList();
+        var straight = ways.Where(j => j.Legs.Count == 1 && InCity(j)).MinBy(j => j.Pln);
+        var b = straight ?? ways.MinBy(j => j.Pln);
+        return new StraightTrip(out1, b, straight is not null, out1.Pln + (b?.Pln ?? 0));
     }
 
     /// <summary>

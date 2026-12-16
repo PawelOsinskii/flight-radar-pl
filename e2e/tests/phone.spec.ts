@@ -12,7 +12,7 @@ for (const tab of ['Explore', 'One day', 'Trip', 'Route prices', 'Fly to a match
       await page.getByLabel('Team country').selectOption({ label: 'Italy' })
       await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
       await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Internazionale – Juventus/ }).click()
-      await expect(page.getByRole('region', { name: 'Cheapest trips' })).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Straight to the city' })).toBeVisible()
     }
     await page.waitForTimeout(500)
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)

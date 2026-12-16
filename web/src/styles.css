@@ -306,3 +306,4 @@ footer { max-width: 1200px; margin: 1rem auto 2rem; padding: 0 1rem; font-size: 
 .soccer-ball { flex: none; }
 .hero.pitch .picker-field { color: var(--text); }
 .place-side { display: contents; }
+.sort-field { max-width: 22rem; margin: .25rem 0 .5rem; }

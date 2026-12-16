@@ -196,6 +196,33 @@ public class MatchTests
     }
 
     [Fact]
+    public void A_flight_straight_to_the_stadium_city_is_picked_even_when_a_farther_airport_is_cheaper()
+    {
+        Airport vlc = A("VLC", "Valencia", "ES", 39.4893, -0.4816), alc = A("ALC", "Alicante", "ES", 38.2822, -0.5582), bgy = Book.Find("BGY")!;
+        var near = new List<(Airport, double)> { (vlc, 11), (alc, 134) };
+        Journey J(Airport n, double km, params Fare[] legs) => new(legs, n, km, legs.Sum(l => l.Price));
+        var toAlc = J(alc, 134, F("WAW", "ALC", "2027-01-09T05:35", null, 139));
+        var toVlc = J(vlc, 11, F("WAW", "VLC", "2027-01-09T06:10", null, 279));
+        var viaBgy = J(vlc, 11, F("WMI", "BGY", "2027-01-09T06:00", "2027-01-09T08:00", 50), F("BGY", "VLC", "2027-01-09T10:00", "2027-01-09T12:00", 60));
+        var backAlcKrk = J(alc, 134, F("ALC", "KRK", "2027-01-10T06:05", null, 120));
+        var backAlcWmi = J(alc, 134, F("ALC", "WMI", "2027-01-10T08:00", null, 200));
+
+        var s = MatchTravel.Straight([toAlc, toVlc, viaBgy], [backAlcKrk, backAlcWmi], near)!;
+        Assert.Equal("VLC", s.Out.Near.Iata);                  // not the cheaper Alicante, not the change at Bergamo
+        Assert.False(s.BackStraight);                           // nothing straight back from Valencia …
+        Assert.Equal("WMI", s.Back!.Last.To);                   // … so the cheapest way back to Warsaw (Krakow is another city)
+        Assert.Equal(479m, s.TotalPln);
+
+        var vlcWaw = J(vlc, 11, F("VLC", "WAW", "2027-01-10T19:00", null, 300));
+        var both = MatchTravel.Straight([toAlc, toVlc], [backAlcWmi, vlcWaw], near)!;
+        Assert.True(both.BackStraight);
+        Assert.Equal("VLC", both.Back!.Near.Iata);
+
+        Assert.Null(MatchTravel.Straight([toAlc, viaBgy], [backAlcWmi], near));   // nothing straight to Valencia – no such card
+        _ = bgy;
+    }
+
+    [Fact]
     public void Airports_across_the_sea_are_not_near_the_stadium()
     {
         var book = new AirportBook([
