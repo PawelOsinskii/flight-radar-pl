@@ -191,6 +191,20 @@ test('fly to a match: a club, one of its fixtures, airports near the stadium, bu
   await expect(page.getByRole('region', { name: 'Straight to the city' })).toContainText('From Warsaw')
 })
 
+test('fly to a match: a trip card says where to sleep and opens Booking.com for the travellers', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('tab', { name: /Fly to a match/ }).click()
+  await page.getByLabel('Team country').selectOption({ label: 'Italy' })
+  await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
+  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Internazionale – Juventus/ }).click()
+  await page.getByLabel('Hotel for').selectOption('2')
+  const hotel = page.getByRole('group', { name: 'Hotel' }).first()
+  await expect(hotel).toContainText(/night.? in /)
+  await expect(hotel).toContainText('2 travellers')
+  await expect(hotel.getByRole('link', { name: /Booking\.com/ })).toHaveAttribute('href', /booking\.com\/searchresults\.html\?ss=.*group_adults=2/)
+  await expect(hotel.getByRole('link', { name: /on the map/ })).toHaveAttribute('href', /google\.com\/maps\/search\/hotels/)
+})
+
 test('fly to a match: one way hides the way back; sort by distance', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('tab', { name: /Fly to a match/ }).click()

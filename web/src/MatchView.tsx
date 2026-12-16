@@ -7,8 +7,8 @@ import { Flag } from './Flag'
 import { Pass, PassRoute } from './Pass'
 import { parseSide, PlacePicker, sideText, type Side } from './Places'
 import { useStored } from './Filters'
-import { Ball, Calendar, Clock, External, Hourglass, Landing, Pin, TakeOff } from './icons'
-import type { Fare, Fixture, Journey, MatchQuery, NearAirport, Origin, Team, TransitInfo } from './types'
+import { Ball, Calendar, Clock, External, Hourglass, Landing, Pin, TakeOff, Bed } from './icons'
+import type { Fare, Fixture, Journey, MatchQuery, NearAirport, Origin, StayInfo, Team, TransitInfo } from './types'
 import { usePolling } from './usePolling'
 
 const NATIONS: Record<string, string> = { 'GB-ENG': 'England', 'GB-SCT': 'Scotland', 'GB-WLS': 'Wales', 'GB-NIR': 'Northern Ireland', XK: 'Kosovo' }
@@ -51,6 +51,8 @@ export function MatchView({ origin }: { origin: Origin }) {
   const oneWay = tripText === 'oneway'
   const [sortText, setSort] = useStored<string>('match-sort', 'price')
   const byKm = sortText === 'distance'
+  const [peopleText, setPeople] = useStored<string>('match-travellers', '1')
+  const travellers = Number(peopleText) || 1
   const [homeCountries, setHomeCountries] = useState<string[]>([])
   const [moreOpen, setMoreOpen] = useState(false)
   const [retry, setRetry] = useState(0)
@@ -95,7 +97,7 @@ export function MatchView({ origin }: { origin: Origin }) {
     : team ? { lat: team.lat, lon: team.lon, country: team.country, name: team.venue ?? team.name } : null
 
   const q: MatchQuery | null = venue && date && kick
-    ? { lat: venue.lat, lon: venue.lon, country: venue.country.split('-')[0], kickoff: `${date}T${kick}`, out, back, radius, changes, before, after, oneWay }
+    ? { lat: venue.lat, lon: venue.lon, country: venue.country.split('-')[0], kickoff: `${date}T${kick}`, out, back, radius, changes, before, after, oneWay, travellers }
     : null
   const key = q ? JSON.stringify(q) : null
   const { data, error, loading } = usePolling(key, () => api.match(q!))
@@ -212,6 +214,11 @@ export function MatchView({ origin }: { origin: Origin }) {
               <option value="price">Price – cheapest first</option><option value="distance">Distance – airport nearest the stadium first</option>
             </select>
           </label>
+          <label className="field sort-field"><span><Bed size={16} /> Hotel for</span>
+            <select value={travellers} onChange={e => setPeople(e.target.value)} aria-label="Hotel for">
+              {[1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>{n} traveller{n > 1 ? 's' : ''}</option>)}
+            </select>
+          </label>
           {data.pending > 0 && <p className="progress" role="status"><Hourglass size={16} /> Checking Ryanair and Wizz Air timetables – {data.pending} left. Results fill in as they arrive.</p>}
           {data.notes.map(n => <p key={n} className="note">⚠️ {n}</p>)}
 
@@ -241,6 +248,7 @@ export function MatchView({ origin }: { origin: Origin }) {
                     {s.back && <JourneyLegs j={s.back} icon={<Landing size={16} />} />}
                     {!data.oneWay && !s.back && <p className="small muted">No flight back on these days.</p>}
                     {!data.oneWay && s.back && !s.backStraight && <p className="small muted">Nothing flies straight back from {s.out.near.city} on these days – this is the cheapest way back.</p>}
+                    {s.stay && <StayLine s={s.stay} back={s.back} travellers={travellers} />}
                   </>}
                   stub={<><small className="stub-k">{data.oneWay || !s.back ? 'One way' : 'Return, total'}</small><b className="price-big">{pln(s.totalPln)}</b></>} />
               </ul>
@@ -258,6 +266,7 @@ export function MatchView({ origin }: { origin: Origin }) {
                       <PassRoute from={t.out.legs[0].from} to={t.out.near} />
                       <JourneyLegs j={t.out} icon={<TakeOff size={16} />} />
                       <JourneyLegs j={t.back} icon={<Landing size={16} />} />
+                      {t.stay && <StayLine s={t.stay} back={t.back} travellers={travellers} />}
                     </>}
                     stub={<><small className="stub-k">Return, total</small><b className="price-big">{pln(t.totalPln)}</b></>} />
                 ))}
@@ -315,6 +324,24 @@ function JourneyList({ title, list, empty }: { title: string; list: Journey[]; e
         </ul>
       )}
     </section>
+  )
+}
+
+/** The night(s) of the trip: where and when, and a hotel search on Booking.com (no prices here – they change by the minute). */
+function StayLine({ s, back, travellers }: { s: StayInfo; back: Journey | null; travellers: number }) {
+  const d = (x: string) => day(`${x}T12:00:00`)
+  return (
+    <div className="stay" role="group" aria-label="Hotel">
+      <p>
+        <Bed size={16} /> <b>{s.nights} night{s.nights > 1 ? 's' : ''} in {s.city}</b> <span className="muted">· {d(s.checkIn)} → {d(s.checkOut)} · {travellers} traveller{travellers > 1 ? 's' : ''}</span>
+      </p>
+      {s.byTheAirport && back && <p className="small muted">Your flight back leaves {back.near.city} at {time(back.legs[0].departure)} – sleep there, close to the airport, and go after the match.</p>}
+      {s.earlyFlight && <p className="small muted">The flight back is before 7:00 – you may prefer the night at the airport or the first bus to it instead of a hotel.</p>}
+      <div className="stay-links">
+        <a className="btn" href={s.booking} target="_blank" rel="noreferrer">Hotels on Booking.com <External size={14} /></a>
+        <a className="btn" href={s.map} target="_blank" rel="noreferrer">Hotels on the map <External size={14} /></a>
+      </div>
+    </div>
   )
 }
 

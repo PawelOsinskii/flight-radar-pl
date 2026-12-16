@@ -38,6 +38,9 @@ builder.Services.AddSingleton(new TravelpayoutsToken(builder.Configuration["Trav
     ?? new ConfigurationBuilder().AddUserSecrets<Program>(optional: true).Build()["Travelpayouts:Token"]
     ?? (builder.Configuration.GetValue<bool>("Demo") ? "demo" : null)));
 builder.Services.AddScoped<Travelpayouts>();
+// partner links (e.g. Travelpayouts for Booking.com): a template with {url}, kept out of the repository like the token
+builder.Services.AddSingleton(new PartnerLinks(builder.Configuration["Partners:Booking"]
+    ?? new ConfigurationBuilder().AddUserSecrets<Program>(optional: true).Build()["Partners:Booking"]));
 builder.Services.AddScoped<Football>();
 builder.Services.AddScoped<TransitPlanner>();
 builder.Services.AddSingleton<FetchQueue>();

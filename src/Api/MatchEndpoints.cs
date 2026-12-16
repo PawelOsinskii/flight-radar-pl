@@ -13,14 +13,16 @@ public record FixtureDto(string Competition, DateTime KickoffUtc, DateTime Kicko
 public record NearDto(AirportDto Airport, double Km, int MarginMinutes, DateTime LandBy, DateTime LeaveFrom, string Directions);
 
 public record JourneyDto(IReadOnlyList<FareDto> Legs, AirportDto Near, double Km, decimal Pln, bool Direct);
-public record MatchTripDto(JourneyDto Out, JourneyDto Back, decimal TotalPln);
+public record MatchTripDto(JourneyDto Out, JourneyDto Back, decimal TotalPln, StayDto? Stay);
+public record StayDto(DateOnly CheckIn, DateOnly CheckOut, int Nights, string City, bool ByTheAirport, bool EarlyFlight, string Booking, string Map);
+public record PartnerLinks(string? Booking);
 
 public record MatchResult(DateTime KickoffLocal, DateTime KickoffUtc, IReadOnlyList<AirportDto> Home, IReadOnlyList<AirportDto> ReturnTo, bool SameCity,
     IReadOnlyList<NearDto> Near,
     IReadOnlyList<JourneyDto> There, IReadOnlyList<JourneyDto> Back, IReadOnlyList<MatchTripDto> Trips, StraightDto? Straight, bool OneWay, bool Changes, int Pending,
     IReadOnlyList<string> Notes);
 
-public record StraightDto(JourneyDto Out, JourneyDto? Back, bool BackStraight, decimal TotalPln);
+public record StraightDto(JourneyDto Out, JourneyDto? Back, bool BackStraight, decimal TotalPln, StayDto? Stay);
 
 public record TransitDto(int Minutes, int Changes, IReadOnlyList<string> Lines, DateTime DepartLocal, DateTime ArriveLocal, bool Typical);
 
@@ -54,7 +56,7 @@ public static partial class Endpoints
 
         api.MapGet("/flights", async (double? lat, double? lon, string? country, string? kickoff, string? from, string? fromCity, bool? fromOnly, double? fromKm,
             string? to, string? toCity, bool? toOnly, double? toKm, double? radius,
-            string? changes, int? before, int? after, bool? oneWay, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp, FetchQueue queue, PriceLog log, Rates rates,
+            string? changes, int? before, int? after, bool? oneWay, int? travellers, PartnerLinks partners, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp, FetchQueue queue, PriceLog log, Rates rates,
             Notes notes, TimeProvider clock) =>
         {
             if (lat is null || lon is null || string.IsNullOrWhiteSpace(country)) return Error("Pick the stadium.");
@@ -189,12 +191,19 @@ public static partial class Endpoints
                 MatchTravel.DirectionsLink(x.Airport, m.Lat, m.Lon))).ToList();
             var trips = one ? [] : MatchTravel.Trips(there, back, sameCity);
             var straight = MatchTravel.Straight(there, back, near, sameCity);
+            var stadiumCity = near.Count > 0 ? near.MinBy(x => x.Km).Airport.City : null;
+            var people = Math.Clamp(travellers ?? 1, 1, 9);
+            StayDto? StayOf(Journey o, Journey? b) =>
+                stadiumCity is null || Stay.For(o, b, m, stadiumCity) is not { } s ? null
+                    : new(s.CheckIn, s.CheckOut, s.Nights, s.City, s.ByTheAirport, s.EarlyFlight,
+                        Stay.Partner(Stay.BookingLink(s, people), partners.Booking), Stay.MapLink(s));
             var straightDto = straight is null ? null
-                : one ? new StraightDto(J(straight.Out), null, false, straight.Out.Pln)
-                : new StraightDto(J(straight.Out), straight.Back is null ? null : J(straight.Back), straight.BackStraight, straight.TotalPln);
+                : one ? new StraightDto(J(straight.Out), null, false, straight.Out.Pln, StayOf(straight.Out, null))
+                : new StraightDto(J(straight.Out), straight.Back is null ? null : J(straight.Back), straight.BackStraight, straight.TotalPln,
+                    straight.Back is null ? null : StayOf(straight.Out, straight.Back));
             return Results.Ok(new MatchResult(local, m.KickoffUtc, home.Select(Dto).ToList(), ret.Select(Dto).ToList(), sameCity, nearDtos,
                 there.Take(40).Select(J).ToList(), back.Take(40).Select(J).ToList(),
-                trips.Take(15).Select(t => new MatchTripDto(J(t.Out), J(t.Back), t.TotalPln)).ToList(), straightDto, one, withChanges, pending, notes.All));
+                trips.Take(15).Select(t => new MatchTripDto(J(t.Out), J(t.Back), t.TotalPln, StayOf(t.Out, t.Back))).ToList(), straightDto, one, withChanges, pending, notes.All));
         });
 
         api.MapGet("/transit", async (string? airport, double? lat, double? lon, string? kickoff, string? country, AirportBook book, TransitPlanner transit) =>

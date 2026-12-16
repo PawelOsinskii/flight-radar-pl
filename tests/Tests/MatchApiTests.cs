@@ -77,6 +77,24 @@ public class MatchApiTests
     }
 
     [Fact]
+    public async Task Trips_say_where_to_sleep_with_a_booking_link_for_the_travellers()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        var j = await UntilReady(c, $"/api/match/flights?{SanSiro}&fromCity=WMI&radius=100&changes=no&travellers=2");
+        var stays = j.GetProperty("trips").EnumerateArray().Append(j.GetProperty("straight"))
+            .Where(t => t.ValueKind != JsonValueKind.Null && t.GetProperty("stay").ValueKind != JsonValueKind.Null)
+            .Select(t => t.GetProperty("stay")).ToList();
+        Assert.NotEmpty(stays);
+        Assert.All(stays, s =>
+        {
+            Assert.StartsWith("https://www.booking.com/searchresults.html?ss=", s.GetProperty("booking").GetString());
+            Assert.Contains("group_adults=2", s.GetProperty("booking").GetString());
+            Assert.True(s.GetProperty("nights").GetInt32() >= 1);
+        });
+    }
+
+    [Fact]
     public async Task One_way_shows_only_flights_there()
     {
         using var f = new ApiFactory();
