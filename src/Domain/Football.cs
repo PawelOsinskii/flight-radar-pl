@@ -1,0 +1,125 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace Domain;
+
+/// <summary>
+/// A club of a European top division with its home stadium (Wikidata). Country – ISO code, the UK nations as GB-ENG, GB-SCT, GB-WLS, GB-NIR.
+/// Aliases – how fixture lists write the club ("Internazionale", "Man Utd").
+/// </summary>
+public record Team(string Id, string Name, string Country, string League, string? Venue, string? City, double Lat, double Lon,
+    IReadOnlyList<string>? Aliases = null);
+
+/// <summary>A match from a fixture list. Kickoff – UTC; KickoffKnown false when the time is not set yet (only the day).</summary>
+public record Fixture(string Competition, DateTime KickoffUtc, bool KickoffKnown, string Home, string Away, string Venue,
+    Team? HomeTeam, Team? AwayTeam);
+
+/// <summary>A fixture list from fixturedownload.com (free, no key): leagues, UEFA club competitions and the Nations League.</summary>
+public record Competition(string Slug, string Name, string? Country);
+
+public static class Competitions
+{
+    /// <summary>The feeds used; Country – the league's country (helps matching), null for international competitions.</summary>
+    public static readonly IReadOnlyList<Competition> All =
+    [
+        new("epl", "Premier League", "GB-ENG"), new("championship", "Championship", "GB-ENG"),
+        new("la-liga", "La Liga", "ES"), new("serie-a", "Serie A", "IT"), new("bundesliga", "Bundesliga", "DE"),
+        new("ligue-1", "Ligue 1", "FR"), new("eredivisie", "Eredivisie", "NL"), new("primeira-liga", "Primeira Liga", "PT"),
+        new("scottish-premiership", "Scottish Premiership", "GB-SCT"), new("super-lig", "Süper Lig", "TR"),
+        new("champions-league", "Champions League", null), new("europa-league", "Europa League", null),
+        new("conference-league", "Conference League", null), new("nations-league", "Nations League", null),
+    ];
+
+    /// <summary>The season of a date: a season starts in July ("2026" = 2026/27).</summary>
+    public static int Season(DateOnly today) => today.Month >= 7 ? today.Year : today.Year - 1;
+
+    public static string FeedUrl(Competition c, int season) => $"https://fixturedownload.com/feed/json/{c.Slug}-{season}";
+}
+
+public static class FixtureJson
+{
+    /// <summary>Matches of one feed; a kickoff of exactly 00:00 UTC means "time not set yet".</summary>
+    public static List<Fixture> Parse(string json, Competition c, TeamBook teams)
+    {
+        var list = new List<Fixture>();
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Array) return list;
+        foreach (var m in doc.RootElement.EnumerateArray())
+        {
+            if (!DateTime.TryParse(m.GetProperty("DateUtc").GetString(), CultureInfo.InvariantCulture,
+                    DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var at)) continue;
+            var home = m.GetProperty("HomeTeam").GetString() ?? "";
+            var away = m.GetProperty("AwayTeam").GetString() ?? "";
+            var venue = (m.TryGetProperty("Location", out var l) ? l.GetString() : null)?.Trim() ?? "";
+            if (home.Length == 0 || away.Length == 0) continue;
+            list.Add(new Fixture(c.Name, at, at.TimeOfDay != TimeSpan.Zero, home, away, venue,
+                teams.Match(home, venue, c.Country), teams.Match(away, null, c.Country)));
+        }
+        return list;
+    }
+}
+
+/// <summary>Clubs with their stadiums; finds a club by the name a fixture list uses.</summary>
+public sealed class TeamBook
+{
+    readonly Dictionary<string, Team> byId;
+    readonly Dictionary<string, Team> byAlias = new(StringComparer.Ordinal);
+
+    public TeamBook(IEnumerable<Team> teams)
+    {
+        byId = teams.GroupBy(t => t.Id).ToDictionary(g => g.Key, g => g.First());
+        foreach (var t in byId.Values)
+            foreach (var a in (t.Aliases ?? []).Append(t.Name))
+                byAlias.TryAdd(Text.Normalize(a), t);
+    }
+
+    public IReadOnlyCollection<Team> All => byId.Values;
+    public Team? Find(string? id) => id is null ? null : byId.GetValueOrDefault(id);
+
+    public static TeamBook FromJson(string json) =>
+        new(JsonSerializer.Deserialize<List<Team>>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? []);
+
+    // words that say nothing about which club it is
+    static readonly HashSet<string> Filler =
+    [
+        "fc", "afc", "cf", "ac", "as", "ss", "ssc", "sc", "sv", "fk", "sk", "bk", "if", "ff", "cd", "ud", "rcd", "rc", "sd", "ca",
+        "club", "calcio", "de", "del", "the", "football", "futbol", "united", "city", "a", "of", "spor", "kulubu", "jk", "fsv", "tsv",
+        "vfb", "vfl", "tsg", "sl", "cp", "hsc", "ogc", "losc", "estac", "athletic", "kv", "krc", "rsc",
+    ];
+
+    static List<string> Words(string? s) =>
+        Regex.Split(Text.Normalize(s), "[^a-z0-9]+").Where(w => w.Length > 0 && !Filler.Contains(w) && !Regex.IsMatch(w, "^(18|19|20)\\d\\d$")).ToList();
+
+    /// <summary>How well two names agree, 0–1: shared words, also shortened ones ("Nott'm" ~ "Nottingham").</summary>
+    static double Similar(string? a, string? b)
+    {
+        var x = Words(a);
+        var y = Words(b);
+        if (x.Count == 0 || y.Count == 0) return 0;
+        double hit = 0;
+        foreach (var w in x)
+            if (y.Contains(w)) hit += 1;
+            else if (w.Length >= 3 && y.Any(v => v.Length >= 3 && (v.StartsWith(w) || w.StartsWith(v)))) hit += 0.8;
+        return hit / Math.Min(x.Count, y.Count);
+    }
+
+    /// <summary>
+    /// The club a fixture list means: an exact alias first, then the best name match (in the league's country when known),
+    /// with the stadium name as a second clue. Null when nothing matches well enough – better no stadium than a wrong one.
+    /// </summary>
+    public Team? Match(string name, string? venue, string? country)
+    {
+        if (byAlias.TryGetValue(Text.Normalize(name), out var exact)) return exact;
+        Team? best = null;
+        double top = 0;
+        foreach (var t in byId.Values)
+        {
+            if (country is not null && t.Country != country) continue;
+            var s = Similar(name, t.Name);
+            if (venue is { Length: > 0 } && t.Venue is not null) s = Math.Max(s, 0.9 * Similar(venue, t.Venue) + (s > 0 ? 0.1 : 0));
+            if (s > top) (top, best) = (s, t);
+        }
+        return top >= 0.99 ? best : null;
+    }
+}

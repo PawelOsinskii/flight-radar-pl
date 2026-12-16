@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <None Include="..\..\samples\airlines\**" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\samples\match\**" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

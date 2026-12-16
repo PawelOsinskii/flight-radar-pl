@@ -1,0 +1,211 @@
+namespace Domain;
+
+/// <summary>Local time of a country (one zone per country is enough for European airports and stadiums).</summary>
+public static class Zones
+{
+    static readonly Dictionary<string, string> ByCountry = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["GB"] = "Europe/London", ["IE"] = "Europe/Dublin", ["PT"] = "Europe/Lisbon", ["IS"] = "Atlantic/Reykjavik", ["FO"] = "Atlantic/Faroe",
+        ["ES"] = "Europe/Madrid", ["FR"] = "Europe/Paris", ["BE"] = "Europe/Brussels", ["NL"] = "Europe/Amsterdam", ["LU"] = "Europe/Luxembourg",
+        ["DE"] = "Europe/Berlin", ["CH"] = "Europe/Zurich", ["AT"] = "Europe/Vienna", ["IT"] = "Europe/Rome", ["MT"] = "Europe/Malta",
+        ["SM"] = "Europe/San_Marino", ["AD"] = "Europe/Andorra", ["MC"] = "Europe/Monaco", ["LI"] = "Europe/Vaduz", ["GI"] = "Europe/Gibraltar",
+        ["DK"] = "Europe/Copenhagen", ["NO"] = "Europe/Oslo", ["SE"] = "Europe/Stockholm", ["PL"] = "Europe/Warsaw", ["CZ"] = "Europe/Prague",
+        ["SK"] = "Europe/Bratislava", ["HU"] = "Europe/Budapest", ["SI"] = "Europe/Ljubljana", ["HR"] = "Europe/Zagreb", ["BA"] = "Europe/Sarajevo",
+        ["RS"] = "Europe/Belgrade", ["ME"] = "Europe/Podgorica", ["MK"] = "Europe/Skopje", ["AL"] = "Europe/Tirane", ["XK"] = "Europe/Belgrade",
+        ["FI"] = "Europe/Helsinki", ["EE"] = "Europe/Tallinn", ["LV"] = "Europe/Riga", ["LT"] = "Europe/Vilnius", ["UA"] = "Europe/Kyiv",
+        ["MD"] = "Europe/Chisinau", ["RO"] = "Europe/Bucharest", ["BG"] = "Europe/Sofia", ["GR"] = "Europe/Athens", ["CY"] = "Asia/Nicosia",
+        ["TR"] = "Europe/Istanbul", ["IL"] = "Asia/Jerusalem", ["BY"] = "Europe/Minsk", ["RU"] = "Europe/Moscow", ["GE"] = "Asia/Tbilisi",
+        ["AM"] = "Asia/Yerevan", ["AZ"] = "Asia/Baku", ["KZ"] = "Asia/Almaty", ["MA"] = "Africa/Casablanca", ["EG"] = "Africa/Cairo",
+        ["JO"] = "Asia/Amman", ["AE"] = "Asia/Dubai", ["TN"] = "Africa/Tunis",
+    };
+
+    /// <summary>Country code of a team or airport ("GB-ENG" → "GB").</summary>
+    public static string Country(string code) => code.Split('-')[0].ToUpperInvariant();
+
+    static TimeZoneInfo? Zone(string country) =>
+        ByCountry.TryGetValue(Country(country), out var id) && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var z) ? z : null;
+
+    /// <summary>Local time in the country → UTC (an unknown country – Central European time).</summary>
+    public static DateTime ToUtc(DateTime local, string country)
+    {
+        var z = Zone(country) ?? TimeZoneInfo.FindSystemTimeZoneById("Europe/Warsaw");
+        return TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), z);
+    }
+
+    public static DateTime ToLocal(DateTime utc, string country)
+    {
+        var z = Zone(country) ?? TimeZoneInfo.FindSystemTimeZoneById("Europe/Warsaw");
+        return TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), z);
+    }
+}
+
+/// <summary>Where the match is: the stadium's position and country, and the kickoff in UTC.</summary>
+public record MatchPlace(double Lat, double Lon, string Country, DateTime KickoffUtc);
+
+/// <summary>
+/// One way to get there (or back): a direct flight, or two flights with a change at a hub on separate tickets.
+/// Near – the airport by the stadium, Km – from it to the stadium. Pln – the price of all legs.
+/// </summary>
+public record Journey(IReadOnlyList<Fare> Legs, Airport Near, double Km, decimal Pln)
+{
+    public Fare First => Legs[0];
+    public Fare Last => Legs[^1];
+    public bool Direct => Legs.Count == 1;
+}
+
+/// <summary>There and back to the same home city, with the total price.</summary>
+public record MatchTrip(Journey Out, Journey Back, decimal TotalPln);
+
+/// <summary>
+/// "Fly to a match": the airports near a stadium (any country), when you must land to make the kickoff
+/// (1 hour + 1 minute per km to the stadium), when you can fly back, and connections with a change.
+/// </summary>
+public static class MatchTravel
+{
+    /// <summary>Days before and after the match that are searched.</summary>
+    public const int DaysBefore = 2, DaysAfter = 2;
+
+    /// <summary>How long the match lasts with the time to get out of the stadium.</summary>
+    public static readonly TimeSpan MatchLength = TimeSpan.FromHours(2);
+
+    /// <summary>Shortest change between two flights on separate tickets.</summary>
+    public static readonly TimeSpan MinChange = TimeSpan.FromHours(3);
+
+    /// <summary>Longest change considered – a night at the hub is fine, a whole day is not.</summary>
+    public static readonly TimeSpan MaxChange = TimeSpan.FromHours(20);
+
+    /// <summary>The time between landing and kickoff: 1 hour plus 1 minute per km to the stadium (120 km → 3 h).</summary>
+    public static TimeSpan Margin(double km) => TimeSpan.FromMinutes(60 + Math.Round(km));
+
+    /// <summary>Airports with airline flights within the radius of the stadium, nearest first – whatever country they are in.</summary>
+    public static List<(Airport Airport, double Km)> Nearby(AirportBook book, double lat, double lon, double radiusKm) =>
+        book.All.Where(a => a.Listed)
+            .Select(a => (Airport: a, Km: Geo.Km(lat, lon, a.Lat, a.Lon)))
+            .Where(x => x.Km <= radiusKm)
+            .OrderBy(x => x.Km).ToList();
+
+    /// <summary>Arrival time, or an estimate from the distance when the airline doesn't give it (30 min + 800 km/h).</summary>
+    public static DateTime ArrivalLocal(Fare f, AirportBook book)
+    {
+        if (f.Arrival is { } a) return a;
+        var km = book.Find(f.From) is { } x && book.Find(f.To) is { } y ? Geo.Km(x, y) : 1500;
+        return f.Departure.AddMinutes(30 + km / 800 * 60);
+    }
+
+    static DateTime Utc(DateTime local, string iata, AirportBook book) => Zones.ToUtc(local, book.Find(iata)?.Country ?? "PL");
+
+    /// <summary>Latest landing (UTC) at an airport this far from the stadium.</summary>
+    public static DateTime LandBy(MatchPlace m, double km) => m.KickoffUtc - Margin(km);
+
+    /// <summary>Earliest take-off (UTC) after the match from an airport this far from the stadium.</summary>
+    public static DateTime LeaveFrom(MatchPlace m, double km) => m.KickoffUtc + MatchLength + Margin(km);
+
+    /// <summary>Days with flights that can matter: from 2 days before the match to 2 days after.</summary>
+    public static IEnumerable<DateOnly> Days(MatchPlace m)
+    {
+        var d = DateOnly.FromDateTime(Zones.ToLocal(m.KickoffUtc, m.Country));
+        for (var i = -DaysBefore; i <= DaysAfter; i++) yield return d.AddDays(i);
+    }
+
+    /// <summary>
+    /// Ways there: direct flights from home airports landing near the stadium in time, and – from `firsts` (home → hub) and
+    /// `seconds` (hub → near) – connections at the same hub airport with at least 3 hours to change. Cheapest per flight first.
+    /// </summary>
+    public static List<Journey> There(MatchPlace m, IEnumerable<Fare> fares, ISet<string> home, IReadOnlyDictionary<string, (Airport Airport, double Km)> near,
+        AirportBook book, Func<Fare, decimal?> pln, IEnumerable<Fare>? firsts = null, IEnumerable<Fare>? seconds = null)
+    {
+        var lo = Zones.ToLocal(m.KickoffUtc, m.Country).Date.AddDays(-DaysBefore);
+        bool InTime(Fare f) => near.TryGetValue(f.To, out var n) && Utc(ArrivalLocal(f, book), f.To, book) <= LandBy(m, n.Km) && f.Departure >= lo;
+        var list = new List<Journey>();
+        foreach (var f in fares.Where(f => home.Contains(f.From) && InTime(f)))
+            if (pln(f) is { } p) list.Add(new Journey([f], near[f.To].Airport, near[f.To].Km, p));
+        if (firsts is not null && seconds is not null)
+        {
+            var second = seconds.Where(InTime).ToList();
+            foreach (var a in firsts.Where(f => home.Contains(f.From) && f.Departure >= lo.AddDays(-1)))
+            {
+                if (pln(a) is not { } pa) continue;
+                var landed = Utc(ArrivalLocal(a, book), a.To, book);
+                foreach (var b in second.Where(b => b.From == a.To))
+                {
+                    var gap = Utc(b.Departure, b.From, book) - landed;
+                    if (gap >= MinChange && gap <= MaxChange && pln(b) is { } pb)
+                        list.Add(new Journey([a, b], near[b.To].Airport, near[b.To].Km, pa + pb));
+                }
+            }
+        }
+        return Cheapest(list);
+    }
+
+    /// <summary>Ways back home after the match: direct flights and connections (near → hub → home), cheapest first.</summary>
+    public static List<Journey> Back(MatchPlace m, IEnumerable<Fare> fares, ISet<string> home, IReadOnlyDictionary<string, (Airport Airport, double Km)> near,
+        AirportBook book, Func<Fare, decimal?> pln, IEnumerable<Fare>? firsts = null, IEnumerable<Fare>? seconds = null)
+    {
+        var hi = Zones.ToLocal(m.KickoffUtc, m.Country).Date.AddDays(DaysAfter + 1);
+        bool After(Fare f) => near.TryGetValue(f.From, out var n) && Utc(f.Departure, f.From, book) >= LeaveFrom(m, n.Km) && f.Departure < hi;
+        var list = new List<Journey>();
+        foreach (var f in fares.Where(f => home.Contains(f.To) && After(f)))
+            if (pln(f) is { } p) list.Add(new Journey([f], near[f.From].Airport, near[f.From].Km, p));
+        if (firsts is not null && seconds is not null)
+        {
+            var second = seconds.Where(f => home.Contains(f.To)).ToList();
+            foreach (var a in firsts.Where(After))
+            {
+                if (pln(a) is not { } pa) continue;
+                var landed = Utc(ArrivalLocal(a, book), a.To, book);
+                foreach (var b in second.Where(b => b.From == a.To))
+                {
+                    var gap = Utc(b.Departure, b.From, book) - landed;
+                    if (gap >= MinChange && gap <= MaxChange && pln(b) is { } pb)
+                        list.Add(new Journey([a, b], near[a.From].Airport, near[a.From].Km, pa + pb));
+                }
+            }
+        }
+        return Cheapest(list);
+    }
+
+    static List<Journey> Cheapest(List<Journey> list) =>
+        list.GroupBy(j => string.Join('|', j.Legs.Select(l => $"{l.Airline}{l.From}{l.To}{l.Departure:yyyyMMddHHmm}")))
+            .Select(g => g.MinBy(j => j.Pln)!)
+            .OrderBy(j => j.Pln).ThenBy(j => j.Last.Departure).ToList();
+
+    /// <summary>
+    /// The cheapest way there and back for every home city (the return may use another airport near the stadium
+    /// and another airport of the home city), cheapest trip first.
+    /// </summary>
+    public static List<MatchTrip> Trips(IEnumerable<Journey> there, IEnumerable<Journey> back)
+    {
+        var backs = back.GroupBy(j => Metro.Key(j.Last.To)).ToDictionary(g => g.Key, g => g.MinBy(j => j.Pln)!);
+        return there.GroupBy(j => Metro.Key(j.First.From))
+            .Select(g => g.MinBy(j => j.Pln)!)
+            .Where(o => backs.ContainsKey(Metro.Key(o.First.From)))
+            .Select(o => new MatchTrip(o, backs[Metro.Key(o.First.From)], o.Pln + backs[Metro.Key(o.First.From)].Pln))
+            .OrderBy(t => t.TotalPln).ToList();
+    }
+
+    /// <summary>
+    /// Airports to change at: reachable from home and with a flight on to an airport near the stadium (routes, no prices),
+    /// at most `limit`, the ones with the shortest detour first. Home and near airports are never hubs.
+    /// </summary>
+    public static List<string> Hubs(IEnumerable<RouteLink> fromHome, IEnumerable<RouteLink> toNear, AirportBook book,
+        ISet<string> home, IReadOnlyDictionary<string, (Airport Airport, double Km)> near, int limit = 6)
+    {
+        var reach = fromHome.Where(r => home.Contains(r.From)).GroupBy(r => r.To).ToDictionary(g => g.Key, g => g.Select(r => r.From).ToList());
+        var onward = toNear.Where(r => near.ContainsKey(r.To)).GroupBy(r => r.From).ToDictionary(g => g.Key, g => g.Select(r => r.To).ToList());
+        var list = new List<(string Hub, double Km)>();
+        foreach (var (hub, froms) in reach)
+        {
+            if (home.Contains(hub) || near.ContainsKey(hub) || !onward.TryGetValue(hub, out var tos) || book.Find(hub) is not { } h) continue;
+            var km = froms.Select(book.Find).OfType<Airport>().Select(a => Geo.Km(a, h)).DefaultIfEmpty(9999).Min()
+                   + tos.Select(book.Find).OfType<Airport>().Select(a => Geo.Km(h, a)).DefaultIfEmpty(9999).Min();
+            list.Add((hub, km));
+        }
+        return list.OrderBy(x => x.Km).Take(limit).Select(x => x.Hub).ToList();
+    }
+
+    /// <summary>Google Maps directions by public transport from the airport to the stadium (opens in the browser).</summary>
+    public static string DirectionsLink(Airport from, double lat, double lon) =>
+        "https://www.google.com/maps/dir/?api=1&travelmode=transit" +
+        $"&origin={from.Lat.ToString(System.Globalization.CultureInfo.InvariantCulture)},{from.Lon.ToString(System.Globalization.CultureInfo.InvariantCulture)}" +
+        $"&destination={lat.ToString(System.Globalization.CultureInfo.InvariantCulture)},{lon.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+}

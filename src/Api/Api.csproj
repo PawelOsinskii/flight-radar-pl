@@ -20,8 +20,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Content Include="Data\**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Data\**" Exclude="Data\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="Data\**\*.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\samples\airlines\**" LinkBase="Demo" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\samples\match\**" LinkBase="Demo" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

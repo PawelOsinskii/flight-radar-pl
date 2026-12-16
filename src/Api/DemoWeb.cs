@@ -4,7 +4,8 @@ namespace Api;
 
 /// <summary>
 /// Demo mode and tests: real airline responses saved once (samples/airlines) instead of the internet.
-/// "Today" is 15 Dec 2026; full data covers January 2027 from Warsaw (e.g. 16 Jan, the weekend of 15–18 Jan, the Barcelona route).
+/// "Today" is 15 Dec 2026; full data covers January 2027 from Warsaw (e.g. 16 Jan, the weekend of 15–18 Jan, the Barcelona route)
+/// and Inter – Juventus at San Siro on 10 Jan 2027 (Modlin ⇄ Bergamo, Serie A fixtures, bus to the stadium).
 /// Counts requests and can "break" chosen addresses – for tests.
 /// </summary>
 public sealed class DemoWeb(string dir) : IWeb
@@ -26,6 +27,7 @@ public sealed class DemoWeb(string dir) : IWeb
         if (url.Contains("oneWayFares?departureAirportIataCode=WMI&outboundDepartureDateFrom=2027-01-01&outboundDepartureDateTo=2027-01-31")) return Ok(Read("ryanair-month.json"));
         if (url.Contains("oneWayFares?")) return Ok("""{"fares":[]}""");
         if (url.Contains("/oneWayFares/WMI/BGY/cheapestPerDay")) return Ok(Read("ryanair-perday.json"));
+        if (url.Contains("/oneWayFares/BGY/WMI/cheapestPerDay?outboundMonthOfDate=2027-01")) return Ok(Read("ryanair-perday-back.json"));
         if (url.Contains("/cheapestPerDay")) return Ok("""{"outbound":{"fares":[]}}""");
         if (url.Contains("roundTripFares?departureAirportIataCode=WMI&outboundDepartureDateFrom=2027-01-15")) return Ok(Read("ryanair-roundtrip.json"));
         if (url.Contains("roundTripFares?")) return Ok("""{"fares":[]}""");
@@ -47,6 +49,10 @@ public sealed class DemoWeb(string dir) : IWeb
         if (url.Contains("prices_for_dates?origin=LIS&destination=WAW&departure_at=2027-01&")) return Ok(Read("tp-lis-waw.json"));
         if (url.Contains("prices_for_dates?origin=WAW&departure_at=2027-01-15&return_at=2027-01-17&")) return Ok(Read("tp-return-waw.json"));
         if (url.Contains("api.travelpayouts.com/aviasales/v3/prices_for_dates")) return Ok("""{"success":true,"data":[]}""");
+        if (url.Contains("fixturedownload.com/feed/json/serie-a-2026")) return Ok(Read("fixtures-serie-a.json"));
+        if (url.Contains("fixturedownload.com/feed/json/")) return Ok("[]");
+        if (url.Contains("api.transitous.org") && url.Contains("fromPlace=45.6694,9.7089")) return Ok(Read("transit-bgy-sansiro.json"));
+        if (url.Contains("api.transitous.org")) return Ok("""{"itineraries":[]}""");
         throw new InvalidOperationException("Unexpected address in a test: " + url);
     }
 

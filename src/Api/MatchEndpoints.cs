@@ -1,0 +1,193 @@
+using System.Globalization;
+using Domain;
+
+namespace Api;
+
+public record TeamDto(string Id, string Name, string Country, string League, string? Venue, string? City, double Lat, double Lon);
+
+/// <param name="KickoffLocal">Kickoff in the stadium's local time; KickoffKnown false – only the day is set yet.</param>
+public record FixtureDto(string Competition, DateTime KickoffUtc, DateTime KickoffLocal, bool KickoffKnown, string Home, string Away,
+    string Venue, TeamDto? HomeTeam, TeamDto? AwayTeam);
+
+/// <param name="LandBy">The latest landing (the airport's local time) to make the kickoff; LeaveFrom – the earliest flight home.</param>
+public record NearDto(AirportDto Airport, double Km, int MarginMinutes, DateTime LandBy, DateTime LeaveFrom, string Directions);
+
+public record JourneyDto(IReadOnlyList<FareDto> Legs, AirportDto Near, double Km, decimal Pln, bool Direct);
+public record MatchTripDto(JourneyDto Out, JourneyDto Back, decimal TotalPln);
+
+public record MatchResult(DateTime KickoffLocal, DateTime KickoffUtc, IReadOnlyList<AirportDto> Home, IReadOnlyList<NearDto> Near,
+    IReadOnlyList<JourneyDto> There, IReadOnlyList<JourneyDto> Back, IReadOnlyList<MatchTripDto> Trips, bool Changes, int Pending,
+    IReadOnlyList<string> Notes);
+
+public record TransitDto(int Minutes, int Changes, IReadOnlyList<string> Lines, DateTime DepartLocal, DateTime ArriveLocal, bool Typical);
+
+public static partial class Endpoints
+{
+    static TeamDto Dto(Team t) => new(t.Id, t.Name, t.Country, t.League, t.Venue, t.City, t.Lat, t.Lon);
+
+    static FixtureDto Dto(Fixture f)
+    {
+        var country = f.HomeTeam?.Country ?? f.AwayTeam?.Country ?? "PL";
+        return new(f.Competition, f.KickoffUtc, Zones.ToLocal(f.KickoffUtc, country), f.KickoffKnown, f.Home, f.Away, f.Venue,
+            f.HomeTeam is { } h ? Dto(h) : null, f.AwayTeam is { } a ? Dto(a) : null);
+    }
+
+    /// <summary>Radius choices for airports near the stadium.</summary>
+    static readonly double[] Radii = [100, 250, 500];
+
+    public static void MapMatchEndpoints(this IEndpointRouteBuilder app)
+    {
+        var api = app.MapGroup("/api/match");
+
+        api.MapGet("/teams", (TeamBook teams) =>
+            teams.All.OrderBy(t => t.Country).ThenBy(t => t.Name, StringComparer.Create(CultureInfo.InvariantCulture, true)).Select(Dto));
+
+        api.MapGet("/fixtures", async (string? team, TeamBook teams, Football football, Notes notes) =>
+        {
+            if (teams.Find(team) is not { } t) return Error("Pick a team.");
+            var list = await football.ForTeam(t);
+            return Results.Ok(new { fixtures = list.Select(Dto).ToList(), notes = notes.All });
+        });
+
+        api.MapGet("/flights", async (double? lat, double? lon, string? country, string? kickoff, string? from, string? fromCity, double? radius,
+            string? changes, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp, FetchQueue queue, PriceLog log, Rates rates,
+            Notes notes, TimeProvider clock) =>
+        {
+            if (lat is null || lon is null || string.IsNullOrWhiteSpace(country)) return Error("Pick the stadium.");
+            if (!DateTime.TryParseExact(kickoff, "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
+                return Error("Give the match day and kickoff time.");
+            var today = Today(clock);
+            var day = DateOnly.FromDateTime(local);
+            if (day < today) return Error("That match has been played.");
+            if (day > today.AddDays(364)) return Error("Airlines sell flights about a year ahead – pick a match within a year.");
+            var r = radius is { } rr && Radii.Contains(rr) ? rr : 250;
+            var m = new MatchPlace(lat.Value, lon.Value, country, Zones.ToUtc(local, country));
+
+            List<Airport> home;
+            if (fromCity is { Length: > 0 })
+            {
+                if (City(book, fromCity) is not { } c) return Error($"Unknown airport {fromCity}.");
+                home = c;
+            }
+            else
+            {
+                var cc = (from ?? "PL").ToUpperInvariant();
+                home = book.Listed.Where(a => a.Country == cc).ToList();
+                if (home.Count == 0) return Error("No airports with Ryanair or Wizz Air flights in that country.");
+            }
+            var near = MatchTravel.Nearby(book, m.Lat, m.Lon, r).Where(x => home.All(h => h.Iata != x.Airport.Iata)).ToList();
+            var nearMap = near.ToDictionary(x => x.Airport.Iata);
+            var homeSet = home.Select(a => a.Iata).ToHashSet();
+            var days = MatchTravel.Days(m).Where(d => d >= today).ToList();
+            var months = days.Select(d => new DateOnly(d.Year, d.Month, 1)).Distinct().ToList();
+
+            var pending = 0;
+            var wizzRoutes = await wizz.Routes();
+            // Ryanair and Wizz Air month calendars of a route: from the cache, or queued for the background (the page asks again)
+            async Task<List<Fare>> Route(string airline, string a, string b)
+            {
+                var got = new List<Fare>();
+                foreach (var mo in months)
+                    if (airline == "FR")
+                    {
+                        if (await ryanair.HasMonth(a, b, mo)) got.AddRange(await ryanair.Month(a, b, mo));
+                        else if (queue.Enqueue("FR", a, b, mo)) pending++;
+                    }
+                    else if (await wizz.Cached(a, b, mo) is { } w) got.AddRange(w);
+                    else if (queue.Enqueue("W6", a, b, mo)) pending++;
+                return got;
+            }
+            var frFrom = new Dictionary<string, List<RouteLink>>();
+            async Task<List<RouteLink>> FrRoutes(string a) => frFrom.TryGetValue(a, out var l) ? l : frFrom[a] = await ryanair.Routes(a);
+
+            // direct flights both ways
+            var fares = new List<Fare>();
+            foreach (var h in home)
+                foreach (var link in (await FrRoutes(h.Iata)).Where(x => nearMap.ContainsKey(x.To)))
+                {
+                    fares.AddRange(await Route("FR", h.Iata, link.To));
+                    fares.AddRange(await Route("FR", link.To, h.Iata));
+                }
+            foreach (var w in wizzRoutes.Where(x => homeSet.Contains(x.From) && nearMap.ContainsKey(x.To)))
+                fares.AddRange(await Route("W6", w.From, w.To));   // Wizz Air months come both ways at once
+            if (tp.Enabled)
+            {
+                var outDays = days.Where(d => d <= day).ToList();
+                var backDays = days.Where(d => d >= day).ToList();
+                foreach (var key in home.Select(a => Metro.Key(a.Iata)).Distinct())
+                    foreach (var d in outDays)
+                        fares.AddRange(WithoutLiveDuplicates((await tp.Day(key, d)).Where(f => nearMap.ContainsKey(f.To) && Known(book, f)), fares));
+                foreach (var key in near.Select(x => Metro.Key(x.Airport.Iata)).Distinct())
+                    foreach (var d in backDays)
+                        fares.AddRange(WithoutLiveDuplicates((await tp.Day(key, d)).Where(f => homeSet.Contains(f.To) && Known(book, f)), fares));
+            }
+            fares = fares.Where(f => f.Day >= today).DistinctBy(f => (f.Airline, f.From, f.To, f.Departure)).ToList();
+
+            var r8 = await rates.Get();
+            decimal? Pln(Fare f) => Money.Pln(f.Price, f.Currency, r8);
+            var there = MatchTravel.There(m, fares, homeSet, nearMap, book, Pln);
+            var back = MatchTravel.Back(m, fares, homeSet, nearMap, book, Pln);
+
+            // one change on separate tickets (Ryanair / Wizz Air): asked for, or nothing direct when everything has arrived
+            var withChanges = changes == "yes" || (changes != "no" && pending == 0 && (there.Count == 0 || back.Count == 0));
+            if (withChanges && near.Count > 0)
+            {
+                var fromHome = new List<RouteLink>();
+                foreach (var h in home) fromHome.AddRange(await FrRoutes(h.Iata));
+                fromHome.AddRange(wizzRoutes.Where(x => homeSet.Contains(x.From)));
+                var toNear = new List<RouteLink>();
+                foreach (var n in near.Take(6)) toNear.AddRange((await FrRoutes(n.Airport.Iata)).Select(x => x with { From = x.To, To = x.From }));
+                toNear.AddRange(wizzRoutes.Where(x => nearMap.ContainsKey(x.To)));
+                var hubs = MatchTravel.Hubs(fromHome, toNear, book, homeSet, nearMap);
+                var firsts = new List<Fare>();
+                var seconds = new List<Fare>();
+                foreach (var hub in hubs)
+                {
+                    foreach (var l in fromHome.Where(x => x.To == hub).DistinctBy(x => (x.Airline, x.From)))
+                    {
+                        var a = Airlines.IsWizz(l.Airline) ? "W6" : "FR";
+                        firsts.AddRange(await Route(a, l.From, hub));
+                        if (a == "FR") firsts.AddRange(await Route(a, hub, l.From));
+                    }
+                    foreach (var l in toNear.Where(x => x.From == hub).DistinctBy(x => (x.Airline, x.To)))
+                    {
+                        var a = Airlines.IsWizz(l.Airline) ? "W6" : "FR";
+                        seconds.AddRange(await Route(a, hub, l.To));
+                        if (a == "FR") seconds.AddRange(await Route(a, l.To, hub));
+                    }
+                }
+                firsts = firsts.Where(f => f.Day >= today).ToList();
+                seconds = seconds.Where(f => f.Day >= today).ToList();
+                there = MatchTravel.There(m, fares, homeSet, nearMap, book, Pln,
+                    firsts.Where(f => homeSet.Contains(f.From)), seconds.Where(f => nearMap.ContainsKey(f.To)));
+                back = MatchTravel.Back(m, fares, homeSet, nearMap, book, Pln,
+                    seconds.Where(f => nearMap.ContainsKey(f.From)), firsts.Where(f => homeSet.Contains(f.To)));
+                if (hubs.Count == 0) notes.Add("No connection with one change on Ryanair or Wizz Air either – try a bigger radius or another home airport.");
+            }
+            if (near.Count == 0) notes.Add($"No airport with airline flights within {r:0} km of the stadium – try a bigger radius.");
+
+            var map = await Mapper(book, rates, log, home.Select(a => Metro.Key(a.Iata)).Concat(near.Select(x => Metro.Key(x.Airport.Iata))),
+                days.Count > 0 ? days[0] : day, days.Count > 0 ? days[^1] : day);
+            JourneyDto J(Journey j) => new(j.Legs.Select(map.Fare).ToList(), Dto(j.Near), Math.Round(j.Km), j.Pln, j.Direct);
+            var nearDtos = near.Select(x => new NearDto(Dto(x.Airport), Math.Round(x.Km), (int)MatchTravel.Margin(x.Km).TotalMinutes,
+                Zones.ToLocal(MatchTravel.LandBy(m, x.Km), x.Airport.Country), Zones.ToLocal(MatchTravel.LeaveFrom(m, x.Km), x.Airport.Country),
+                MatchTravel.DirectionsLink(x.Airport, m.Lat, m.Lon))).ToList();
+            var trips = MatchTravel.Trips(there, back);
+            return Results.Ok(new MatchResult(local, m.KickoffUtc, home.Select(Dto).ToList(), nearDtos,
+                there.Take(40).Select(J).ToList(), back.Take(40).Select(J).ToList(),
+                trips.Take(15).Select(t => new MatchTripDto(J(t.Out), J(t.Back), t.TotalPln)).ToList(), withChanges, pending, notes.All));
+        });
+
+        api.MapGet("/transit", async (string? airport, double? lat, double? lon, string? kickoff, string? country, AirportBook book, TransitPlanner transit) =>
+        {
+            if (book.Find(airport) is not { } a || lat is null || lon is null || string.IsNullOrWhiteSpace(country)) return Error("Pick the airport and the stadium.");
+            if (!DateTime.TryParseExact(kickoff, "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
+                return Error("Give the kickoff time.");
+            // be at the stadium an hour before kickoff
+            var (best, typical) = await transit.Plan(a, lat.Value, lon.Value, Zones.ToUtc(local, country).AddHours(-1));
+            return best is null ? Results.NoContent()
+                : Results.Ok(new TransitDto(best.Minutes, best.Changes, best.Lines,
+                    Zones.ToLocal(best.DepartUtc, a.Country), Zones.ToLocal(best.ArriveUtc, country), typical));
+        });
+    }
+}

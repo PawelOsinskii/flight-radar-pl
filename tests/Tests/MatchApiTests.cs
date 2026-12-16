@@ -1,0 +1,82 @@
+using System.Net;
+using System.Text.Json;
+using static Tests.ApiTests;
+
+namespace Tests;
+
+/// <summary>"Fly to a match" through the API, on saved data: Inter – Juventus at San Siro, 10 Jan 2027, 20:45, from Warsaw.</summary>
+public class MatchApiTests
+{
+    const string SanSiro = "lat=45.4781&lon=9.124&country=IT&kickoff=2027-01-10T20:45";
+
+    [Fact]
+    public async Task Team_fixtures_come_with_local_kickoff_and_the_stadium()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        var teams = (await Json(c, "/api/match/teams")).EnumerateArray().ToList();
+        Assert.True(teams.Count > 500);
+        var inter = teams.Single(t => t.GetProperty("name").GetString() is "Inter Milan");
+        var j = await Json(c, $"/api/match/fixtures?team={inter.GetProperty("id").GetString()}");
+        var list = j.GetProperty("fixtures").EnumerateArray().ToList();
+        var juve = list.Single(x => x.GetProperty("away").GetString() == "Juventus");
+        Assert.Equal("2027-01-10T20:45:00", juve.GetProperty("kickoffLocal").GetString());
+        Assert.True(juve.GetProperty("kickoffKnown").GetBoolean());
+        Assert.Equal(inter.GetProperty("id").GetString(), juve.GetProperty("homeTeam").GetProperty("id").GetString());
+        // "Parma – Internazionale" on 17 Jan has no time yet
+        Assert.False(list.Single(x => x.GetProperty("home").GetString() == "Parma").GetProperty("kickoffKnown").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Flights_land_before_kickoff_and_leave_after_the_match()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        var j = await UntilReady(c, $"/api/match/flights?{SanSiro}&fromCity=WMI&radius=100");
+
+        var near = j.GetProperty("near").EnumerateArray().ToList();
+        var bgy = near.Single(n => n.GetProperty("airport").GetProperty("iata").GetString() == "BGY");
+        Assert.Equal(50, bgy.GetProperty("km").GetDouble());
+        Assert.Equal(110, bgy.GetProperty("marginMinutes").GetInt32());
+        Assert.Equal("2027-01-10T18:55:00", bgy.GetProperty("landBy").GetString());
+        Assert.StartsWith("https://www.google.com/maps/dir/?api=1&travelmode=transit", bgy.GetProperty("directions").GetString());
+
+        static string Dep(JsonElement journey) => journey.GetProperty("legs")[0].GetProperty("departure").GetString()!;
+        var there = j.GetProperty("there").EnumerateArray().Select(Dep).ToList();
+        Assert.Contains("2027-01-10T14:10:00", there);   // lands 16:15
+        Assert.Contains("2027-01-09T08:20:00", there);   // the day before
+        Assert.DoesNotContain(there, d => d.StartsWith("2027-01-11"));
+        var back = j.GetProperty("back").EnumerateArray().Select(Dep).ToList();
+        Assert.Contains("2027-01-11T15:05:00", back);
+        Assert.DoesNotContain("2027-01-10T16:40:00", back);   // before the match
+        var trip = j.GetProperty("trips")[0];
+        Assert.Equal("2027-01-08T16:20:00", Dep(trip.GetProperty("out")));   // cheapest way there: 2 days before, 120 zł
+        Assert.Equal(Math.Round(120.42m + 143.24m, 2), trip.GetProperty("totalPln").GetDecimal());
+        Assert.False(j.GetProperty("changes").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Bus_to_the_stadium_from_the_free_timetables_or_nothing()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        var t = await Json(c, $"/api/match/transit?airport=BGY&{SanSiro}");
+        Assert.Equal(83, t.GetProperty("minutes").GetInt32());
+        Assert.True(t.GetProperty("typical").GetBoolean());   // timetables reach only ~2 weeks ahead
+        Assert.Contains("FlixBus 480", t.GetProperty("lines").EnumerateArray().Select(x => x.GetString()));
+        var none = await c.GetAsync($"/api/match/transit?airport=MXP&{SanSiro}");
+        Assert.Equal(HttpStatusCode.NoContent, none.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("lat=45.4781&lon=9.124&country=IT&kickoff=2026-12-01T20:45", "That match has been played.")]
+    [InlineData("lat=45.4781&lon=9.124&country=IT&kickoff=2027-01-10", "Give the match day and kickoff time.")]
+    [InlineData("country=IT&kickoff=2027-01-10T20:45", "Pick the stadium.")]
+    public async Task Clear_errors(string query, string message)
+    {
+        using var f = new ApiFactory();
+        var r = await f.CreateClient().GetAsync($"/api/match/flights?{query}");
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        Assert.Contains(message, await r.Content.ReadAsStringAsync());
+    }
+}

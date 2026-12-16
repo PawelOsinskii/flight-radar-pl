@@ -232,3 +232,17 @@ footer { max-width: 1200px; margin: 1rem auto 2rem; padding: 0 1rem; font-size: 
 .month-stepper .btn:disabled { opacity: 0.4; cursor: default; }
 .month-foot { display: flex; justify-content: center; }
 .month-foot .month-stepper { width: 100%; justify-content: space-between; }
+
+/* Fly to a match */
+.fixtures { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.4rem; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+.fixture { width: 100%; text-align: left; display: grid; gap: 0.15rem; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 0.5rem 0.7rem; cursor: pointer; color: inherit; font: inherit; }
+.fixture[aria-pressed="true"] { border-color: var(--cta); box-shadow: 0 0 0 2px var(--cta) inset; }
+.near-list { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
+.near { display: flex; gap: 0.6rem; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 0.55rem 0.8rem; }
+.near > div { flex: 1; min-width: 0; }
+.near .btn { white-space: nowrap; }
+.check { display: inline-flex; gap: 0.4rem; align-items: center; font-weight: 600; font-size: 0.9rem; padding-bottom: 0.45rem; }
+.journey { display: grid; gap: 0.35rem; }
+.section-title { font-size: 1.1rem; margin: 1.2rem 0 0.3rem; }
+.small { font-size: 0.85rem; }
+@media (max-width: 600px) { .near { flex-wrap: wrap; } }

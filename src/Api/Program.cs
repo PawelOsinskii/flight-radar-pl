@@ -17,6 +17,8 @@ builder.Services.AddSingleton<TimeProvider>(fixedToday is { Length: > 0 }
 builder.Services.AddSingleton(_ => AirportBook.FromCsv(
     new StreamReader(Path.Combine(AppContext.BaseDirectory, "Data", "airports.csv")),
     new StreamReader(Path.Combine(AppContext.BaseDirectory, "Data", "names.csv"))));
+// clubs of the European top divisions with their stadiums (Wikidata, built by tools/teams.py)
+builder.Services.AddSingleton(_ => TeamBook.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Data", "teams.json"))));
 // --Demo true: no internet, saved airline responses from samples/airlines (browser tests, screenshots)
 if (builder.Configuration.GetValue<bool>("Demo"))
 {
@@ -36,6 +38,8 @@ builder.Services.AddSingleton(new TravelpayoutsToken(builder.Configuration["Trav
     ?? new ConfigurationBuilder().AddUserSecrets<Program>(optional: true).Build()["Travelpayouts:Token"]
     ?? (builder.Configuration.GetValue<bool>("Demo") ? "demo" : null)));
 builder.Services.AddScoped<Travelpayouts>();
+builder.Services.AddScoped<Football>();
+builder.Services.AddScoped<TransitPlanner>();
 builder.Services.AddSingleton<FetchQueue>();
 builder.Services.AddHostedService<FetchWorker>();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
@@ -47,6 +51,7 @@ using (var scope = app.Services.CreateScope())
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapFlightEndpoints();
+app.MapMatchEndpoints();
 app.MapFallbackToFile("index.html");
 app.Run();
 

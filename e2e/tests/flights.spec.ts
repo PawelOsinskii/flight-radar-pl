@@ -166,3 +166,27 @@ test('trip: other airlines from return tickets seen on Aviasales, and a helpful 
   await page.getByLabel('Time there at least').selectOption('120')
   await expect(page.getByText('No return flights for these days.')).toBeVisible()
 })
+
+test('fly to a match: a club, one of its fixtures, airports near the stadium, bus and flights from Poland', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('tab', { name: /Fly to a match/ }).click()
+  await page.getByLabel('Team country').selectOption({ label: 'Italy' })
+  await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
+  const fixtures = page.getByRole('region', { name: 'Fixtures' })
+  await fixtures.getByRole('button', { name: /Internazionale – Juventus/ }).click()
+  await expect(page.getByLabel('Match day')).toHaveValue('2027-01-10')
+  await expect(page.getByLabel('Kickoff')).toHaveValue('20:45')
+  await expect(page.getByLabel('Flying from (country)')).toHaveValue('PL')
+
+  const near = page.getByRole('region', { name: 'Airports near the stadium' })
+  const bgy = near.locator('li').filter({ hasText: '(BGY)' })
+  await expect(bgy).toContainText('50 km · land by Sun 10 Jan 18:55')
+  await expect(bgy).toContainText('FlixBus 480')
+  await expect(bgy.getByRole('link', { name: /How to get there/ })).toHaveAttribute('href', /google\.com\/maps\/dir\/.*travelmode=transit/)
+
+  const there = page.getByRole('region', { name: /Getting there/ })
+  await expect(there).toContainText('WMI → BGY')
+  await expect(there).not.toContainText('Mon 11 Jan')
+  await expect(page.getByRole('region', { name: /Getting back/ })).toContainText('Mon 11 Jan 15:05')
+  await expect(page.getByRole('region', { name: 'Cheapest trips' }).locator('li').first()).toContainText('From Warsaw')
+})

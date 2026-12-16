@@ -1,0 +1,203 @@
+using Domain;
+
+namespace Tests;
+
+/// <summary>"Fly to a match": the margin before kickoff, airports near the stadium, flights in time, connections, transit.</summary>
+public class MatchTests
+{
+    static Airport A(string iata, string city, string country, double lat, double lon) => new(iata, iata, city, country, lat, lon, "large", Listed: true);
+
+    static readonly AirportBook Book = new([
+        A("WMI", "Warsaw", "PL", 52.4511, 20.6518), A("WAW", "Warsaw", "PL", 52.1657, 20.9671), A("KTW", "Katowice", "PL", 50.4743, 19.0800),
+        A("BGY", "Bergamo", "IT", 45.6739, 9.7042), A("LIN", "Milan", "IT", 45.4451, 9.2767), A("MXP", "Milan", "IT", 45.6306, 8.7281),
+        A("SJJ", "Sarajevo", "BA", 43.8246, 18.3315), A("STN", "London", "GB", 51.8850, 0.2350),
+        A("MST", "Maastricht", "NL", 50.9117, 5.7701), A("CGN", "Cologne", "DE", 50.8659, 7.1427), A("CRL", "Charleroi", "BE", 50.4592, 4.4538),
+    ]);
+
+    static readonly DateTimeOffset Seen = Fixture.Now;
+    static Fare F(string from, string to, string dep, string? arr, decimal price, string airline = "FR") =>
+        new(airline, from, to, DateTime.Parse(dep), arr is null ? null : DateTime.Parse(arr), $"{airline}{from}{to}", price, "PLN", FareSource.Ryanair, Seen);
+
+    static decimal? Pln(Fare f) => f.Price;
+
+    // Inter – Juventus at San Siro, Sunday 10 January 2027, 20:45 Milan time (19:45 UTC)
+    const double SanSiroLat = 45.4781, SanSiroLon = 9.1240;
+    static readonly MatchPlace SanSiro = new(SanSiroLat, SanSiroLon, "IT", Zones.ToUtc(new DateTime(2027, 1, 10, 20, 45, 0), "IT"));
+
+    static Dictionary<string, (Airport Airport, double Km)> Near(MatchPlace m, double r) =>
+        MatchTravel.Nearby(Book, m.Lat, m.Lon, r).ToDictionary(x => x.Airport.Iata);
+
+    [Theory]
+    [InlineData(0, 60)]
+    [InlineData(50, 110)]
+    [InlineData(120, 180)]
+    public void Land_an_hour_plus_a_minute_per_km_before_kickoff(double km, int minutes) =>
+        Assert.Equal(TimeSpan.FromMinutes(minutes), MatchTravel.Margin(km));
+
+    [Fact]
+    public void Kickoff_in_local_time_becomes_utc_by_the_country()
+    {
+        Assert.Equal(new DateTime(2027, 1, 10, 19, 45, 0), SanSiro.KickoffUtc);
+        Assert.Equal(new DateTime(2027, 1, 10, 20, 0, 0), Zones.ToUtc(new DateTime(2027, 1, 10, 20, 0, 0), "GB-ENG"));
+        Assert.Equal(new DateTime(2027, 6, 5, 18, 0, 0), Zones.ToUtc(new DateTime(2027, 6, 5, 20, 0, 0), "PL"));   // summer time
+    }
+
+    [Fact]
+    public void Airports_near_a_border_stadium_come_from_any_country_nearest_first()
+    {
+        // Aachen's stadium: Maastricht (NL) is closer than Cologne (DE), Charleroi (BE) is further
+        var near = MatchTravel.Nearby(Book, 50.7932, 6.0969, 100).Select(x => x.Airport.Iata).ToList();
+        Assert.Equal(["MST", "CGN"], near);
+        Assert.Contains("CRL", MatchTravel.Nearby(Book, 50.7932, 6.0969, 250).Select(x => x.Airport.Iata));
+    }
+
+    [Fact]
+    public void Only_flights_landing_in_time_get_you_to_the_match()
+    {
+        var near = Near(SanSiro, 100);
+        // Bergamo ~46 km from San Siro → land by 19:00 local
+        var fares = new[]
+        {
+            F("WMI", "BGY", "2027-01-10T15:00", "2027-01-10T17:00", 199),   // in time
+            F("WMI", "BGY", "2027-01-10T17:30", "2027-01-10T19:30", 99),    // lands too late
+            F("WAW", "LIN", "2027-01-10T16:00", null, 250, "LO"),            // no arrival time: estimated ~17:40
+            F("WMI", "BGY", "2027-01-07T09:00", "2027-01-07T11:00", 49),    // 3 days before – too early
+            F("KTW", "BGY", "2027-01-09T07:00", "2027-01-09T09:00", 89),    // not a home airport
+        };
+        var there = MatchTravel.There(SanSiro, fares, new HashSet<string> { "WMI", "WAW" }, near, Book, Pln);
+        Assert.Equal([199m, 250m], there.Select(j => j.Pln));
+        Assert.All(there, j => Assert.True(j.Direct));
+    }
+
+    [Fact]
+    public void Flights_back_leave_after_the_match_and_the_way_to_the_airport()
+    {
+        var near = Near(SanSiro, 100);
+        // match ends ~22:45, Bergamo needs 1 h 46 min → from 00:31
+        var fares = new[]
+        {
+            F("BGY", "WMI", "2027-01-10T22:30", "2027-01-11T00:30", 59),
+            F("BGY", "WMI", "2027-01-11T06:30", "2027-01-11T08:30", 149),
+            F("BGY", "WMI", "2027-01-14T06:30", "2027-01-14T08:30", 39),   // more than 2 days after
+        };
+        var back = MatchTravel.Back(SanSiro, fares, new HashSet<string> { "WMI" }, near, Book, Pln);
+        Assert.Equal([149m], back.Select(j => j.Pln));
+    }
+
+    [Fact]
+    public void A_change_needs_three_hours_at_the_same_airport()
+    {
+        // Sarajevo has no flight from Warsaw: via Bergamo
+        var m = new MatchPlace(43.8566, 18.4131, "BA", Zones.ToUtc(new DateTime(2027, 3, 20, 18, 0, 0), "BA"));
+        var near = Near(m, 100);
+        var home = new HashSet<string> { "WMI" };
+        var firsts = new[] { F("WMI", "BGY", "2027-03-20T06:00", "2027-03-20T08:10", 120) };
+        var seconds = new[]
+        {
+            F("BGY", "SJJ", "2027-03-20T09:30", "2027-03-20T11:10", 60),   // 1 h 20 min – too short
+            F("BGY", "SJJ", "2027-03-20T11:30", "2027-03-20T13:10", 80),   // 3 h 20 min
+            F("BGY", "SJJ", "2027-03-20T16:30", "2027-03-20T18:10", 40),   // lands after kickoff
+        };
+        var there = MatchTravel.There(m, [], home, near, Book, Pln, firsts, seconds);
+        var j = Assert.Single(there);
+        Assert.Equal(200m, j.Pln);
+        Assert.Equal(["WMI", "BGY", "SJJ"], j.Legs.Select(l => l.From).Append(j.Last.To));
+        Assert.False(j.Direct);
+    }
+
+    [Fact]
+    public void Hubs_are_airports_with_a_flight_from_home_and_on_to_the_stadium()
+    {
+        var near = new Dictionary<string, (Airport, double)> { ["SJJ"] = (Book.Find("SJJ")!, 10) };
+        var hubs = MatchTravel.Hubs(
+            [new("WMI", "BGY", "FR"), new("WMI", "STN", "FR"), new("WMI", "CRL", "FR")],
+            [new("BGY", "SJJ", "FR"), new("STN", "SJJ", "W6")],
+            Book, new HashSet<string> { "WMI" }, near);
+        Assert.Equal(["BGY", "STN"], hubs);   // shortest detour first; Charleroi has no flight on
+    }
+
+    [Fact]
+    public void Trips_pair_the_cheapest_way_there_and_back_per_home_city()
+    {
+        var near = Near(SanSiro, 100);
+        var home = new HashSet<string> { "WMI", "WAW", "KTW" };
+        var fares = new[]
+        {
+            F("WMI", "BGY", "2027-01-10T10:00", "2027-01-10T12:00", 199),
+            F("WAW", "MXP", "2027-01-10T09:00", "2027-01-10T11:00", 150, "W6"),
+            F("KTW", "BGY", "2027-01-10T10:00", "2027-01-10T12:00", 99),
+            F("MXP", "WAW", "2027-01-11T12:00", "2027-01-11T14:00", 120, "W6"),
+            F("LIN", "WAW", "2027-01-11T08:00", "2027-01-11T10:00", 300, "LO"),
+        };
+        var trips = MatchTravel.Trips(MatchTravel.There(SanSiro, fares, home, near, Book, Pln), MatchTravel.Back(SanSiro, fares, home, near, Book, Pln));
+        var t = Assert.Single(trips);   // Katowice has no way back
+        Assert.Equal(150m + 120m, t.TotalPln);
+    }
+
+    [Fact]
+    public void Directions_open_google_maps_by_public_transport()
+    {
+        var link = MatchTravel.DirectionsLink(Book.Find("BGY")!, SanSiroLat, SanSiroLon);
+        Assert.Equal("https://www.google.com/maps/dir/?api=1&travelmode=transit&origin=45.6739,9.7042&destination=45.4781,9.124", link);
+    }
+
+    [Fact]
+    public void Transit_picks_the_latest_connection_that_arrives_in_time_and_never_a_flight()
+    {
+        var json = Fixture.Read("transit-bgy-sansiro.json");
+        var best = TransitJson.Best(json, new DateTime(2026, 12, 19, 17, 45, 0, DateTimeKind.Utc));
+        Assert.NotNull(best);
+        Assert.Equal(new DateTime(2026, 12, 19, 15, 8, 0), best.DepartUtc);
+        Assert.Equal(110, best.Minutes);
+        Assert.Contains("FlixBus 408", best.Lines);
+        Assert.Contains("metro 1", best.Lines);
+        Assert.Null(TransitJson.Best(json, new DateTime(2026, 12, 19, 15, 0, 0, DateTimeKind.Utc)));   // nothing that early
+
+        const string plane = """{"itineraries":[{"duration":3600,"startTime":"2026-12-19T10:00:00Z","endTime":"2026-12-19T11:00:00Z","transfers":0,"legs":[{"mode":"AIRPLANE","routeShortName":"FR1"}]}]}""";
+        Assert.Null(TransitJson.Best(plane, new DateTime(2026, 12, 19, 18, 0, 0, DateTimeKind.Utc)));
+    }
+
+    [Fact]
+    public void Transit_for_a_far_match_asks_about_the_same_weekday_soon()
+    {
+        var today = new DateOnly(2026, 12, 15);   // Tuesday
+        var (soon, typical) = TransitJson.AskFor(new DateTime(2026, 12, 20, 18, 0, 0, DateTimeKind.Utc), today);
+        Assert.False(typical);
+        Assert.Equal(new DateTime(2026, 12, 20, 18, 0, 0), soon);
+        var (far, typical2) = TransitJson.AskFor(new DateTime(2027, 3, 14, 18, 0, 0, DateTimeKind.Utc), today);   // a Sunday
+        Assert.True(typical2);
+        Assert.Equal(new DateTime(2026, 12, 20, 18, 0, 0), far);
+    }
+
+    static readonly TeamBook Teams = new([
+        new Team("Q631", "Inter Milan", "IT", "Serie A", "San Siro", "Milan", SanSiroLat, SanSiroLon, ["Internazionale"]),
+        new Team("Q1422", "Juventus FC", "IT", "Serie A", "Allianz Stadium", "Turin", 45.1096, 7.6413),
+        new Team("Q18656", "Manchester United F.C.", "GB-ENG", "Premier League", "Old Trafford", "Manchester", 53.4631, -2.2913, ["Man Utd"]),
+        new Team("Q18741", "Nottingham Forest F.C.", "GB-ENG", "Premier League", "City Ground", "Nottingham", 52.9399, -1.1329),
+    ]);
+
+    [Theory]
+    [InlineData("Internazionale", null, "IT", "Q631")]
+    [InlineData("Juventus", null, "IT", "Q1422")]
+    [InlineData("Man Utd", "Old Trafford", "GB-ENG", "Q18656")]
+    [InlineData("Nott'm Forest", "The City Ground", "GB-ENG", "Q18741")]
+    [InlineData("Torino", "Stadio Olimpico Grande Torino", "IT", null)]   // unknown – no stadium rather than a wrong one
+    public void Fixture_names_find_the_club(string name, string? venue, string country, string? id) =>
+        Assert.Equal(id, Teams.Match(name, venue, country)?.Id);
+
+    [Fact]
+    public void Fixture_list_gives_kickoff_and_both_clubs_and_midnight_means_not_set()
+    {
+        const string json = """
+            [{"MatchNumber":1,"RoundNumber":20,"DateUtc":"2027-01-10 19:45:00Z","Location":"Stadio Giuseppe Meazza","HomeTeam":"Internazionale","AwayTeam":"Juventus"},
+             {"MatchNumber":2,"RoundNumber":21,"DateUtc":"2027-01-17 00:00:00Z","Location":"Allianz Stadium","HomeTeam":"Juventus","AwayTeam":"Torino"}]
+            """;
+        var list = FixtureJson.Parse(json, new Competition("serie-a", "Serie A", "IT"), Teams);
+        Assert.Equal(2, list.Count);
+        Assert.True(list[0].KickoffKnown);
+        Assert.Equal("Q631", list[0].HomeTeam?.Id);
+        Assert.Equal("Q1422", list[0].AwayTeam?.Id);
+        Assert.False(list[1].KickoffKnown);
+        Assert.Null(list[1].AwayTeam);
+    }
+}

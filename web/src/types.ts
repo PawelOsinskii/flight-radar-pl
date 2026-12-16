@@ -28,3 +28,20 @@ export type TripWindow = { outFrom: string; outTo: string; backFrom: string; bac
 /** pricedTogether – a return ticket seen on Aviasales, priced as a whole (the legs have no prices of their own) */
 export type Trip = { out: Fare; back: Fare; totalPln: number; hoursThere: number; returnLink: string; pricedTogether: boolean; compare: LinkItem[] | null }
 export type TripResult = { window: TripWindow; airports: Airport[]; trips: Trip[]; pending: number; notes: string[] }
+
+/** "Fly to a match" */
+export type Team = { id: string; name: string; country: string; league: string; venue: string | null; city: string | null; lat: number; lon: number }
+export type Fixture = {
+  competition: string; kickoffUtc: string; kickoffLocal: string; kickoffKnown: boolean; home: string; away: string; venue: string
+  homeTeam: Team | null; awayTeam: Team | null
+}
+export type NearAirport = { airport: Airport; km: number; marginMinutes: number; landBy: string; leaveFrom: string; directions: string }
+export type Journey = { legs: Fare[]; near: Airport; km: number; pln: number; direct: boolean }
+export type MatchTrip = { out: Journey; back: Journey; totalPln: number }
+export type MatchResult = {
+  kickoffLocal: string; kickoffUtc: string; home: Airport[]; near: NearAirport[]; there: Journey[]; back: Journey[]; trips: MatchTrip[]
+  changes: boolean; pending: number; notes: string[]
+}
+export type TransitInfo = { minutes: number; changes: number; lines: string[]; departLocal: string; arriveLocal: string; typical: boolean }
+/** Where the match is and when: the stadium (a club's ground or any city) and the local kickoff "yyyy-mm-ddThh:mm". */
+export type MatchQuery = { lat: number; lon: number; country: string; kickoff: string; from: string; radius: number; changes: boolean }

@@ -3,18 +3,20 @@ import { AirportPicker, originText } from './AirportPicker'
 import { api } from './api'
 import { setToday } from './format'
 import { DayView } from './DayView'
-import { Calendar, Chart, Globe, Plane, Suitcase } from './icons'
+import { Ball, Calendar, Chart, Globe, Plane, Suitcase } from './icons'
+import { MatchView } from './MatchView'
 import { RoutesView } from './RoutesView'
 import { RouteView } from './RouteView'
 import { TripView } from './TripView'
 import type { Airport, Origin } from './types'
 
-type Tab = 'routes' | 'day' | 'trip' | 'route'
+type Tab = 'routes' | 'day' | 'trip' | 'route' | 'match'
 const TABS: { id: Tab; icon: React.ReactNode; title: string; text: string }[] = [
   { id: 'routes', icon: <Globe size={26} />, title: 'Explore', text: 'Where can I fly direct?' },
   { id: 'day', icon: <Calendar size={26} />, title: 'One day', text: 'Every flight on a date' },
   { id: 'trip', icon: <Suitcase size={26} />, title: 'Trip', text: 'There and back, any dates' },
   { id: 'route', icon: <Chart size={26} />, title: 'Route prices', text: 'A month of prices' },
+  { id: 'match', icon: <Ball size={26} />, title: 'Fly to a match', text: 'Land before kickoff' },
 ]
 
 const saved = (): { code: string; only: boolean } => {
@@ -75,12 +77,13 @@ export default function App() {
       </header>
       <main className="content">
         {error && <p className="error">{error}</p>}
-        {demo && <p className="note">Demo mode: saved prices for January 2027 (most data from Warsaw: 16 Jan, the weekend of 15–18 Jan, the Barcelona and Lisbon routes).</p>}
+        {demo && <p className="note">Demo mode: saved prices for January 2027 (most data from Warsaw: 16 Jan, the weekend of 15–18 Jan, the Barcelona and Lisbon routes; Fly to a match: Inter – Juventus on 10 Jan).</p>}
         {origin && ready && (
           <>
             {tab === 'routes' && <RoutesView origin={origin} onPrices={showPrices} />}
             {tab === 'day' && <DayView origin={origin} onPrices={showPrices} />}
             {tab === 'trip' && <TripView origin={origin} onPrices={showPrices} />}
+            {tab === 'match' && <MatchView origin={origin} />}
             {tab === 'route' && <RouteView origin={origin} dest={dest} setDest={setDest} setOrigin={setOrigin} />}
           </>
         )}

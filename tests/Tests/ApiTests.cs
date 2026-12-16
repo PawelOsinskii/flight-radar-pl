@@ -7,7 +7,7 @@ namespace Tests;
 
 public class ApiTests
 {
-    static async Task<JsonElement> Json(HttpClient c, string url)
+    internal static async Task<JsonElement> Json(HttpClient c, string url)
     {
         var r = await c.GetAsync(url);
         Assert.True(r.IsSuccessStatusCode, $"{url}: {(int)r.StatusCode} {await r.Content.ReadAsStringAsync()}");
@@ -15,7 +15,7 @@ public class ApiTests
     }
 
     /// <summary>Polls like the page does until the background work is done (pending = 0).</summary>
-    static async Task<JsonElement> UntilReady(HttpClient c, string url)
+    internal static async Task<JsonElement> UntilReady(HttpClient c, string url)
     {
         for (var i = 0; i < 100; i++)
         {

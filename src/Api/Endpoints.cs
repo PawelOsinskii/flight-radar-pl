@@ -3,7 +3,7 @@ using Domain;
 
 namespace Api;
 
-public static class Endpoints
+public static partial class Endpoints
 {
     public static AirportDto Dto(Airport a) => new(a.Iata, a.Name, a.City, a.Country, a.Lat, a.Lon, Metro.Key(a.Iata));
 

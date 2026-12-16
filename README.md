@@ -21,13 +21,14 @@ Booking always happens on the airline's own website – the app links straight t
 | 📅 **One day** | Every departure on e.g. *Saturday 16 January* as deal cards: big price, *−25% vs typical* badge, times, flight number, booking link. Ryanair shows instantly; Wizz Air shows prices seen on Aviasales at once and live prices fill in in the background. |
 | 🧳 **Trip** | Out and back on any dates – outbound between two days, return between two days (up to a week each, a trip up to 31 days). Suggested weekends are one click away. The cheapest pair per city, also mixing airlines and airports of the same city, with minimum time there and a total price limit. Other airlines (LOT, Austrian, …) come from return tickets seen on Aviasales, with one-click live searches on Skyscanner, Google Flights and Aviasales. An empty result says what to change. |
 | 🔎 **Route price calendar** | A month of prices in both directions, each day coloured by how good the price is, with *cheapest / typical / usual range / most expensive*. An empty month tells you the **nearest day with a flight** (or that nobody flies the route directly) and jumps there in one click. Arrows above and below the calendars step to the previous or next month (a flight on the 31st, the return early next month). |
+| ⚽ **Fly to a match** | Pick a club of any European top division (900+ clubs with their stadiums) and one of its fixtures – or any city, day and kickoff. The app finds airports near the stadium **in any country** (100 / 250 / 500 km), says by when you must land (1 hour + 1 minute per km to the stadium), checks the bus or train from the airport in free timetables, and lists flights from all airports of your country (Poland by default) that land in time, flights back after the match and the cheapest pairs. No direct flight? Connections with one change at a hub (3 h minimum, separate tickets). |
 | 💸 **Price rating** | Every fetched price is saved. A price is compared with prices on the same city route ±30 days: cheaper than 80% of them → *great*, 55% → *good*, above the 75th percentile → *expensive*. |
 | 🔗 **Book on the airline's site** | Ryanair and Wizz Air links open a prefilled search (date, route, return) on ryanair.com / wizzair.com. Other airlines → Google Flights. |
 | 📱 **Everywhere** | Prices in PLN converted at NBP rates, light & dark mode, works on a phone. |
 
-| Explore | One day | Trip | Route calendar | Phone (dark) |
-|---|---|---|---|---|
-| ![Destination tiles](docs/screenshots/explore.png) | ![Flights on a chosen day](docs/screenshots/day.png) | ![Return trips](docs/screenshots/trip.png) | ![Route price calendar](docs/screenshots/route.png) | ![Phone, dark mode](docs/screenshots/phone-day.png) |
+| Explore | One day | Trip | Route calendar | Fly to a match | Phone (dark) |
+|---|---|---|---|---|---|
+| ![Destination tiles](docs/screenshots/explore.png) | ![Flights on a chosen day](docs/screenshots/day.png) | ![Return trips](docs/screenshots/trip.png) | ![Route price calendar](docs/screenshots/route.png) | ![Flights to Inter – Juventus](docs/screenshots/match.png) | ![Phone, dark mode](docs/screenshots/phone-day.png) |
 
 ## Data sources
 
@@ -36,6 +37,9 @@ Booking always happens on the airline's own website – the app links straight t
 | Airports | [OurAirports](https://ourairports.com/data/) (public domain) – 4 000+ airports with scheduled service; city and airport names as the airlines write them (Ryanair, Wizz Air), Polish names for search |
 | Routes & prices | The public search endpoints used by **ryanair.com** and **wizzair.com** (routes, cheapest fare per day, round trips, timetables) |
 | Other airlines | [Travelpayouts Data API](https://support.travelpayouts.com/hc/en-us/articles/203956163) (free token) – the cheapest direct flight per day seen in Aviasales searches: LOT, TAP, Norwegian, easyJet… Used for destinations, route calendars and flights on a day; links go to Google Flights. Optional – without a token the app uses Ryanair and Wizz Air only. |
+| Clubs & stadiums | [Wikidata](https://www.wikidata.org/) (CC0) – clubs of every UEFA top division with the stadium's coordinates, built once by [`tools/`](tools) |
+| Fixtures | [fixturedownload.com](https://fixturedownload.com/) – Premier League, Championship, La Liga, Serie A, Bundesliga, Ligue 1, Eredivisie, Primeira Liga, Scottish Premiership, Süper Lig, Champions / Europa / Conference League, Nations League |
+| Airport → stadium | [Transitous](https://transitous.org/) (community journey planner, no key) – buses and trains when its timetables have them; always a Google Maps transit link |
 | Exchange rates | [NBP](https://api.nbp.pl/) table A |
 | Map | [Leaflet](https://leafletjs.com/) + OpenStreetMap tiles |
 
@@ -55,11 +59,12 @@ block automated requests or offer their fares only to contracted partners – so
 ## Testing
 
 Tests never touch the internet. They run on **real airline responses saved once** ([`samples/airlines`](samples/airlines)):
-Warsaw departures on 16 Jan 2027, the weekend of 15–18 Jan, Warsaw ↔ Barcelona for January, Ryanair and Wizz Air route maps.
+Warsaw departures on 16 Jan 2027, the weekend of 15–18 Jan, Warsaw ↔ Barcelona for January, Ryanair and Wizz Air route maps,
+and for the match tab Modlin ⇄ Bergamo in January, Serie A fixtures and a bus timetable from Bergamo airport to San Siro ([`samples/match`](samples/match)).
 
-- **Domain (xUnit):** airport search (Polish/English, diacritics, metro areas), parsing of every airline response, percentiles and price verdicts, trip pairing on any dates across airlines, booking links.
+- **Domain (xUnit):** airport search (Polish/English, diacritics, metro areas), parsing of every airline response, percentiles and price verdicts, trip pairing on any dates across airlines, booking links, the landing margin before kickoff, time zones, airports near a border stadium, connections with a 3-hour change, fixture team names (*Man Utd*, *Internazionale*).
 - **API (xUnit + WebApplicationFactory):** search results, background Wizz Air fetch with polling, caching (the second search makes **zero** airline requests), a broken route doesn't block the search, Ryanair down → a note instead of an error, Wizz Air API version change picked up automatically, validation messages.
-- **End-to-end (Playwright):** the four views on desktop and on a phone (no horizontal scroll), the city / airport picker, continent and country filters, own trip dates, links to the airline sites, the price calendar and the nearest flight of an empty month.
+- **End-to-end (Playwright):** the five views on desktop and on a phone (no horizontal scroll), the city / airport picker, continent and country filters, own trip dates, links to the airline sites, the price calendar and the nearest flight of an empty month, flying to Inter – Juventus.
 - **CI:** every push runs all of it; the [Playwright report](https://pawelosinskii.github.io/flight-radar-pl/) is published to GitHub Pages.
 
 The same saved responses power a **demo mode** (`--Demo true`), used by the browser tests and the screenshots above.

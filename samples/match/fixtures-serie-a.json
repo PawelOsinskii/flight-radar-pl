@@ -1,0 +1,362 @@
+[
+{
+"MatchNumber": 173,
+"RoundNumber": 18,
+"DateUtc": "2027-01-05 17:30:00Z",
+"Location": "Luigi Ferraris",
+"HomeTeam": "Genoa",
+"AwayTeam": "Monza",
+"Winner": ""
+},
+{
+"MatchNumber": 180,
+"RoundNumber": 18,
+"DateUtc": "2027-01-05 17:30:00Z",
+"Location": "Pier Luigi Penzo",
+"HomeTeam": "Venezia",
+"AwayTeam": "Roma",
+"Winner": ""
+},
+{
+"MatchNumber": 177,
+"RoundNumber": 18,
+"DateUtc": "2027-01-05 19:45:00Z",
+"Location": "Giuseppe Meazza",
+"HomeTeam": "Milan",
+"AwayTeam": "Fiorentina",
+"Winner": ""
+},
+{
+"MatchNumber": 174,
+"RoundNumber": 18,
+"DateUtc": "2027-01-06 11:30:00Z",
+"Location": "Allianz Stadium",
+"HomeTeam": "Juventus",
+"AwayTeam": "Torino",
+"Winner": ""
+},
+{
+"MatchNumber": 172,
+"RoundNumber": 18,
+"DateUtc": "2027-01-06 14:00:00Z",
+"Location": "Benito Stirpe",
+"HomeTeam": "Frosinone",
+"AwayTeam": "Bologna",
+"Winner": ""
+},
+{
+"MatchNumber": 176,
+"RoundNumber": 18,
+"DateUtc": "2027-01-06 14:00:00Z",
+"Location": "Ettore Giardiniero - Via Del Mare",
+"HomeTeam": "Lecce",
+"AwayTeam": "Parma",
+"Winner": ""
+},
+{
+"MatchNumber": 171,
+"RoundNumber": 18,
+"DateUtc": "2027-01-06 17:00:00Z",
+"Location": "New Balance Arena",
+"HomeTeam": "Atalanta",
+"AwayTeam": "Como",
+"Winner": ""
+},
+{
+"MatchNumber": 175,
+"RoundNumber": 18,
+"DateUtc": "2027-01-06 19:45:00Z",
+"Location": "Olimpico",
+"HomeTeam": "Lazio",
+"AwayTeam": "Internazionale",
+"Winner": ""
+},
+{
+"MatchNumber": 179,
+"RoundNumber": 18,
+"DateUtc": "2027-01-07 17:30:00Z",
+"Location": "Mapei Stadium",
+"HomeTeam": "Sassuolo",
+"AwayTeam": "Udinese",
+"Winner": ""
+},
+{
+"MatchNumber": 178,
+"RoundNumber": 18,
+"DateUtc": "2027-01-07 19:45:00Z",
+"Location": "Diego Armando Maradona",
+"HomeTeam": "Napoli",
+"AwayTeam": "Cagliari",
+"Winner": ""
+},
+{
+"MatchNumber": 186,
+"RoundNumber": 19,
+"DateUtc": "2027-01-09 14:00:00Z",
+"Location": "Brianteo",
+"HomeTeam": "Monza",
+"AwayTeam": "Frosinone",
+"Winner": ""
+},
+{
+"MatchNumber": 188,
+"RoundNumber": 19,
+"DateUtc": "2027-01-09 17:00:00Z",
+"Location": "Olimpico",
+"HomeTeam": "Roma",
+"AwayTeam": "Milan",
+"Winner": ""
+},
+{
+"MatchNumber": 181,
+"RoundNumber": 19,
+"DateUtc": "2027-01-09 19:45:00Z",
+"Location": "Renato Dall'Ara",
+"HomeTeam": "Bologna",
+"AwayTeam": "Genoa",
+"Winner": ""
+},
+{
+"MatchNumber": 183,
+"RoundNumber": 19,
+"DateUtc": "2027-01-10 11:30:00Z",
+"Location": "Giuseppe Sinigaglia",
+"HomeTeam": "Como",
+"AwayTeam": "Lazio",
+"Winner": ""
+},
+{
+"MatchNumber": 184,
+"RoundNumber": 19,
+"DateUtc": "2027-01-10 14:00:00Z",
+"Location": "Artemio Franchi",
+"HomeTeam": "Fiorentina",
+"AwayTeam": "Lecce",
+"Winner": ""
+},
+{
+"MatchNumber": 187,
+"RoundNumber": 19,
+"DateUtc": "2027-01-10 14:00:00Z",
+"Location": "Ennio Tardini",
+"HomeTeam": "Parma",
+"AwayTeam": "Venezia",
+"Winner": ""
+},
+{
+"MatchNumber": 189,
+"RoundNumber": 19,
+"DateUtc": "2027-01-10 17:00:00Z",
+"Location": "Olimpico - Grande Torino",
+"HomeTeam": "Torino",
+"AwayTeam": "Atalanta",
+"Winner": ""
+},
+{
+"MatchNumber": 185,
+"RoundNumber": 19,
+"DateUtc": "2027-01-10 19:45:00Z",
+"Location": "Giuseppe Meazza",
+"HomeTeam": "Internazionale",
+"AwayTeam": "Juventus",
+"Winner": ""
+},
+{
+"MatchNumber": 182,
+"RoundNumber": 19,
+"DateUtc": "2027-01-11 17:30:00Z",
+"Location": "Unipol Domus",
+"HomeTeam": "Cagliari",
+"AwayTeam": "Sassuolo",
+"Winner": ""
+},
+{
+"MatchNumber": 190,
+"RoundNumber": 19,
+"DateUtc": "2027-01-11 19:45:00Z",
+"Location": "Friuli/Bluenergy stadium",
+"HomeTeam": "Udinese",
+"AwayTeam": "Napoli",
+"Winner": ""
+},
+{
+"MatchNumber": 191,
+"RoundNumber": 20,
+"DateUtc": "2027-01-17 00:00:00Z",
+"Location": "New Balance Arena",
+"HomeTeam": "Atalanta",
+"AwayTeam": "Roma",
+"Winner": ""
+},
+{
+"MatchNumber": 192,
+"RoundNumber": 20,
+"DateUtc": "2027-01-17 00:00:00Z",
+"Location": "Unipol Domus",
+"HomeTeam": "Cagliari",
+"AwayTeam": "Como",
+"Winner": ""
+},
+{
+"MatchNumber": 193,
+"RoundNumber": 20,
+"DateUtc": "2027-01-17 00:00:00Z",
+"Location": "Allianz Stadium",
+"HomeTeam": "Juventus",
+"AwayTeam": "Genoa",
+"Winner": ""
+},
+{
+"MatchNumber": 194,
+"RoundNumber": 20,
+"DateUtc": "2027-01-17 00:00:00Z",
+"Location": "Olimpico",
+"HomeTeam": "Lazio",
+"AwayTeam": "Bologna",
+"Winner": ""
+},
+{
+"MatchNumber": 195,
+"RoundNumber": 20,
+"DateUtc": "2027-01-17 00:00:00Z",
+"Location": "Ettore Giardiniero - Via Del Mare",
+"HomeTeam": "Lecce",
+"AwayTeam": "Udinese",
+"Winner": ""
+},
+{
+"MatchNumber": 196,
+"RoundNumber": 20,
+"DateUtc": "2027-01-17 00:00:00Z",
+"Location": "Giuseppe Meazza",
+"HomeTeam": "Milan",
+"AwayTeam": "Torino",
+"Winner": ""
+},
+{
+"MatchNumber": 197,
+"RoundNumber": 20,
+"DateUtc": "2027-01-17 00:00:00Z",
+"Location": "Diego Armando Maradona",
+"HomeTeam": "Napoli",
+"AwayTeam": "Fiorentina",
+"Winner": ""
+},
+{
+"MatchNumber": 198,
+"RoundNumber": 20,
+"DateUtc": "2027-01-17 00:00:00Z",
+"Location": "Ennio Tardini",
+"HomeTeam": "Parma",
+"AwayTeam": "Internazionale",
+"Winner": ""
+},
+{
+"MatchNumber": 199,
+"RoundNumber": 20,
+"DateUtc": "2027-01-17 00:00:00Z",
+"Location": "Mapei Stadium",
+"HomeTeam": "Sassuolo",
+"AwayTeam": "Monza",
+"Winner": ""
+},
+{
+"MatchNumber": 200,
+"RoundNumber": 20,
+"DateUtc": "2027-01-17 00:00:00Z",
+"Location": "Pier Luigi Penzo",
+"HomeTeam": "Venezia",
+"AwayTeam": "Frosinone",
+"Winner": ""
+},
+{
+"MatchNumber": 201,
+"RoundNumber": 21,
+"DateUtc": "2027-01-24 00:00:00Z",
+"Location": "Renato Dall'Ara",
+"HomeTeam": "Bologna",
+"AwayTeam": "Atalanta",
+"Winner": ""
+},
+{
+"MatchNumber": 202,
+"RoundNumber": 21,
+"DateUtc": "2027-01-24 00:00:00Z",
+"Location": "Giuseppe Sinigaglia",
+"HomeTeam": "Como",
+"AwayTeam": "Napoli",
+"Winner": ""
+},
+{
+"MatchNumber": 203,
+"RoundNumber": 21,
+"DateUtc": "2027-01-24 00:00:00Z",
+"Location": "Artemio Franchi",
+"HomeTeam": "Fiorentina",
+"AwayTeam": "Sassuolo",
+"Winner": ""
+},
+{
+"MatchNumber": 204,
+"RoundNumber": 21,
+"DateUtc": "2027-01-24 00:00:00Z",
+"Location": "Benito Stirpe",
+"HomeTeam": "Frosinone",
+"AwayTeam": "Milan",
+"Winner": ""
+},
+{
+"MatchNumber": 205,
+"RoundNumber": 21,
+"DateUtc": "2027-01-24 00:00:00Z",
+"Location": "Luigi Ferraris",
+"HomeTeam": "Genoa",
+"AwayTeam": "Parma",
+"Winner": ""
+},
+{
+"MatchNumber": 206,
+"RoundNumber": 21,
+"DateUtc": "2027-01-24 00:00:00Z",
+"Location": "Giuseppe Meazza",
+"HomeTeam": "Internazionale",
+"AwayTeam": "Venezia",
+"Winner": ""
+},
+{
+"MatchNumber": 207,
+"RoundNumber": 21,
+"DateUtc": "2027-01-24 00:00:00Z",
+"Location": "Allianz Stadium",
+"HomeTeam": "Juventus",
+"AwayTeam": "Cagliari",
+"Winner": ""
+},
+{
+"MatchNumber": 208,
+"RoundNumber": 21,
+"DateUtc": "2027-01-24 00:00:00Z",
+"Location": "Ettore Giardiniero - Via Del Mare",
+"HomeTeam": "Lecce",
+"AwayTeam": "Torino",
+"Winner": ""
+},
+{
+"MatchNumber": 209,
+"RoundNumber": 21,
+"DateUtc": "2027-01-24 00:00:00Z",
+"Location": "Brianteo",
+"HomeTeam": "Monza",
+"AwayTeam": "Lazio",
+"Winner": ""
+},
+{
+"MatchNumber": 210,
+"RoundNumber": 21,
+"DateUtc": "2027-01-24 00:00:00Z",
+"Location": "Olimpico",
+"HomeTeam": "Roma",
+"AwayTeam": "Udinese",
+"Winner": ""
+}
+]

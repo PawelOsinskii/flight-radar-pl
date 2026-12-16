@@ -1,4 +1,4 @@
-import type { Airport, DayResult, MonthResult, Origin, RoutesResult, TripResult, TripWindow } from './types'
+import type { Airport, DayResult, MonthResult, Origin, RoutesResult, TripResult, TripWindow, Fixture, MatchQuery, MatchResult, Team, TransitInfo } from './types'
 
 async function get<T>(url: string): Promise<T> {
   const r = await fetch(url)
@@ -24,4 +24,13 @@ export const api = {
   weekends: () => get<TripWindow[]>('/api/weekends'),
   trip: (o: Origin, w: TripWindow, minHours: number) =>
     get<TripResult>(`/api/trip/${o.airport.iata}?outFrom=${w.outFrom}&outTo=${w.outTo}&backFrom=${w.backFrom}&backTo=${w.backTo}&minHours=${minHours}${scope(o)}`),
+  teams: () => (teams ??= get<Team[]>('/api/match/teams').catch(e => { teams = null; throw e })),
+  fixtures: (team: string) => get<{ fixtures: Fixture[]; notes: string[] }>(`/api/match/fixtures?team=${encodeURIComponent(team)}`),
+  match: (q: MatchQuery) => get<MatchResult>(`/api/match/flights?lat=${q.lat}&lon=${q.lon}&country=${q.country}&kickoff=${q.kickoff}` +
+    `&radius=${q.radius}&changes=${q.changes ? 'yes' : 'auto'}&${q.from.length === 3 ? `fromCity=${q.from}` : `from=${q.from}`}`),
+  transit: async (airport: string, q: MatchQuery): Promise<TransitInfo | null> => {
+    const r = await fetch(`/api/match/transit?airport=${airport}&lat=${q.lat}&lon=${q.lon}&country=${q.country}&kickoff=${q.kickoff}`)
+    return r.status === 200 ? r.json() : null
+  },
 }
+let teams: Promise<Team[]> | null = null
