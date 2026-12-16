@@ -43,7 +43,8 @@ export const verdictLabel: Record<Verdict, string> = {
 
 export const ago = (utc: string) => {
   const h = Math.round((Date.now() - new Date(utc.endsWith('Z') ? utc : `${utc}Z`).getTime()) / 3_600_000)
-  return h < 1 ? 'just now' : h < 24 ? `${h} h ago` : `${Math.round(h / 24)} days ago`
+  const d = Math.round(h / 24)
+  return h < 1 ? 'just now' : h < 24 ? `${h} h ago` : d === 1 ? 'a day ago' : `${d} days ago`
 }
 
 /** How much cheaper than the route's typical price (positive = a deal), or null without enough history. */

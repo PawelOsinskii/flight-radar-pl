@@ -4,6 +4,7 @@ import { api } from './api'
 import { Airline, CompareLinks, linkLabel } from './FareRow'
 import { country, day, isoDate, longDay, pln, time, today } from './format'
 import { Flag } from './Flag'
+import { Pass, PassRoute } from './Pass'
 import { useStored } from './Filters'
 import { Ball, Clock, External, Hourglass, Landing, Pin, TakeOff } from './icons'
 import type { Fare, Fixture, Journey, MatchQuery, NearAirport, Origin, Team, TransitInfo } from './types'
@@ -196,15 +197,14 @@ export function MatchView({ origin }: { origin: Origin }) {
               <h2 className="section-title">Cheapest there and back</h2>
               <ul className="cards">
                 {data.trips.map(t => (
-                  <li key={t.out.legs[0].from.iata + t.out.legs[0].departure} className="deal-card trip">
-                    <div className="deal-top">
-                      <Flag code={t.out.legs[0].from.country} big />
-                      <div><h3>From {t.out.legs[0].from.city}</h3><small className="muted">to {t.out.near.city} · back from {t.back.near.city}</small></div>
-                      <div className="price-big">{pln(t.totalPln)}<small>return</small></div>
-                    </div>
-                    <JourneyLegs j={t.out} icon={<TakeOff size={16} />} />
-                    <JourneyLegs j={t.back} icon={<Landing size={16} />} />
-                  </li>
+                  <Pass key={t.out.legs[0].from.iata + t.out.legs[0].departure} tone="trip" label={`From ${t.out.legs[0].from.city}`}
+                    main={<>
+                      <div className="pass-head"><span>From {t.out.legs[0].from.city}</span><span className="muted">to {t.out.near.city} · back from {t.back.near.city}</span></div>
+                      <PassRoute from={t.out.legs[0].from} to={t.out.near} />
+                      <JourneyLegs j={t.out} icon={<TakeOff size={16} />} />
+                      <JourneyLegs j={t.back} icon={<Landing size={16} />} />
+                    </>}
+                    stub={<><small className="stub-k">Return, total</small><b className="price-big">{pln(t.totalPln)}</b></>} />
                 ))}
               </ul>
             </section>

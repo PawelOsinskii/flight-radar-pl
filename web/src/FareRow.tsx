@@ -1,6 +1,6 @@
-import { ago, country, dealPercent, pln, time, verdictLabel } from './format'
-import { Flag } from './Flag'
-import { Arrow, Calendar, Clock, External } from './icons'
+import { ago, dealPercent, pln, time, verdictLabel } from './format'
+import { FlightFields, Pass, PassRoute } from './Pass'
+import { Arrow, Calendar, External } from './icons'
 import type { Fare, LinkItem } from './types'
 
 const isWizz = (a: string) => ['W6', 'W4', 'W9'].includes(a)
@@ -34,27 +34,23 @@ export function DealBadge({ price, rating }: { price: number | null; rating: Far
   return <span className={`deal ${rating.verdict.toLowerCase()}`} title={hint}>{text}</span>
 }
 
-/** One flight as a deal card: destination, big price with the deal badge, when, airline and where to book. */
+/** One flight as a boarding pass: route codes, date and times; the stub has the price, the deal badge and where to book. */
 export function DealCard({ f, onPrices }: { f: Fare; onPrices?: () => void }) {
   return (
-    <li className={`deal-card ${f.rating.verdict.toLowerCase()}`}>
-      <div className="deal-top">
-        <Flag code={f.to.country} big />
-        <div>
-          <h3>{f.to.city || f.to.name}</h3>
-          <small className="muted">{country(f.to.country)}</small>
-        </div>
-        <div className="price-big">{pln(f.pln)}</div>
-      </div>
-      <DealBadge price={f.pln} rating={f.rating} />
-      <div className="small line"><Clock size={15} /> <Times f={f} /></div>
-      <div className="small line"><Airline f={f} /> · <Source f={f} />{f.currency !== 'PLN' ? <span className="muted"> · {f.price} {f.currency}</span> : null}</div>
-      <div className="deal-actions">
+    <Pass tone={f.rating.verdict.toLowerCase()} label={`${f.to.city || f.to.name}`}
+      main={<>
+        <div className="pass-head"><Airline f={f} /><Source f={f} /></div>
+        <PassRoute from={f.from} to={f.to} />
+        <FlightFields f={f} />
+        <CompareLinks links={f.compare} />
+      </>}
+      stub={<>
+        <small className="stub-k">Price{f.currency !== 'PLN' ? ` · ${f.price} ${f.currency}` : ''}</small>
+        <b className="price-big">{pln(f.pln)}</b>
+        <DealBadge price={f.pln} rating={f.rating} />
         <a className="btn primary" href={f.link} target="_blank" rel="noreferrer">{linkLabel(f)} <External size={15} /></a>
         {onPrices && <button type="button" className="btn" onClick={onPrices}><Calendar size={15} /> Price calendar</button>}
-      </div>
-      <CompareLinks links={f.compare} />
-    </li>
+      </>} />
   )
 }
 

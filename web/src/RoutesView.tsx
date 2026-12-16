@@ -115,10 +115,10 @@ function Tile({ d, onPrices }: { d: Destination; onPrices: (to: Airport) => void
   return (
     <li>
       <button type="button" className="tile" onClick={() => onPrices(d.airport)} aria-label={`${d.airport.city} – prices`}>
-        <Flag code={d.airport.country} big />
+        <span className="tile-code" aria-hidden="true">{d.airport.iata}</span>
         <span className="tile-text">
           <b>{d.airport.city || d.airport.name}</b>
-          <small>{country(d.airport.country)} · {d.airport.iata} · {d.km.toLocaleString('en-GB')} km</small>
+          <small className="inline"><Flag code={d.airport.country} /> {country(d.airport.country)} · {d.km.toLocaleString('en-GB')} km</small>
           <span className="tile-airlines">
             {names.map(a => <span key={a.name} className="airline"><i style={{ background: a.color }} />{a.name}</span>)}
           </span>

@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from './api'
-import { addDays, ago, country, day, isoDate, pln, time, today } from './format'
-import { Flag } from './Flag'
-import { Airline, CompareLinks, linkLabel, Times } from './FareRow'
+import { addDays, ago, day, isoDate, pln, today } from './format'
+import { CompareLinks, linkLabel } from './FareRow'
 import { anyPlace, matches, PlaceFilter, Toolbar, useStored, type Place } from './Filters'
 import { Calendar, Clock, External, Hourglass, Landing, Tag, TakeOff } from './icons'
 import { MapView, type MapPoint } from './MapView'
+import { LegRow, Pass, PassRoute } from './Pass'
 import type { Airport, Fare, Origin, Trip, TripWindow } from './types'
 import { usePolling } from './usePolling'
 
 type Sort = 'cheap' | 'az' | 'long'
-const when = (f: Fare) => `${day(f.departure)} ${f.times && f.times.length > 1 ? '' : time(f.departure)}`.trim()
 const same = (a: TripWindow | null, b: TripWindow) => !!a && a.outFrom === b.outFrom && a.outTo === b.outTo && a.backFrom === b.backFrom && a.backTo === b.backTo
 
 /** "Trip": out between two dates, back between two dates – weekends are suggestions, any dates can be typed in. */
@@ -115,31 +114,30 @@ export function TripView({ origin, onPrices }: { origin: Origin; onPrices: (to: 
 function TripCard({ t, onPrices }: { t: Trip; onPrices: (to: Airport) => void }) {
   const short = (f: Fare) => linkLabel(f).replace('Book on ', '').replace('Check on ', '')
   return (
-    <li className="deal-card trip">
-      <div className="deal-top">
-        <Flag code={t.out.to.country} big />
-        <div>
-          <h3>{t.out.to.city || t.out.to.name}</h3>
-          <small className="muted">{country(t.out.to.country)} · about {Math.round(t.hoursThere)} h there</small>
+    <Pass tone="trip" label={t.out.to.city || t.out.to.name}
+      main={<>
+        <div className="pass-head"><span>Return trip</span><span className="muted">about {Math.round(t.hoursThere)} h there</span></div>
+        <PassRoute from={t.out.from} to={t.out.to} />
+        <div className="pass-legs">
+          <LegRow k="Out" f={t.out} price={t.pricedTogether ? undefined : pln(t.out.pln)} />
+          <LegRow k="Back" f={t.back} price={t.pricedTogether ? undefined : pln(t.back.pln)} />
         </div>
-        <div className="price-big">{pln(t.totalPln)}<small>return</small></div>
-      </div>
-      <div className="leg"><TakeOff size={16} /><span><b>{when(t.out)}</b> <Times f={t.out} /><br /><Airline f={t.out} />{!t.pricedTogether && <> · {pln(t.out.pln)}</>}</span></div>
-      <div className="leg"><Landing size={16} /><span><b>{when(t.back)}</b> <Times f={t.back} /><br /><Airline f={t.back} />{!t.pricedTogether && <> · {pln(t.back.pln)}</>}</span></div>
-      {t.pricedTogether && <p className="small muted" title="The price of a return ticket from a recent Aviasales search – check it on the airline's site or Google Flights.">
-        Return ticket seen on Aviasales {ago(t.out.fetchedAtUtc)} – the price may have changed.</p>}
-      <div className="deal-actions">
+        {t.pricedTogether && <p className="small muted" title="The price of a return ticket from a recent Aviasales search – check it on the airline's site or Google Flights.">
+          Return ticket seen on Aviasales {ago(t.out.fetchedAtUtc)} – the price may have changed.</p>}
+        {/* Google Flights is the main button already */}
+        <CompareLinks links={t.compare?.filter(l => !t.returnLink.startsWith('https://www.google.com') || l.name !== 'Google Flights') ?? null} />
+      </>}
+      stub={<>
+        <small className="stub-k">Return, total</small>
+        <b className="price-big">{pln(t.totalPln)}</b>
         {t.returnLink
           ? <a className="btn primary" href={t.returnLink} target="_blank" rel="noreferrer">{t.pricedTogether && !/ryanair|wizzair/.test(t.returnLink) ? 'Check return on Google Flights' : linkLabel(t.out).replace('Book on', 'Book return on')} <External size={15} /></a>
           : <>
-              <a className="btn primary" href={t.out.link} target="_blank" rel="noreferrer">Outbound: {short(t.out)} <External size={15} /></a>
-              <a className="btn primary" href={t.back.link} target="_blank" rel="noreferrer">Return: {short(t.back)} <External size={15} /></a>
+              <a className="btn primary" href={t.out.link} target="_blank" rel="noreferrer">Out: {short(t.out)} <External size={15} /></a>
+              <a className="btn primary" href={t.back.link} target="_blank" rel="noreferrer">Back: {short(t.back)} <External size={15} /></a>
             </>}
         <button type="button" className="btn" onClick={() => onPrices(t.out.to)}><Calendar size={15} /> Price calendar</button>
-      </div>
-      {/* Google Flights is the main button already */}
-      <CompareLinks links={t.compare?.filter(l => !t.returnLink.startsWith('https://www.google.com') || l.name !== 'Google Flights') ?? null} />
-    </li>
+      </>} />
   )
 }
 

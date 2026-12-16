@@ -12,11 +12,11 @@ import type { Airport, Origin } from './types'
 
 type Tab = 'routes' | 'day' | 'trip' | 'route' | 'match'
 const TABS: { id: Tab; icon: React.ReactNode; title: string; text: string }[] = [
-  { id: 'routes', icon: <Globe size={26} />, title: 'Explore', text: 'Where can I fly direct?' },
-  { id: 'match', icon: <SoccerBall size={30} />, title: 'Fly to a match', text: 'Land before kickoff' },
-  { id: 'day', icon: <Calendar size={26} />, title: 'One day', text: 'Every flight on a date' },
-  { id: 'trip', icon: <Suitcase size={26} />, title: 'Trip', text: 'There and back, any dates' },
-  { id: 'route', icon: <Chart size={26} />, title: 'Route prices', text: 'A month of prices' },
+  { id: 'routes', icon: <Globe size={20} />, title: 'Explore', text: 'Where can I fly direct?' },
+  { id: 'match', icon: <SoccerBall size={22} />, title: 'Fly to a match', text: 'Land before kickoff' },
+  { id: 'day', icon: <Calendar size={20} />, title: 'One day', text: 'Every flight on a date' },
+  { id: 'trip', icon: <Suitcase size={20} />, title: 'Trip', text: 'There and back, any dates' },
+  { id: 'route', icon: <Chart size={20} />, title: 'Route prices', text: 'A month of prices' },
 ]
 
 const saved = (): { code: string; only: boolean } => {
