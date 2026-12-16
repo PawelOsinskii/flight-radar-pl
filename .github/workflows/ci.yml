@@ -15,6 +15,17 @@ jobs:
     timeout-minutes: 20
     outputs:
       report: ${{ steps.report.outputs.exists }}
+    # the cloud database is PostgreSQL – the same tests run on it too
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      FR_TEST_POSTGRES: Host=localhost;Port=5432;Username=postgres;Password=test
     steps:
       - uses: actions/checkout@v4
 
@@ -87,3 +98,57 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v4
+
+  deploy:
+    name: Deploy to Cloud Run
+    needs: test
+    # only after the tests pass on main, and once Google Cloud is set up (deploy/setup-gcp.sh → repository variables)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.GCP_PROJECT != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      REGION: europe-west1
+      SERVICE: flight-radar
+      IMAGE: europe-west1-docker.pkg.dev/${{ vars.GCP_PROJECT }}/flight-radar/app:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build and push the image
+        run: |
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      - name: Deploy
+        id: deploy
+        run: |
+          gcloud run deploy "$SERVICE" --image "$IMAGE" --region "$REGION" --quiet \
+            --service-account "$SERVICE-run@${{ vars.GCP_PROJECT }}.iam.gserviceaccount.com" \
+            --allow-unauthenticated --cpu 1 --memory 512Mi --min-instances 0 --max-instances 2 \
+            --set-secrets "ConnectionStrings__Db=flight-radar-db:latest,Travelpayouts__Token=travelpayouts-token:latest"
+          echo "url=$(gcloud run services describe "$SERVICE" --region "$REGION" --format 'value(status.url)')" >> "$GITHUB_OUTPUT"
+
+      - name: Check the live site
+        run: |
+          for i in 1 2 3 4 5; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "${{ steps.deploy.outputs.url }}/api/airports/WAW") && [ "$code" = 200 ] && exit 0
+            sleep 10
+          done
+          echo "The site does not answer (last status $code)"; exit 1
+

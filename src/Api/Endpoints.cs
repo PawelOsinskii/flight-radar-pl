@@ -35,7 +35,7 @@ public static partial class Endpoints
 
     public static void MapFlightEndpoints(this WebApplication app)
     {
-        var api = app.MapGroup("/api");
+        var api = app.MapGroup("/api").RequireRateLimiting("api");
 
         api.MapGet("/health", (TimeProvider clock, IConfiguration cfg) => Results.Ok(new
         {

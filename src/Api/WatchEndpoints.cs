@@ -56,6 +56,6 @@ public static partial class Endpoints
                 return new WatchPriceDto(Answered(Watching.Family(l.Airline)) ? "gone" : "unknown", false, null);
             }).ToList();
             return Results.Ok(new WatchResult(prices, notes.All));
-        });
+        }).RequireRateLimiting("api");
     }
 }

@@ -4,10 +4,17 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Database (saved airline responses and price history) on your computer: %LOCALAPPDATA%\FlightRadar\flights.db
-var dbPath = builder.Configuration["DbPath"] ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FlightRadar", "flights.db");
-Directory.CreateDirectory(Path.GetDirectoryName(dbPath)!);
-builder.Services.AddDbContext<Db>(o => o.UseSqlite($"Data Source={dbPath}"));
+// Database (saved airline responses and price history): in the cloud PostgreSQL (ConnectionStrings:Db, e.g. Neon),
+// on your computer SQLite in %LOCALAPPDATA%\FlightRadar\flights.db
+var cloudDb = builder.Configuration.GetConnectionString("Db");
+if (cloudDb is { Length: > 0 })
+    builder.Services.AddDbContext<Db, PgDb>(o => o.UseNpgsql(Database.NpgsqlConnectionString(cloudDb)));
+else
+{
+    var dbPath = builder.Configuration["DbPath"] ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FlightRadar", "flights.db");
+    Directory.CreateDirectory(Path.GetDirectoryName(dbPath)!);
+    builder.Services.AddDbContext<Db>(o => o.UseSqlite($"Data Source={dbPath}"));
+}
 
 var fixedToday = builder.Configuration["Today"];
 builder.Services.AddSingleton<TimeProvider>(fixedToday is { Length: > 0 }
@@ -45,13 +52,35 @@ builder.Services.AddScoped<Football>();
 builder.Services.AddScoped<TransitPlanner>();
 builder.Services.AddSingleton<FetchQueue>();
 builder.Services.AddHostedService<FetchWorker>();
+builder.Services.AddHostedService<PruneWorker>();
+// on the internet: at most 240 API requests a minute from one address (the page polls every 2.5 s while results arrive),
+// so nobody can make the app hammer the airlines' sites
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy("api", ctx => Visitor.Address(ctx) is { } ip
+        ? System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(ip,
+            _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = 240, Window = TimeSpan.FromMinutes(1) })
+        : System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter(""));
+});
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
-    scope.ServiceProvider.GetRequiredService<Db>().Database.Migrate();
+{
+    var db = scope.ServiceProvider.GetRequiredService<Db>();
+    db.Database.Migrate();
+    // --CopyFrom "C:\…\flights.db": copy the history saved on this computer into the cloud database, then stop
+    if (app.Configuration["CopyFrom"] is { Length: > 0 } from)
+    {
+        var (answers, prices) = await Database.CopyFrom(from, db);
+        Console.WriteLine($"Copied {answers} saved answers and {prices} prices.");
+        return;
+    }
+}
 
 app.UseLanguage();
+app.UseRateLimiter();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapFlightEndpoints();

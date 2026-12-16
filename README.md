@@ -54,10 +54,11 @@ block automated requests or offer their fares only to contracted partners – so
 
 ## Tech stack
 
-- **Backend:** .NET 10 minimal API, EF Core + SQLite (cache and price history), background queue (`Channel<T>` + `BackgroundService`)
+- **Backend:** .NET 10 minimal API, EF Core – SQLite on your computer, PostgreSQL (Neon) in the cloud – for the cache and price history, background queue (`Channel<T>` + `BackgroundService`), a per-visitor request limit
 - **Domain:** pure C# – airport search, metro areas, price statistics (percentiles), trip windows and pairing, booking links, airline JSON parsing
 - **Frontend:** React 19 + TypeScript + Vite, Leaflet
-- **Tests:** xUnit (domain + API with `WebApplicationFactory`), Playwright (desktop + phone), GitHub Actions
+- **Tests:** xUnit (domain + API with `WebApplicationFactory`, also on PostgreSQL), Playwright (desktop + phone), GitHub Actions
+- **Hosting:** Docker image on Google Cloud Run, deployed by GitHub Actions after the tests pass (Workload Identity Federation – no keys)
 
 ## Testing
 
@@ -68,6 +69,7 @@ and for the match tab Modlin ⇄ Bergamo in January, Serie A fixtures and a bus 
 - **Domain (xUnit):** airport search (Polish/English, diacritics, metro areas), parsing of every airline response, percentiles and price verdicts, trip pairing on any dates across airlines, booking links, the landing margin before kickoff, time zones, airports near a border stadium, connections with a 3-hour change, fixture team names (*Man Utd*, *Internazionale*).
 - **API (xUnit + WebApplicationFactory):** search results, background Wizz Air fetch with polling, caching (the second search makes **zero** airline requests), a broken route doesn't block the search, Ryanair down → a note instead of an error, Wizz Air API version change picked up automatically, validation messages.
 - **End-to-end (Playwright):** the five views on desktop and on a phone (no horizontal scroll), the city / airport picker, continent and country filters, own trip dates, links to the airline sites, the price calendar and the nearest flight of an empty month, flying to Inter – Juventus.
+- **Cloud (xUnit):** the API tests also run on **PostgreSQL** (a service container in CI), the Neon address format, the request limit per visitor, pruning old data, copying the local history to the cloud.
 - **CI:** every push runs all of it; the [Playwright report](https://pawelosinskii.github.io/flight-radar-pl/) is published to GitHub Pages.
 
 The same saved responses power a **demo mode** (`--Demo true`), used by the browser tests and the screenshots above.
@@ -95,6 +97,21 @@ dotnet test                                   # xUnit
 cd web; npm ci; npm run build; cd ..
 cd e2e; npm ci; npx playwright test           # Playwright (uses Edge locally)
 ```
+
+## Deployment (Google Cloud Run + Neon)
+
+Every push to `main` that passes the tests is built into a Docker image and deployed to **Cloud Run** (europe-west1) by
+the `deploy` job in [`ci.yml`](.github/workflows/ci.yml). The data lives in a free **Neon** PostgreSQL database; the app
+creates its tables itself (EF Core migrations) and keeps them small (old answers and past days' prices are pruned daily).
+
+One-time setup:
+1. Create a Neon project (Europe) and copy its connection address.
+2. In [Cloud Shell](https://shell.cloud.google.com): `gcloud config set project …`, clone this repository and run
+   [`deploy/setup-gcp.sh`](deploy/setup-gcp.sh) – it asks for the Neon address and the Travelpayouts token (stored in
+   Secret Manager) and sets up GitHub's access without any key file.
+3. Put the three printed values in the repository's *Settings → Variables*: `GCP_PROJECT`, `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`.
+4. Optional: copy the price history from your computer –
+   `dotnet run --project src/Api -c Release -- --ConnectionStrings:Db "postgresql://…" --CopyFrom "%LOCALAPPDATA%\FlightRadar\flights.db"`.
 
 ## License
 

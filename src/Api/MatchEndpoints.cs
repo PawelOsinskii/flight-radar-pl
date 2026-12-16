@@ -42,7 +42,7 @@ public static partial class Endpoints
 
     public static void MapMatchEndpoints(this IEndpointRouteBuilder app)
     {
-        var api = app.MapGroup("/api/match");
+        var api = app.MapGroup("/api/match").RequireRateLimiting("api");
 
         api.MapGet("/teams", (TeamBook teams) =>
             teams.All.OrderBy(t => t.Country).ThenBy(t => t.Name, StringComparer.Create(CultureInfo.InvariantCulture, true)).Select(Dto));

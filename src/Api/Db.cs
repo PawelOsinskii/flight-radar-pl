@@ -22,8 +22,12 @@ public class PriceRow
     public DateTime ObservedAtUtc { get; set; }
 }
 
-public class Db(DbContextOptions<Db> options) : DbContext(options)
+/// <summary>SQLite on your computer (%LOCALAPPDATA%\FlightRadar\flights.db); in the cloud the same model on PostgreSQL (<see cref="PgDb"/>).</summary>
+public class Db : DbContext
 {
+    public Db(DbContextOptions<Db> options) : base(options) { }
+    protected Db(DbContextOptions options) : base(options) { }
+
     public DbSet<CacheEntry> Cache => Set<CacheEntry>();
     public DbSet<PriceRow> Prices => Set<PriceRow>();
 
@@ -31,5 +35,91 @@ public class Db(DbContextOptions<Db> options) : DbContext(options)
     {
         b.Entity<CacheEntry>().HasKey(x => x.Key);
         b.Entity<PriceRow>().HasIndex(x => new { x.FromKey, x.ToKey, x.Day });
+    }
+}
+
+/// <summary>The cloud database (Neon PostgreSQL) – its own migrations in Migrations/Postgres.</summary>
+public class PgDb(DbContextOptions<PgDb> options) : Db(options);
+
+/// <summary>For "dotnet ef migrations add … --context PgDb": a design-time context (no database needed).</summary>
+public class PgDbFactory : Microsoft.EntityFrameworkCore.Design.IDesignTimeDbContextFactory<PgDb>
+{
+    public PgDb CreateDbContext(string[] args) =>
+        new(new DbContextOptionsBuilder<PgDb>().UseNpgsql("Host=localhost;Database=design").Options);
+}
+
+public static class Database
+{
+    /// <summary>
+    /// Neon gives "postgresql://user:password@host/db?sslmode=require&amp;channel_binding=require"; Npgsql wants "Host=…;Username=…".
+    /// A keyword connection string is returned as it is.
+    /// </summary>
+    public static string NpgsqlConnectionString(string s)
+    {
+        if (!s.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) && !s.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+            return s;
+        var u = new Uri(s);
+        var b = new Npgsql.NpgsqlConnectionStringBuilder
+        {
+            Host = u.Host,
+            Database = Uri.UnescapeDataString(u.AbsolutePath.TrimStart('/')),
+        };
+        if (u.Port > 0) b.Port = u.Port;
+        var user = u.UserInfo.Split(':', 2);
+        b.Username = Uri.UnescapeDataString(user[0]);
+        if (user.Length > 1) b.Password = Uri.UnescapeDataString(user[1]);
+        foreach (var part in u.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var kv = part.Split('=', 2);
+            var v = kv.Length > 1 ? Uri.UnescapeDataString(kv[1]) : "";
+            switch (kv[0].ToLowerInvariant())
+            {
+                case "sslmode": b.SslMode = Enum.Parse<Npgsql.SslMode>(v.Replace("-", ""), ignoreCase: true); break;
+                case "channel_binding": b.ChannelBinding = Enum.Parse<Npgsql.ChannelBinding>(v, ignoreCase: true); break;
+            }
+        }
+        return b.ConnectionString;
+    }
+
+    /// <summary>
+    /// Keeps the database small (the free Neon plan has 0.5 GB): airline answers not refreshed for 30 days
+    /// and prices of days more than 35 days ago (the rating looks ±30 days around future days only).
+    /// </summary>
+    public static async Task<(int Answers, int Prices)> Prune(Db db, DateTime nowUtc)
+    {
+        var old = nowUtc.AddDays(-30);
+        var answers = await db.Cache.Where(c => c.FetchedAtUtc < old).ExecuteDeleteAsync();
+        var firstDay = DateOnly.FromDateTime(nowUtc).AddDays(-35);
+        var prices = await db.Prices.Where(p => p.Day < firstDay).ExecuteDeleteAsync();
+        return (answers, prices);
+    }
+
+    /// <summary>Copies the saved answers and the price history from a local SQLite file into this (cloud) database.</summary>
+    public static async Task<(int Answers, int Prices)> CopyFrom(string sqlitePath, Db target)
+    {
+        await using var source = new Db(new DbContextOptionsBuilder<Db>().UseSqlite($"Data Source={sqlitePath};Mode=ReadOnly").Options);
+        var have = (await target.Cache.Select(c => c.Key).ToListAsync()).ToHashSet();
+        var answers = 0;
+        foreach (var c in await source.Cache.AsNoTracking().ToListAsync())
+            if (have.Add(c.Key))
+            {
+                c.FetchedAtUtc = DateTime.SpecifyKind(c.FetchedAtUtc, DateTimeKind.Utc);
+                target.Cache.Add(c);
+                answers++;
+            }
+        await target.SaveChangesAsync();
+        var prices = 0;
+        foreach (var chunk in (await source.Prices.AsNoTracking().ToListAsync()).Chunk(5000))
+        {
+            target.Prices.AddRange(chunk.Select(p => new PriceRow
+            {
+                Airline = p.Airline, FromKey = p.FromKey, ToKey = p.ToKey, Day = p.Day, Pln = p.Pln,
+                ObservedAtUtc = DateTime.SpecifyKind(p.ObservedAtUtc, DateTimeKind.Utc),
+            }));
+            await target.SaveChangesAsync();
+            target.ChangeTracker.Clear();
+            prices += chunk.Length;
+        }
+        return (answers, prices);
     }
 }
