@@ -11,7 +11,10 @@ export type Fare = {
   airline: string; airlineName: string; color: string; from: Airport; to: Airport; departure: string; arrival: string | null
   times: string[] | null; flightNumber: string | null; price: number; currency: string; pln: number | null; rating: Rating
   link: string; source: string; fetchedAtUtc: string
+  /** live searches on Skyscanner, Google Flights and Aviasales – only for prices seen on Aviasales */
+  compare: LinkItem[] | null
 }
+export type LinkItem = { name: string; url: string }
 export type DayResult = { date: string; airports: Airport[]; fares: Fare[]; pending: number; notes: string[] }
 export type Stats = { count: number; min: number; p25: number; median: number; p75: number; max: number }
 export type MonthResult = {
@@ -23,5 +26,5 @@ export type MonthResult = {
 /** Trip dates: out between outFrom and outTo, back between backFrom and backTo. */
 export type TripWindow = { outFrom: string; outTo: string; backFrom: string; backTo: string }
 /** pricedTogether – a return ticket seen on Aviasales, priced as a whole (the legs have no prices of their own) */
-export type Trip = { out: Fare; back: Fare; totalPln: number; hoursThere: number; returnLink: string; pricedTogether: boolean }
+export type Trip = { out: Fare; back: Fare; totalPln: number; hoursThere: number; returnLink: string; pricedTogether: boolean; compare: LinkItem[] | null }
 export type TripResult = { window: TripWindow; airports: Airport[]; trips: Trip[]; pending: number; notes: string[] }

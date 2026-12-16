@@ -57,4 +57,21 @@ public static class Airlines
         var q = back is null ? $"Flights from {from} to {to} on {d} one way" : $"Flights from {from} to {to} on {d} returning {b}";
         return "https://www.google.com/travel/flights?hl=en&curr=PLN&q=" + Uri.EscapeDataString(q);
     }
+
+    /// <summary>
+    /// Live searches on price comparison sites with the route and dates filled in – for airlines whose price we only know
+    /// from Aviasales searches made by others (it may be days old). Not for Ryanair and Wizz Air: their prices are live already.
+    /// </summary>
+    public static IReadOnlyList<(string Name, string Url)> CompareLinks(string airline, string from, string to, DateOnly date, DateOnly? back = null)
+    {
+        if (IsRyanair(airline) || IsWizz(airline)) return [];
+        string Sky(DateOnly d) => d.ToString("yyMMdd", System.Globalization.CultureInfo.InvariantCulture);
+        string Avia(DateOnly d) => d.ToString("ddMM", System.Globalization.CultureInfo.InvariantCulture);
+        var sky = $"https://www.skyscanner.net/transport/flights/{from.ToLowerInvariant()}/{to.ToLowerInvariant()}/{Sky(date)}/" +
+                  (back is { } b1 ? $"{Sky(b1)}/" : "") + "?adultsv2=1&cabinclass=economy&preferdirects=true&currency=PLN&locale=en-GB&market=PL";
+        var avia = $"https://www.aviasales.com/search/{from.ToUpperInvariant()}{Avia(date)}{to.ToUpperInvariant()}" +
+                   (back is { } b2 ? Avia(b2) : "") + "1";
+        var q = back is null ? $"Flights from {from} to {to} on {date:yyyy-MM-dd} one way" : $"Flights from {from} to {to} on {date:yyyy-MM-dd} returning {back:yyyy-MM-dd}";
+        return [("Skyscanner", sky), ("Google Flights", "https://www.google.com/travel/flights?hl=en&curr=PLN&q=" + Uri.EscapeDataString(q)), ("Aviasales", avia)];
+    }
 }

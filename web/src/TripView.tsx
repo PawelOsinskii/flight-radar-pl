@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { api } from './api'
 import { addDays, ago, country, day, isoDate, pln, time, today } from './format'
 import { Flag } from './Flag'
-import { Airline, linkLabel, Times } from './FareRow'
+import { Airline, CompareLinks, linkLabel, Times } from './FareRow'
 import { anyPlace, matches, PlaceFilter, Toolbar, useStored, type Place } from './Filters'
 import { Calendar, Clock, External, Hourglass, Landing, Tag, TakeOff } from './icons'
 import { MapView, type MapPoint } from './MapView'
@@ -137,6 +137,8 @@ function TripCard({ t, onPrices }: { t: Trip; onPrices: (to: Airport) => void })
             </>}
         <button type="button" className="btn" onClick={() => onPrices(t.out.to)}><Calendar size={15} /> Price calendar</button>
       </div>
+      {/* Google Flights is the main button already */}
+      <CompareLinks links={t.compare?.filter(l => !t.returnLink.startsWith('https://www.google.com') || l.name !== 'Google Flights') ?? null} />
     </li>
   )
 }

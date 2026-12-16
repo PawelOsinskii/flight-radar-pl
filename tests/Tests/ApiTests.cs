@@ -271,6 +271,9 @@ public class ApiTests
         Assert.NotEmpty(lot);
         Assert.All(lot, t => Assert.True(t.GetProperty("pricedTogether").GetBoolean()));
         Assert.Contains("returning%202027-01-17", lot[0].GetProperty("returnLink").GetString());     // Google Flights, return search
+        var compare = lot[0].GetProperty("compare").EnumerateArray().Select(x => x.GetProperty("name").GetString()).ToList();
+        Assert.Equal(["Skyscanner", "Google Flights", "Aviasales"], compare);
+        Assert.All(trips.Where(t => !t.GetProperty("pricedTogether").GetBoolean()), t => Assert.Equal(JsonValueKind.Null, t.GetProperty("compare").ValueKind));
         Assert.Contains(f.Web.Calls, u => u.Contains("return_at=2027-01-17") && u.Contains("one_way=false"));
         Assert.DoesNotContain(trips, t => t.GetProperty("pricedTogether").GetBoolean() && t.GetProperty("out").GetProperty("airline").GetString() == "FR");
 

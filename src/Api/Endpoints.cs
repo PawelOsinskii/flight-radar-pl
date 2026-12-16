@@ -7,6 +7,8 @@ public static class Endpoints
 {
     public static AirportDto Dto(Airport a) => new(a.Iata, a.Name, a.City, a.Country, a.Lat, a.Lon, Metro.Key(a.Iata));
 
+    static IReadOnlyList<LinkDto>? Links(IReadOnlyList<(string Name, string Url)> l) => l.Count == 0 ? null : l.Select(x => new LinkDto(x.Name, x.Url)).ToList();
+
     static AirportDto Dto(AirportBook book, string iata) =>
         book.Find(iata) is { } a ? Dto(a) : new AirportDto(iata, iata, iata, "", 0, 0, iata);
 
@@ -241,7 +243,8 @@ public static class Endpoints
             var dtos = trips.Select(t => new TripDto(map.Fare(t.Out), map.Fare(t.Back), t.TotalPln, t.HoursThere,
                 t.PricedTogether || (t.Out.Airline == t.Back.Airline && t.Back.From == t.Out.To && t.Back.To == t.Out.From
                     && (Airlines.IsRyanair(t.Out.Airline) || Airlines.IsWizz(t.Out.Airline)))
-                    ? Airlines.BookingLink(t.Out.Airline, t.Out.From, t.Out.To, t.Out.Day, t.Back.Day) : "", t.PricedTogether)).ToList();
+                    ? Airlines.BookingLink(t.Out.Airline, t.Out.From, t.Out.To, t.Out.Day, t.Back.Day) : "", t.PricedTogether,
+                t.PricedTogether ? Links(Airlines.CompareLinks(t.Out.Airline, t.Out.From, t.Out.To, t.Out.Day, t.Back.Day)) : null)).ToList();
             return Results.Ok(new TripResult(new WindowDto(w.OutFrom, w.OutTo, w.BackFrom, w.BackTo),
                 city.Select(Dto).ToList(), dtos, pending, notes.All));
         });
@@ -296,7 +299,8 @@ public static class Endpoints
             return new FareDto(info.Code, info.Name, info.Color, Dto(book, f.From), Dto(book, f.To), f.Departure, f.Arrival,
                 f.Times?.Select(t => t.ToString("HH:mm", CultureInfo.InvariantCulture)).ToList(), f.FlightNumber, f.Price, f.Currency, pln,
                 new RatingDto(rating.Verdict.ToString(), rating.CheaperThan, rating.Stats?.Median, rating.Stats?.P25, rating.Stats?.P75, rating.Stats?.Count ?? 0),
-                Airlines.BookingLink(f.Airline, f.From, f.To, f.Day), f.Source.ToString(), f.FetchedAt.UtcDateTime);
+                Airlines.BookingLink(f.Airline, f.From, f.To, f.Day), f.Source.ToString(), f.FetchedAt.UtcDateTime,
+                Links(Airlines.CompareLinks(f.Airline, f.From, f.To, f.Day)));
         }
     }
 }

@@ -192,7 +192,7 @@ label { font-size: 0.9rem; }
 .dots { display: flex; gap: 2px; } .dots i { width: 6px; height: 6px; border-radius: 50%; }
 .card h3 { margin: 1rem 0 0.5rem; }
 .fare-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
-.fare-line { display: flex; justify-content: space-between; gap: 1rem; padding: 0.65rem 0.8rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; font-size: 0.9rem; }
+.fare-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; padding: 0.65rem 0.8rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; font-size: 0.9rem; }
 .fare-line-side { display: grid; justify-items: end; gap: 0.25rem; text-align: right; }
 .fare-line .price { font-size: 1.15rem; }
 
@@ -221,3 +221,8 @@ footer { max-width: 1200px; margin: 1rem auto 2rem; padding: 0 1rem; font-size: 
 .unsure summary { cursor: pointer; font-weight: 600; }
 .unsure .tiles { margin-top: 0.6rem; }
 .note ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+
+.compare { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.75rem; margin-top: 0.4rem; }
+.compare a { display: inline-flex; align-items: center; gap: 0.2rem; font-weight: 600; color: var(--accent); text-decoration: none; }
+.compare a:hover { text-decoration: underline; }
+.fare-line .compare { flex-basis: 100%; }

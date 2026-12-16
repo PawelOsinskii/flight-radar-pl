@@ -148,6 +148,11 @@ test('trip: other airlines from return tickets seen on Aviasales, and a helpful 
   const lot = page.getByRole('list', { name: 'Trips' }).locator('li').filter({ hasText: 'LOT' }).first()
   await expect(lot).toContainText('Return ticket seen on Aviasales')
   await expect(lot.getByRole('link', { name: /Check return on Google Flights/ })).toHaveAttribute('href', /google\.com\/travel\/flights/)
+  const compare = lot.getByRole('navigation', { name: 'Check the live price' })
+  await expect(compare.getByRole('link', { name: /Skyscanner/ })).toHaveAttribute('href', /skyscanner\.net\/transport\/flights\/waw\/.+\/270115\/270117\//)
+  await expect(compare.getByRole('link', { name: /Aviasales/ })).toHaveAttribute('href', /aviasales\.com\/search\/WAW1501[A-Z]{3}17011$/)
+  await expect(page.getByRole('list', { name: 'Trips' }).locator('li').filter({ hasText: 'Ryanair' }).first()
+    .getByRole('navigation', { name: 'Check the live price' })).toHaveCount(0)
 
   await page.getByLabel('Total max (PLN)').fill('10')
   await expect(page.locator('.note').last()).toContainText('cost more than your total max')

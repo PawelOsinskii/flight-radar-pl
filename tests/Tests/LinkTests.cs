@@ -34,4 +34,22 @@ public class LinkTests
         Assert.Equal("LOT", Airlines.Info("lo").Name);
         Assert.Equal("ZZ", Airlines.Info("zz").Name);   // unknown airline – its code
     }
+
+    [Fact]
+    public void Other_airlines_get_live_searches_on_comparison_sites_with_route_and_dates()
+    {
+        var one = Airlines.CompareLinks("LO", "WAW", "LIS", Sat).ToDictionary(x => x.Name, x => x.Url);
+        Assert.Equal(["Skyscanner", "Google Flights", "Aviasales"], one.Keys);
+        Assert.StartsWith("https://www.skyscanner.net/transport/flights/waw/lis/270116/?", one["Skyscanner"]);
+        Assert.Equal("https://www.aviasales.com/search/WAW1601LIS1", one["Aviasales"]);
+        Assert.Contains(Uri.EscapeDataString("on 2027-01-16 one way"), one["Google Flights"]);
+
+        var ret = Airlines.CompareLinks("LO", "WAW", "LIS", Sat, Sat.AddDays(2)).ToDictionary(x => x.Name, x => x.Url);
+        Assert.StartsWith("https://www.skyscanner.net/transport/flights/waw/lis/270116/270118/?", ret["Skyscanner"]);
+        Assert.Equal("https://www.aviasales.com/search/WAW1601LIS18011", ret["Aviasales"]);
+        Assert.Contains(Uri.EscapeDataString("returning 2027-01-18"), ret["Google Flights"]);
+
+        Assert.Empty(Airlines.CompareLinks("FR", "WMI", "BTS", Sat));   // live prices already
+        Assert.Empty(Airlines.CompareLinks("W6", "WAW", "BCN", Sat));
+    }
 }

@@ -1,7 +1,7 @@
 import { ago, country, dealPercent, pln, time, verdictLabel } from './format'
 import { Flag } from './Flag'
 import { Arrow, Calendar, Clock, External } from './icons'
-import type { Fare } from './types'
+import type { Fare, LinkItem } from './types'
 
 const isWizz = (a: string) => ['W6', 'W4', 'W9'].includes(a)
 const isRyanair = (a: string) => ['FR', 'RK', 'AL', 'OE'].includes(a)
@@ -53,6 +53,7 @@ export function DealCard({ f, onPrices }: { f: Fare; onPrices?: () => void }) {
         <a className="btn primary" href={f.link} target="_blank" rel="noreferrer">{linkLabel(f)} <External size={15} /></a>
         {onPrices && <button type="button" className="btn" onClick={onPrices}><Calendar size={15} /> Price calendar</button>}
       </div>
+      <CompareLinks links={f.compare} />
     </li>
   )
 }
@@ -70,6 +71,18 @@ export function FareLine({ f }: { f: Fare }) {
         <DealBadge price={f.pln} rating={f.rating} />
         <a href={f.link} target="_blank" rel="noreferrer">{linkLabel(f)} <Arrow size={14} /></a>
       </div>
+      <CompareLinks links={f.compare} />
     </li>
+  )
+}
+
+/** "Check the live price" on comparison sites – for prices seen on Aviasales, which may be days old. */
+export function CompareLinks({ links }: { links: LinkItem[] | null }) {
+  if (!links?.length) return null
+  return (
+    <nav className="compare small" aria-label="Check the live price">
+      <span className="muted">Check the live price:</span>
+      {links.map(l => <a key={l.name} href={l.url} target="_blank" rel="noreferrer">{l.name} <External size={12} /></a>)}
+    </nav>
   )
 }
