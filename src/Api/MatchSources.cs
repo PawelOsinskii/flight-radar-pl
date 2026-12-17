@@ -3,9 +3,27 @@ using Domain;
 namespace Api;
 
 /// <summary>Fixture lists from fixturedownload.com (free, no key), saved for 12 hours. A feed that fails is skipped with a note.</summary>
-public sealed class Football(CacheStore cache, IWeb web, TeamBook teams, Notes notes, TimeProvider clock)
+public sealed class Football(CacheStore cache, IWeb web, TeamBook teams, Notes notes, TimeProvider clock, FixtureMemory memory)
 {
+    /// <summary>All upcoming fixtures – kept in memory for 30 minutes: reading and parsing ~20 feeds takes seconds,
+    /// picking a club should not. A load with a failed feed is not kept, so the next request tries again.</summary>
     public async Task<List<Fixture>> Upcoming()
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (memory.Get(now) is { } kept) return kept;
+        await memory.Gate.WaitAsync();
+        try
+        {
+            if (memory.Get(now) is { } again) return again;
+            var before = notes.All.Count;
+            var list = await Load();
+            if (notes.All.Count == before) memory.Set(list, now);
+            return list;
+        }
+        finally { memory.Gate.Release(); }
+    }
+
+    async Task<List<Fixture>> Load()
     {
         var today = DateOnly.FromDateTime(clock.GetLocalNow().Date);
         var season = Competitions.Season(today);
@@ -25,6 +43,31 @@ public sealed class Football(CacheStore cache, IWeb web, TeamBook teams, Notes n
 
     public async Task<List<Fixture>> ForTeam(Team team) =>
         (await Upcoming()).Where(f => f.HomeTeam?.Id == team.Id || f.AwayTeam?.Id == team.Id).ToList();
+}
+
+/// <summary>The parsed fixture lists shared by all requests (a singleton).</summary>
+public sealed class FixtureMemory
+{
+    public static readonly TimeSpan Keep = TimeSpan.FromMinutes(30);
+    public SemaphoreSlim Gate { get; } = new(1, 1);
+    List<Fixture>? list;
+    DateTime loadedUtc;
+    public List<Fixture>? Get(DateTime nowUtc) => list is not null && nowUtc - loadedUtc < Keep && nowUtc.Date == loadedUtc.Date ? list : null;
+    public void Set(List<Fixture> l, DateTime nowUtc) { list = l; loadedUtc = nowUtc; }
+}
+
+/// <summary>Loads the fixture lists right after start, so the first visitor picking a club does not wait.</summary>
+public sealed class FixtureWarmup(IServiceScopeFactory scopes, ILogger<FixtureWarmup> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stop)
+    {
+        try
+        {
+            using var scope = scopes.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<Football>().Upcoming();
+        }
+        catch (Exception e) when (e is not OperationCanceledException) { logger.LogWarning("Fixture warm-up failed: {Error}", e.Message); }
+    }
 }
 
 /// <summary>Public transport from the airport to the stadium (Transitous), saved for a day. Null when it finds nothing.</summary>

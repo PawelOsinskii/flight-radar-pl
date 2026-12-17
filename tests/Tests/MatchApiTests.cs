@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Text.Json;
 using static Tests.ApiTests;
@@ -25,6 +26,26 @@ public class MatchApiTests
         Assert.Equal(inter.GetProperty("id").GetString(), juve.GetProperty("homeTeam").GetProperty("id").GetString());
         // "Parma – Internazionale" on 17 Jan has no time yet
         Assert.False(list.Single(x => x.GetProperty("home").GetString() == "Parma").GetProperty("kickoffKnown").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Fixtures_of_another_club_come_from_memory_without_reading_the_feeds_again()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        var teams = (await Json(c, "/api/match/teams")).EnumerateArray().ToList();
+        string Id(string name) => teams.Single(t => t.GetProperty("name").GetString() == name).GetProperty("id").GetString()!;
+        await Json(c, $"/api/match/fixtures?team={Id("Inter Milan")}");
+        var feeds = f.Web.Calls.Count;
+        Assert.True(feeds > 0);
+        var juve = await Json(c, $"/api/match/fixtures?team={Id("Juventus FC")}");
+        Assert.NotEmpty(juve.GetProperty("fixtures").EnumerateArray());
+        Assert.Equal(feeds, f.Web.Calls.Count);   // nothing fetched again for the second club
+        // and nothing read from the database either: the parsed lists are kept in memory
+        var memory = f.Services.GetRequiredService<Api.FixtureMemory>();
+        var now = f.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        Assert.NotNull(memory.Get(now));
+        Assert.Null(memory.Get(now + Api.FixtureMemory.Keep));
     }
 
     [Fact]
