@@ -49,7 +49,7 @@ BZG,Bydgoszcz,Bydgoszcz,Bydgoszcz,Bydgoszcz
 BZR,Beziers,Beziers Cap d'Agde,Beziers,Béziers
 CAG,Cagliari,Cagliari,Cagliari,Cagliari
 CCF,Carcassonne,Carcassonne,Carcassonne,Carcassonne
-CDG,,,Paryż,Paryż-Charles de Gaulle
+CDG,Paris,,Paryż,Paryż-Charles de Gaulle
 CDT,Castellon,Castellon (Valencia),Castellon,Castellon (Walencja)
 CFU,Corfu,Corfu,Korfu,Korfu
 CGN,Cologne,Cologne,Kolonia,Kolonia
@@ -97,7 +97,7 @@ FRL,Bologna,Bologna Forlí-Ravenna,Bolonia,Bologna Forlí-Ravenna
 FSC,Figari,Figari-Corsica,Figari,Figari
 FUE,Fuerteventura,Fuerteventura,Fuerteventura,Fuerteventura
 GDN,Gdansk,Gdansk,Gdańsk,Gdańsk
-GHV,,,Braszow,Braszow
+GHV,Brașov,,Braszow,Braszow
 GLA,Glasgow,Glasgow,Glasgow,Glasgow
 GNB,Grenoble,Grenoble,Grenoble,Grenoble
 GOA,Genoa,Genoa,Genua,Genua
@@ -107,7 +107,7 @@ GRX,,,Grenada,Grenada
 GVA,,,Genewa,Genewa
 GYD,,,Baku,Baku
 HAM,Hamburg,Hamburg,Hamburg,Hamburg
-HAU,,,Haugesund,Haugesund
+HAU,Haugesund,,Haugesund,Haugesund
 HEL,Helsinki,Helsinki,Helsinki,Helsinki
 HER,Heraklion,Heraklion Crete,Heraklion,Heraklion Kreta
 HHN,Frankfurt,Frankfurt Hahn,Frankfurt,Frankfurt-Hahn
@@ -131,7 +131,7 @@ KSC,Kosice,Kosice,Kosice,Koszyce
 KSF,KASSEL,Kassel-Calden,KASSEL,Kassel-Calden
 KTW,Katowice,Katowice,Katowice,Katowice
 KUN,Kaunas,Kaunas,Kowno,Kowno
-KUT,,,Kutaisi,Kutaisi
+KUT,Kutaisi,,Kutaisi,Kutaisi
 LBA,Leeds,Leeds Bradford,Leeds,Leeds/Bradford
 LBC,Hamburg,Lubeck,Hamburg,Lubeka
 LCA,Larnaca,Larnaca,Larnaka,Larnaka
@@ -143,9 +143,9 @@ LGW,London,London Gatwick,Londyn,Londyn-Gatwick
 LHR,,,Londyn,Londyn-Heathrow
 LIG,Limoges,Limoges,Limoges,Limoges
 LIL,Lille,Lille,Lille,Lille
-LIN,,,Mediolan,Mediolan-Linate
+LIN,Milan,,Mediolan,Mediolan-Linate
 LIS,Lisbon,Lisbon,Lizbona,Lizbona
-LJU,,,Ljubljana,Ljubljana
+LJU,Ljubljana,,Ljubljana,Ljubljana
 LMP,,,Lampedusa,Lampedusa
 LNZ,Linz,Linz,Linz,Linz
 LON,,,Londyn (wszystkie lotniska),Londyn (wszystkie lotniska)
@@ -157,7 +157,7 @@ LUX,Luxembourg,Luxembourg,Luksemburg,Luksemburg
 LUZ,Lublin,Lublin,Lublin,Lublin
 LWN,,,Gyumri,Gyumri
 LXS,Lemnos,Lemnos,Lemnos,Lemnos
-LYS,,,Lyon,Lyon
+LYS,Lyon,,Lyon,Lyon
 MAD,Madrid,Madrid,Madryt,Madryt
 MAH,Menorca,Menorca,Minorka,Minorka
 MAN,Manchester,Manchester,Manchester,Manchester
@@ -189,13 +189,13 @@ OOS,,,Oslo (Wszystkie lotniska),Oslo (Wszystkie lotniska)
 OPO,Porto,Porto,Porto,Porto
 ORD,,,Chicago,Chicago-O'Hare
 ORK,Cork,Cork,Cork,Cork
-ORY,,,Paryż-Orly,Paryż-Orly
+ORY,Paris,,Paryż-Orly,Paryż-Orly
 OSI,Osijek,Osijek,Osijek,Osijek
 OSL,Oslo,Oslo,Oslo,Oslo
 OSR,Ostrava,Ostrava,Ostrawa,Ostrawa
 OTP,Bucharest,Bucharest Otopeni,Bukareszt,Bucharest (Otopeni)
 OUD,Oujda,Oujda,Wadżda,Wadżda
-OVD,,,Asturia,Asturia
+OVD,Asturias,,Asturia,Asturia
 OZZ,Ouarzazate,Ouarzazate,Ouarzazate,Ouarzazate
 PAD,Paderborn,Paderborn,Paderborn,Paderborn
 PAR,,,Paryż (wszystkie lotniska),Paryż (wszystkie lotniska)
@@ -234,7 +234,7 @@ RMU,Murcia,Murcia International,Murcja,Murcia International
 ROM,,,Rzym (wszystkie lotniska),Rzym (wszystkie lotniska)
 RVN,Rovaniemi,Lapland Rovaniemi,Rovaniemi,Laponia Rovaniemi
 RZE,Rzeszow,Rzeszow,Rzeszów,Rzeszów
-SAW,,,Stambuł,Stambuł-Sabiha Gökçen
+SAW,Istanbul,,Stambuł,Stambuł-Sabiha Gökçen
 SBZ,,,Sybin,Sybin
 SCN,Saarbrücken,Saarbrücken,Saarbrücken,Saarbrücken
 SCQ,Santiago,Santiago,Santiago,Santiago
@@ -243,11 +243,11 @@ SDR,Santander,Santander,Santander,Santander
 SFT,Skelleftea,Skelleftea,Skelleftea,Skelleftea
 SJJ,Sarajevo,Sarajevo,Sarajevo,Sarajevo
 SKG,Thessaloniki,Thessaloniki,Saloniki,Saloniki
-SKP,,,Skopje,Skopje
+SKP,Skopje,,Skopje,Skopje
 SNN,Shannon,Shannon,Shannon,Shannon
 SOF,Sofia,Sofia,Sofia,Sofia
 SPU,Split,Split,Split,Split
-SPX,,,Kair (Sfinks),Kair (Sfinks)
+SPX,Cairo,,Kair (Sfinks),Kair (Sfinks)
 SSH,,,Szarm el-Szejk,Szarm el-Szejk
 STN,London,London Stansted,Londyn,Londyn-Stansted
 STO,,,Sztokholm (wszystkie lotniska),Sztokholm (wszystkie lotniska)
@@ -263,7 +263,7 @@ TAT,,,Poprad-Zakopane-Tatry,Poprad-Zakopane-Tatry
 TFN,,,Północna Teneryfa (Wyspy Kanaryjskie),Północna Teneryfa (Wyspy Kanaryjskie)
 TFS,Tenerife,Tenerife South,Teneryfa,Teneryfa-Południe
 TGD,Podgorica,Podgorica,Podgorica,Podgorica
-TGM,,,Târgu Mureş,Târgu Mureş
+TGM,Târgu Mureș,,Târgu Mureş,Târgu Mureş
 TIA,Tirana,Tirana,Tirana,Tirana
 TKU,,,Turku,Turku
 TLL,Tallinn,Tallinn,Tallinn,Tallinn
@@ -280,7 +280,7 @@ TSF,Venice,Venice Treviso,Wenecja,Wenecja-Treviso
 TSR,,,Timişoara,Timişoara
 TTU,Tétouan,Tétouan,Tétouan,Tétouan
 TUF,Tours,Tours Loire Valley,Tours,Tours-Val de Loire
-TZL,,,Tuzla,Tuzla
+TZL,Tuzla,,Tuzla,Tuzla
 VAR,Varna,Varna,Varna,Varna
 VCE,Venice,Venice M.Polo,Wenecja,Wenecja M.Polo
 VEN,,,Wenecja (wszystkie lotniska),Wenecja (wszystkie lotniska)

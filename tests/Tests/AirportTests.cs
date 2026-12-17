@@ -77,6 +77,19 @@ public class AirportTests
     }
 
     [Fact]
+    public void Airline_airports_carry_the_city_people_know_not_the_suburb_they_stand_in()
+    {
+        var dir = Path.Combine(AppContext.BaseDirectory, "Data");
+        var book = AirportBook.FromCsv(new StreamReader(Path.Combine(dir, "airports.csv")), new StreamReader(Path.Combine(dir, "names.csv")));
+        // the hotel of a match trip is searched in this city: "Segrate (MI)" would send you out of Milan
+        Assert.Equal(("Milan", "Mediolan"), (book.Find("LIN")!.City, book.Find("LIN")!.CityPl));
+        Assert.Equal("Paris", book.Find("CDG")!.City);
+        Assert.Equal("Ljubljana", book.Find("LJU")!.City);
+        var odd = book.All.Where(a => a.Listed && (a.City.Contains('(') || a.City.Contains(','))).Select(a => $"{a.Iata}: {a.City}").ToList();
+        Assert.Empty(odd);
+    }
+
+    [Fact]
     public void City_groups_join_airports_of_one_city()
     {
         Assert.Equal(["WAW", "WMI"], Metro.Airports("WMI"));
