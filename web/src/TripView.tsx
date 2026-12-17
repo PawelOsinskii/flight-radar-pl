@@ -99,7 +99,7 @@ export function TripView({ origin, onPrices, initial }: {
           <PlaceFilter value={place} onChange={setPlace} countryCodes={priced.map(t => t.out.to.country)} />
           <Toolbar sort={sort} onSort={setSort} view={view} onView={setView}
             sorts={[['cheap', t('Cheapest first', 'Najtańsze najpierw')], ['az', t('City A–Z', 'Miasto A–Z')], ['long', t('Longest stay', 'Najdłuższy pobyt')]]}>
-            <p className="summary"><b>{trips.length}</b> {t(trips.length === 1 ? 'city' : 'cities', 'miast')}: {t('out', 'wylot')} {day(data.window.outFrom)}–{day(data.window.outTo)},
+            <p className="summary"><b>{trips.length}</b> {t(trips.length === 1 ? 'city' : 'cities', 'miast')}: {t('out', 'wylot')} {day(data.window.outFrom)}–{day(data.window.outTo)},{' '}
               {t('back', 'powrót')} {day(data.window.backFrom)}–{day(data.window.backTo)} {t('from', 'z')} {data.airports.map(a => a.iata).join(' + ')}</p>
           </Toolbar>
           {data.pending > 0 && <p className="progress" role="status"><Hourglass size={16} /> {t(`Fetching Wizz Air prices – ${data.pending} routes left.`, `Pobieram ceny Wizz Air – zostało tras: ${data.pending}.`)}</p>}
