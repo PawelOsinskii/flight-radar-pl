@@ -49,6 +49,8 @@ builder.Services.AddScoped<Travelpayouts>();
 builder.Services.AddSingleton(new PartnerLinks(builder.Configuration["Partners:Booking"]
     ?? new ConfigurationBuilder().AddUserSecrets<Program>(optional: true).Build()["Partners:Booking"]));
 builder.Services.AddScoped<Football>();
+builder.Services.AddSingleton<FixtureMemory>();
+if (!builder.Configuration.GetValue<bool>("NoWarmUp")) builder.Services.AddHostedService<FixtureWarmup>();
 builder.Services.AddScoped<TransitPlanner>();
 builder.Services.AddSingleton<FetchQueue>();
 builder.Services.AddHostedService<FetchWorker>();

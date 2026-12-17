@@ -24,6 +24,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         }
         builder.UseSetting("DbPath", db);
         builder.UseSetting("Today", "2026-12-15");
+        builder.UseSetting("NoWarmUp", "true");   // tests count the requests they cause
         builder.UseSetting("Travelpayouts:Token", Token);
         builder.ConfigureServices(s => s.AddSingleton<IWeb>(Web));
     }
