@@ -50,7 +50,7 @@ await shot(p, 'routes.png')
 
 p = await open()
 await match(p)
-const top = await p.getByRole('region', { name: 'Airports near the stadium' }).evaluate(e => e.getBoundingClientRect().top + window.scrollY - 16)
+const top = await p.locator('.summary').first().evaluate(e => e.getBoundingClientRect().top + window.scrollY - 16)
 await p.screenshot({ path: out + 'match.png', fullPage: true, clip: { x: 0, y: top, width: 1280, height: 1100 } }); console.log('match.png')
 
 p = await open()
@@ -88,7 +88,7 @@ await shot(p, 'route.png')
 // phones: Polish "Fly to a match", English "One day" in dark mode
 p = await open({ ...devices['Pixel 7'] }, 'pl')
 await match(p, true)
-await p.getByRole('region', { name: 'Prosto do miasta' }).scrollIntoViewIfNeeded()
+await p.locator('.found').evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 70))
 await p.screenshot({ path: out + 'phone-match-pl.png' }); console.log('phone-match-pl.png')
 
 p = await open({ ...devices['Pixel 7'], colorScheme: 'dark' })

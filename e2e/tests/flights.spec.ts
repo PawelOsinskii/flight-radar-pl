@@ -189,6 +189,15 @@ test('fly to a match: a club, one of its fixtures, airports near the stadium, bu
   await expect(there).not.toContainText('Mon 11 Jan')
   await expect(page.getByRole('region', { name: /Getting back/ })).toContainText('Mon 11 Jan 15:05')
   await expect(page.getByRole('region', { name: 'Straight to the city' })).toContainText('From Warsaw')
+
+  // what was found is said on top, with a jump to the flights – the list of airports comes after them
+  const found = page.locator('.found')
+  await expect(found).toContainText(/\d+ flights? lands? in time · cheapest PLN \d+/)
+  await expect(found).toContainText(/flights? back · cheapest PLN \d+ \(BGY → WMI, Mon 11 Jan 15:05\)/)
+  await found.getByRole('button', { name: 'All flights there ↓' }).click()
+  await expect(there).toBeInViewport()
+  const order = await page.locator('section[aria-label]').evaluateAll(l => l.map(e => e.getAttribute('aria-label')))
+  expect(order.indexOf('Airports near the stadium')).toBeGreaterThan(order.findIndex(x => x?.startsWith('Getting there')))
 })
 
 test('fly to a match: a trip card says where to sleep and opens Booking.com for the travellers', async ({ page }) => {

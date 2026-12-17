@@ -8,7 +8,7 @@ import { Pass, PassRoute } from './Pass'
 import { parseSide, PlacePicker, sideText, type Side } from './Places'
 import { useStored } from './Filters'
 import { Ball, Calendar, Clock, External, Hourglass, Landing, Pin, TakeOff, Bed } from './icons'
-import type { Fare, Fixture, Journey, MatchQuery, NearAirport, Origin, StayInfo, Team, TransitInfo } from './types'
+import type { Fare, Fixture, Journey, MatchQuery, MatchResult, NearAirport, Origin, StayInfo, Team, TransitInfo } from './types'
 import { usePolling } from './usePolling'
 import { WatchStar } from './Watched'
 import { ShareButton, shareUrl, type MatchShare, type Venue } from './share'
@@ -237,6 +237,8 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
           <p className="summary">
             {tr('Kickoff', 'Początek')} <b>{longDay(data.kickoffLocal)} {data.kickoffLocal.slice(0, 4)}, {hm(data.kickoffLocal)}</b> {tr('local time', 'czasu lokalnego')} · {venue.name} · {tr('flying from', 'wylot:')} {fromLabel}
           </p>
+          <Found data={data} />
+          <div className="match-controls">
           <label className="field sort-field"><span>{tr('Sort by', 'Sortuj wg')}</span>
             <select value={sortText} onChange={e => setSort(e.target.value)} aria-label={tr('Sort by', 'Sortuj wg')}>
               <option value="price">{tr('Price – cheapest first', 'Cena – najtańsze najpierw')}</option><option value="distance">{tr('Distance – airport nearest the stadium first', 'Odległość – lotnisko najbliżej stadionu najpierw')}</option>
@@ -247,25 +249,13 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
               {[1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>{people(n)}</option>)}
             </select>
           </label>
+          </div>
           {data.pending > 0 && <p className="progress" role="status"><Hourglass size={16} /> {tr(`Checking Ryanair and Wizz Air timetables – ${data.pending} left. Results fill in as they arrive.`, `Sprawdzam rozkłady Ryanaira i Wizz Aira – zostało ${data.pending}. Wyniki pojawiają się na bieżąco.`)}</p>}
           {data.notes.map(n => <p key={n} className="note">⚠️ {n}</p>)}
 
-          <section aria-label={tr('Airports near the stadium', 'Lotniska blisko stadionu')}>
-            <h2 className="section-title">{tr('Airports near the stadium', 'Lotniska blisko stadionu')}</h2>
-            <p className="small muted">{tr('Land at least 1 hour + 1 minute per km before kickoff – the time to get to the stadium.', 'Wyląduj co najmniej 1 godzinę + 1 minutę na każdy km przed meczem – to czas na dojazd na stadion.')}</p>
-            <ul className="near-list">
-              {mainNear.map(n => <NearCard key={n.airport.iata} n={n} q={q} />)}
-            </ul>
-            {otherNear.length > 0 && (
-              <details className="unsure" onToggle={e => setMoreOpen((e.target as HTMLDetailsElement).open)}>
-                <summary>{tr(`${otherNear.length} more airport${otherNear.length > 1 ? 's' : ''} without flights from ${sideText(out)} on these days`, `Jeszcze ${otherNear.length} ${plural(otherNear.length, 'lotnisko', 'lotniska', 'lotnisk')} bez lotów z: ${sideText(out)} w te dni`)}</summary>
-                {moreOpen && <ul className="near-list">{otherNear.map(n => <NearCard key={n.airport.iata} n={n} q={q} />)}</ul>}
-              </details>
-            )}
-          </section>
 
           {s && (
-            <section aria-label={tr('Straight to the city', 'Prosto do miasta')}>
+            <section id="match-straight" aria-label={tr('Straight to the city', 'Prosto do miasta')}>
               <h2 className="section-title">{tr('Straight to', 'Prosto do:')} {s.out.near.city}</h2>
               <ul className="cards">
                 <Pass tone="good" label={`${tr('Straight to', 'Prosto do:')} ${s.out.near.city}`}
@@ -304,12 +294,49 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
             </section>
           )}
 
-          <JourneyList watch={`${watchTitle} – there`} title={tr('Getting there – landing in time', 'Dolot – lądowanie na czas')} list={sortJ(data.there)} empty={data.pending > 0 ? tr('Still checking…', 'Jeszcze sprawdzam…') : tr('No flight lands in time – try a bigger radius, one change, or flying from the whole country.', 'Żaden lot nie ląduje na czas – zwiększ promień, dodaj przesiadkę albo wylot z całego kraju.')} />
-          {!data.oneWay && <JourneyList watch={`${watchTitle} – back`} title={tr('Getting back – after the match', 'Powrót – po meczu')} list={sortJ(data.back)} empty={data.pending > 0 ? tr('Still checking…', 'Jeszcze sprawdzam…') : tr('No flight back on the days you picked.', 'Brak lotu powrotnego w wybrane dni.')} />}
+          <JourneyList id="match-there" watch={`${watchTitle} – there`} title={tr('Getting there – landing in time', 'Dolot – lądowanie na czas')} list={sortJ(data.there)} empty={data.pending > 0 ? tr('Still checking…', 'Jeszcze sprawdzam…') : tr('No flight lands in time – try a bigger radius, one change, or flying from the whole country.', 'Żaden lot nie ląduje na czas – zwiększ promień, dodaj przesiadkę albo wylot z całego kraju.')} />
+          {!data.oneWay && <JourneyList id="match-back" watch={`${watchTitle} – back`} title={tr('Getting back – after the match', 'Powrót – po meczu')} list={sortJ(data.back)} empty={data.pending > 0 ? tr('Still checking…', 'Jeszcze sprawdzam…') : tr('No flight back on the days you picked.', 'Brak lotu powrotnego w wybrane dni.')} />}
+          <section aria-label={tr('Airports near the stadium', 'Lotniska blisko stadionu')}>
+            <h2 className="section-title">{tr('Airports near the stadium', 'Lotniska blisko stadionu')}</h2>
+            <p className="small muted">{tr('Bus or train from each airport to the stadium. Land at least 1 hour + 1 minute per km before kickoff – the time to get to the stadium.', 'Wyląduj co najmniej 1 godzinę + 1 minutę na każdy km przed meczem – to czas na dojazd na stadion.')}</p>
+            <ul className="near-list">
+              {mainNear.map(n => <NearCard key={n.airport.iata} n={n} q={q} />)}
+            </ul>
+            {otherNear.length > 0 && (
+              <details className="unsure" onToggle={e => setMoreOpen((e.target as HTMLDetailsElement).open)}>
+                <summary>{tr(`${otherNear.length} more airport${otherNear.length > 1 ? 's' : ''} without flights from ${sideText(out)} on these days`, `Jeszcze ${otherNear.length} ${plural(otherNear.length, 'lotnisko', 'lotniska', 'lotnisk')} bez lotów z: ${sideText(out)} w te dni`)}</summary>
+                {moreOpen && <ul className="near-list">{otherNear.map(n => <NearCard key={n.airport.iata} n={n} q={q} />)}</ul>}
+              </details>
+            )}
+          </section>
+
           {!data.changes && <p className="small muted">{tr('Showing direct flights. Tick “Also with one change” for connections at a hub on separate tickets.', 'Pokazujemy loty bezpośrednie. Zaznacz „Także z jedną przesiadką”, żeby zobaczyć połączenia przez inne lotnisko na osobnych biletach.')}</p>}
         </>
       )}
     </>
+  )
+}
+
+/** What was found, in one place at the top: how many flights land in time, the cheapest, and a jump to them. */
+function Found({ data }: { data: MatchResult }) {
+  const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const cheapest = (l: Journey[]) => l.reduce<Journey | null>((m, j) => (!m || j.pln < m.pln ? j : m), null)
+  const there = cheapest(data.there), back = cheapest(data.back)
+  if (!there && data.pending > 0) return null
+  if (!there) return <p className="found found-none">{tr('No flight lands in time – see the tips below.', 'Żaden lot nie ląduje na czas – zobacz podpowiedzi niżej.')}</p>
+  const line = (j: Journey) => `${j.legs[0].from.iata} → ${j.legs.at(-1)!.to.iata}, ${day(j.legs[0].departure)} ${hm(j.legs[0].departure)}`
+  return (
+    <div className="found" role="status">
+      <p>
+        ✈️ <b>{data.there.length}</b> {pl ? plural(data.there.length, 'lot ląduje', 'loty lądują', 'lotów ląduje') : `flight${data.there.length > 1 ? 's land' : ' lands'}`} {tr('in time', 'na czas')} · {tr('cheapest', 'najtańszy')} <b>{pln(there.pln)}</b> <span className="muted">({line(there)})</span>
+        {!data.oneWay && back && <><br />↩️ <b>{data.back.length}</b> {pl ? plural(data.back.length, 'lot powrotny', 'loty powrotne', 'lotów powrotnych') : `flight${data.back.length > 1 ? 's' : ''} back`} · {tr('cheapest', 'najtańszy')} <b>{pln(back.pln)}</b> <span className="muted">({line(back)})</span></>}
+      </p>
+      <div className="found-go">
+        {data.straight && <button type="button" className="btn primary" onClick={() => go('match-straight')}>{tr('Best option ↓', 'Najlepsza opcja ↓')}</button>}
+        <button type="button" className={data.straight ? 'btn' : 'btn primary'} onClick={() => go('match-there')}>{tr('All flights there ↓', 'Wszystkie loty tam ↓')}</button>
+        {!data.oneWay && back && <button type="button" className="btn" onClick={() => go('match-back')}>{tr('Flights back ↓', 'Loty powrotne ↓')}</button>}
+      </div>
+    </div>
   )
 }
 
@@ -339,9 +366,9 @@ function NearCard({ n, q }: { n: NearAirport; q: MatchQuery }) {
   )
 }
 
-function JourneyList({ title, list, empty, watch }: { title: string; list: Journey[]; empty: string; watch: string }) {
+function JourneyList({ id, title, list, empty, watch }: { id: string; title: string; list: Journey[]; empty: string; watch: string }) {
   return (
-    <section aria-label={title}>
+    <section id={id} aria-label={title}>
       <h2 className="section-title">{title}</h2>
       {list.length === 0 ? <p className="muted">{empty}</p> : (
         <ul className="fare-lines journeys">
