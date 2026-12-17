@@ -100,8 +100,9 @@ cd e2e; npm ci; npx playwright test           # Playwright (uses Edge locally)
 
 ## Deployment (Google Cloud Run + Neon)
 
-Every push to `main` that passes the tests is built into a Docker image and deployed to **Cloud Run** (europe-west1) by
-the `deploy` job in [`ci.yml`](.github/workflows/ci.yml). The data lives in a free **Neon** PostgreSQL database; the app
+Work goes to the `develop` branch (tests only). A pull request `develop → main` is merged when a release is approved;
+every push to `main` that passes the tests is built into a Docker image and deployed to **Cloud Run** (europe-west1) by
+the `deploy` job in [`ci.yml`](.github/workflows/ci.yml). `main` is protected: no direct pushes, only reviewed pull requests with green tests. The data lives in a free **Neon** PostgreSQL database; the app
 creates its tables itself (EF Core migrations) and keeps them small (old answers and past days' prices are pruned daily).
 
 One-time setup:

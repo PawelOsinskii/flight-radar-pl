@@ -1,8 +1,10 @@
 name: CI
 
+# develop: everyday work – tests only. main: production – after the tests, deployed to Cloud Run.
+# Changes reach main only through a pull request from develop, merged when production is approved.
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
 
 permissions:
