@@ -327,3 +327,12 @@ footer { max-width: 1200px; margin: 1rem auto 2rem; padding: 0 1rem; font-size: 
 .lang { position: absolute; top: 0.6rem; right: 1rem; z-index: 2; display: flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
 .lang button { border: 0; background: var(--surface); color: var(--muted); font: 600 0.75rem var(--mono); padding: 0.2rem 0.5rem; cursor: pointer; }
 .lang button[aria-pressed="true"] { background: var(--rule); color: var(--surface); }
+
+/* fly to a match: what was found, on top – then the controls in one row */
+.found { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--good); border-radius: 6px; padding: .7rem .9rem; margin: .4rem 0 .6rem; }
+.found p { margin: 0 0 .5rem; line-height: 1.6; }
+.found-none { border-left-color: var(--cta); }
+.found-go { display: flex; flex-wrap: wrap; gap: .5rem; }
+.match-controls { display: flex; flex-wrap: wrap; gap: 0 1rem; align-items: end; }
+.match-controls .sort-field { flex: 1 1 14rem; }
+section[id^="match-"] { scroll-margin-top: .5rem; }
