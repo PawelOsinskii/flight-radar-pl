@@ -3,18 +3,19 @@ import { AirportPicker, originText } from './AirportPicker'
 import { api } from './api'
 import { setToday } from './format'
 import { DayView } from './DayView'
-import { Back, Calendar, Chart, Globe, Plane, SoccerBall, Star, Suitcase } from './icons'
+import { Back, Calendar, Chart, Globe, Plane, SoccerBall, Star, Suitcase, Ticket } from './icons'
 import { MatchView } from './MatchView'
 import { RoutesView } from './RoutesView'
 import { RouteView } from './RouteView'
-import { readShared, type Shared } from './share'
+import { readShared, type MatchShare, type Shared } from './share'
 import { useWatches, watches } from './watch'
 import { cheaperCount, checkAll, WatchedView } from './Watched'
 import { TripView } from './TripView'
+import { TicketsView } from './TicketsView'
 import type { Airport, Origin } from './types'
 import { lang, setLang, t } from './i18n'
 
-type Tab = 'routes' | 'day' | 'trip' | 'route' | 'match' | 'watch'
+type Tab = 'routes' | 'day' | 'trip' | 'route' | 'match' | 'watch' | 'tickets'
 const TABS: { id: Tab; icon: React.ReactNode; title: string; text: string }[] = [
   { id: 'routes', icon: <Globe size={20} />, title: t('Explore', 'Odkrywaj'), text: t('Where can I fly direct?', 'Dokąd polecę bezpośrednio?') },
   { id: 'match', icon: <SoccerBall size={22} />, title: t('Fly to a match', 'Doleć na mecz'), text: t('Land before kickoff', 'Wyląduj przed meczem') },
@@ -22,6 +23,7 @@ const TABS: { id: Tab; icon: React.ReactNode; title: string; text: string }[] = 
   { id: 'trip', icon: <Suitcase size={20} />, title: t('Trip', 'Wyjazd'), text: t('There and back, any dates', 'Tam i z powrotem, dowolne daty') },
   { id: 'route', icon: <Chart size={20} />, title: t('Route prices', 'Ceny trasy'), text: t('A month of prices', 'Ceny na cały miesiąc') },
   { id: 'watch', icon: <Star size={20} />, title: t('Watched', 'Obserwowane'), text: t('Prices you follow', 'Ceny, które śledzisz') },
+  { id: 'tickets', icon: <Ticket size={20} />, title: t('Match tickets', 'Bilety na mecze'), text: t('Offers – write on WhatsApp', 'Oferty – napisz na WhatsAppie') },
 ]
 
 const saved = (): { code: string; only: boolean } => {
@@ -87,6 +89,11 @@ export default function App() {
     setCameFrom(tabRef.current)
     setShared(null); setDest(to); open('route'); window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [open])
+  // "Fly to this match" from a ticket offer: the match tab opened anew with that fixture
+  const [matchKey, setMatchKey] = useState(0)
+  const flyTo = useCallback((m: MatchShare) => {
+    setShared({ tab: 'match', match: m }); setMatchKey(k => k + 1); open('match'); window.scrollTo({ top: 0 })
+  }, [open])
   const back = () => {
     if (!cameFrom) return
     open(cameFrom); setCameFrom(null)
@@ -134,8 +141,9 @@ export default function App() {
             {visited.includes('routes') && <div className="view" hidden={tab !== 'routes'}><RoutesView origin={origin} onPrices={showPrices} initial={initial('routes')} /></div>}
             {visited.includes('day') && <div className="view" hidden={tab !== 'day'}><DayView origin={origin} onPrices={showPrices} initial={initial('day')} /></div>}
             {visited.includes('trip') && <div className="view" hidden={tab !== 'trip'}><TripView origin={origin} onPrices={showPrices} initial={initial('trip')} /></div>}
-            {visited.includes('match') && <div className="view" hidden={tab !== 'match'}><MatchView origin={origin} initial={initial('match')?.match} /></div>}
+            {visited.includes('match') && <div className="view" hidden={tab !== 'match'}><MatchView key={matchKey} origin={origin} initial={initial('match')?.match} /></div>}
             {tab === 'watch' && <div className="view"><WatchedView /></div>}
+            {tab === 'tickets' && <div className="view"><TicketsView onFly={flyTo} /></div>}
             {tab === 'route' && (
               <div className="view">
                 {cameFrom && <button type="button" className="btn back" onClick={back}><Back size={16} /> {t('Back to', 'Wróć do')} {cameFromTitle}</button>}

@@ -48,6 +48,10 @@ builder.Services.AddScoped<Travelpayouts>();
 // partner links (e.g. Travelpayouts for Booking.com): a template with {url}, kept out of the repository like the token
 builder.Services.AddSingleton(new PartnerLinks(builder.Configuration["Partners:Booking"]
     ?? new ConfigurationBuilder().AddUserSecrets<Program>(optional: true).Build()["Partners:Booking"]));
+// match tickets: the organiser's WhatsApp number – kept out of the repository (environment / user-secrets), the offers in Data/tickets.json
+var secrets = new ConfigurationBuilder().AddUserSecrets<Program>(optional: true).Build();
+builder.Services.AddSingleton(new TicketDesk(Tickets.Phone(builder.Configuration["Tickets:WhatsApp"] ?? secrets["Tickets:WhatsApp"]),
+    builder.Configuration["Tickets:File"] ?? Path.Combine(AppContext.BaseDirectory, "Data", "tickets.json")));
 builder.Services.AddScoped<Football>();
 builder.Services.AddSingleton<FixtureMemory>();
 // smaller answers: the page (~470 kB of script) and the API's JSON go out compressed (Brotli / gzip)

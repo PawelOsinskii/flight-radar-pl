@@ -17,6 +17,11 @@ public record MatchTripDto(JourneyDto Out, JourneyDto Back, decimal TotalPln, St
 public record StayDto(DateOnly CheckIn, DateOnly CheckOut, int Nights, string City, bool ByTheAirport, bool EarlyFlight, string Booking, string Map);
 public record PartnerLinks(string? Booking);
 
+/// <summary>Where match-ticket offers come from: the WhatsApp number to write to (null – not set) and the offers file.</summary>
+public record TicketDesk(string? WhatsApp, string File);
+
+public record TicketDto(FixtureDto Fixture, string? Seats, decimal? PricePln, int? Count, string? Note, bool Sample);
+
 public record MatchResult(DateTime KickoffLocal, DateTime KickoffUtc, IReadOnlyList<AirportDto> Home, IReadOnlyList<AirportDto> ReturnTo, bool SameCity,
     IReadOnlyList<NearDto> Near,
     IReadOnlyList<JourneyDto> There, IReadOnlyList<JourneyDto> Back, IReadOnlyList<MatchTripDto> Trips, StraightDto? Straight, bool OneWay, bool Changes, int Pending,
@@ -46,6 +51,19 @@ public static partial class Endpoints
 
         api.MapGet("/teams", (TeamBook teams) =>
             teams.All.OrderBy(t => t.Country).ThenBy(t => t.Name, StringComparer.Create(CultureInfo.InvariantCulture, true)).Select(Dto));
+
+        // ticket offers joined with the fixture lists (only upcoming matches); the file is read on every call, so an edit shows at once
+        api.MapGet("/tickets", async (TicketDesk desk, Football football, Notes notes) =>
+        {
+            var offers = System.IO.File.Exists(desk.File) ? Tickets.Parse(await System.IO.File.ReadAllTextAsync(desk.File)) : [];
+            var list = offers.Count == 0 ? [] : Tickets.Match(offers, await football.Upcoming());
+            return Results.Ok(new
+            {
+                whatsApp = desk.WhatsApp,
+                offers = list.Select(l => new TicketDto(Dto(l.Fixture), l.Offer.Seats, l.Offer.PricePln, l.Offer.Count, l.Offer.Note, l.Offer.Sample)).ToList(),
+                notes = notes.All,
+            });
+        });
 
         api.MapGet("/fixtures", async (string? team, TeamBook teams, Football football, Notes notes) =>
         {

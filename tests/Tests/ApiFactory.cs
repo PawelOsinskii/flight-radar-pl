@@ -14,6 +14,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     /// <summary>Run on PostgreSQL (as in the cloud) instead of SQLite: the server's connection string – a fresh database is made for the test.</summary>
     public string? Postgres { get; init; }
     string? pgDatabase;
+    /// <summary>Extra settings for one test (e.g. the WhatsApp number of the ticket offers).</summary>
+    public Dictionary<string, string> Settings { get; } = [];
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -26,6 +28,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Today", "2026-12-15");
         builder.UseSetting("NoWarmUp", "true");   // tests count the requests they cause
         builder.UseSetting("Travelpayouts:Token", Token);
+        builder.UseSetting("Tickets:WhatsApp", "");   // not the number saved on this computer
+        foreach (var (k, v) in Settings) builder.UseSetting(k, v);
         builder.ConfigureServices(s => s.AddSingleton<IWeb>(Web));
     }
 

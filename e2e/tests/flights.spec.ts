@@ -418,6 +418,24 @@ test('the page: scripts are kept by the browser for a year, the page itself is c
   expect((await request.get('/')).headers()['cache-control']).toBe('no-cache')
 })
 
+test('match tickets: offers with their match, a WhatsApp message about that match, and a way to fly there', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('tab', { name: /Match tickets/ }).click()
+  const offers = page.getByRole('list', { name: 'Ticket offers' }).locator('li')
+  await expect(offers).toHaveCount(2)                          // the sample: Inter's next home matches in the saved fixtures
+  const juve = offers.filter({ hasText: 'Internazionale – Juventus' })
+  await expect(juve).toContainText('Sample offer')
+  await expect(juve).toContainText('on request')
+  const wa = juve.getByRole('link', { name: /WhatsApp/ })
+  await expect(wa).toHaveAttribute('href', /^https:\/\/wa\.me\/48600100200\?text=/)
+  expect(decodeURIComponent((await wa.getAttribute('href'))!)).toContain('tickets for Internazionale – Juventus (Sunday 10 January, 20:45)')
+
+  await juve.getByRole('button', { name: /Fly to this match/ }).click()
+  await expect(page.getByRole('tab', { name: /Fly to a match/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByLabel('Match day')).toHaveValue('2027-01-10')
+  await expect(page.getByRole('region', { name: /Getting there/ })).toContainText('WMI → BGY')
+})
+
 test('watched prices: a star on a flight, the Watched tab with today\'s price, kept after reload, removed again', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('tab', { name: /One day/ }).click()

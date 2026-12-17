@@ -35,6 +35,8 @@ export type Fixture = {
   competition: string; kickoffUtc: string; kickoffLocal: string; kickoffKnown: boolean; home: string; away: string; venue: string
   homeTeam: Team | null; awayTeam: Team | null
 }
+export type TicketOffer = { fixture: Fixture; seats: string | null; pricePln: number | null; count: number | null; note: string | null; sample: boolean }
+export type TicketsResult = { whatsApp: string | null; offers: TicketOffer[]; notes: string[] }
 export type NearAirport = { airport: Airport; km: number; marginMinutes: number; landBy: string; leaveFrom: string; directions: string }
 export type Journey = { legs: Fare[]; near: Airport; km: number; pln: number; direct: boolean }
 export type StayInfo = { checkIn: string; checkOut: string; nights: number; city: string; byTheAirport: boolean; earlyFlight: boolean; booking: string; map: string }

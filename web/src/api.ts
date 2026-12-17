@@ -1,7 +1,7 @@
 import { lang } from './i18n'
 import { sideQuery } from './Places'
 import type { LegNow, WatchLeg } from './watch'
-import type { Airport, DayResult, Fare, MonthResult, Origin, RoutesResult, TripResult, TripWindow, Fixture, MatchQuery, MatchResult, Team, TransitInfo } from './types'
+import type { Airport, DayResult, Fare, MonthResult, Origin, RoutesResult, TripResult, TripWindow, Fixture, TicketsResult, MatchQuery, MatchResult, Team, TransitInfo } from './types'
 
 async function get<T>(url: string): Promise<T> {
   const r = await fetch(url, { headers: { 'X-Lang': lang } })
@@ -30,6 +30,7 @@ export const api = {
   trip: (o: Origin, w: TripWindow, minHours: number) =>
     get<TripResult>(`/api/trip/${o.airport.iata}?outFrom=${w.outFrom}&outTo=${w.outTo}&backFrom=${w.backFrom}&backTo=${w.backTo}&minHours=${minHours}${scope(o)}`),
   teams: () => (teams ??= get<Team[]>('/api/match/teams').catch(e => { teams = null; throw e })),
+  tickets: () => get<TicketsResult>('/api/match/tickets'),
   fixtures: (team: string) => get<{ fixtures: Fixture[]; notes: string[] }>(`/api/match/fixtures?team=${encodeURIComponent(team)}`),
   match: (q: MatchQuery) => get<MatchResult>(`/api/match/flights?lat=${q.lat}&lon=${q.lon}&country=${q.country}&kickoff=${q.kickoff}` +
     `&radius=${q.radius}&before=${q.before}&after=${q.after}&changes=${q.changes ? 'yes' : 'auto'}&travellers=${q.travellers}` +

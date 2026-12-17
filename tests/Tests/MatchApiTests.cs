@@ -49,6 +49,23 @@ public class MatchApiTests
     }
 
     [Fact]
+    public async Task Ticket_offers_come_with_their_match_and_the_whatsapp_number_from_the_settings()
+    {
+        using var f = new ApiFactory { Settings = { ["Tickets:WhatsApp"] = "+48 600 100 200" } };
+        var c = f.CreateClient();
+        var j = await Json(c, "/api/match/tickets");
+        Assert.Equal("48600100200", j.GetProperty("whatsApp").GetString());
+        var offers = j.GetProperty("offers").EnumerateArray().ToList();
+        Assert.Equal(2, offers.Count);   // the sample asks for Inter's next 3 home matches – the saved fixture list has 2 left
+        Assert.All(offers, o => Assert.Equal("Inter Milan", o.GetProperty("fixture").GetProperty("homeTeam").GetProperty("name").GetString()));
+        Assert.Equal("2027-01-10T20:45:00", offers[0].GetProperty("fixture").GetProperty("kickoffLocal").GetString());   // Inter – Juventus
+        Assert.True(offers[0].GetProperty("sample").GetBoolean());
+
+        using var none = new ApiFactory();
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, (await Json(none.CreateClient(), "/api/match/tickets")).GetProperty("whatsApp").ValueKind);
+    }
+
+    [Fact]
     public async Task Flights_land_before_kickoff_and_leave_after_the_match()
     {
         using var f = new ApiFactory();
