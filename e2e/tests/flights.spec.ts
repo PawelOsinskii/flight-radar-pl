@@ -376,6 +376,31 @@ test('route prices: a flight there and a flight back picked in two calendars wit
   await expect(trip).toContainText('Pick a flight back in the second calendar.')
 })
 
+test('route prices: one way hides the return calendar and books just the flight there', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('tab', { name: /Route prices/ }).click()
+  await page.getByRole('combobox', { name: 'To' }).fill('barcel')
+  await page.getByRole('option', { name: /Barcelona/ }).first().click()
+  await page.getByLabel('Month', { exact: true }).selectOption('2027-01')
+  await page.getByRole('group', { name: 'Trip' }).getByRole('button', { name: 'One way' }).click()
+  await expect(page.getByRole('grid', { name: /Barcelona.*→ Warsaw/ })).toHaveCount(0)
+
+  await page.getByRole('grid', { name: /Warsaw.*→ Barcelona/ }).getByRole('gridcell', { name: /16 January/ }).click()
+  await page.getByRole('button', { name: 'Pick this flight' }).first().click()
+  const box = page.getByRole('region', { name: 'Your trip' })
+  await expect(box).toContainText('Your flight')
+  await expect(box.getByRole('link', { name: /Book one way on wizzair\.com/ })).toHaveAttribute('href', /\/WAW\/BCN\/2027-01-16\/null\//)
+  await page.getByRole('group', { name: 'Trip' }).getByRole('button', { name: 'There and back' }).click()
+  await expect(page.getByRole('grid', { name: /Barcelona.*→ Warsaw/ })).toBeVisible()
+  await page.getByRole('group', { name: 'Trip' }).getByRole('button', { name: 'One way' }).click()
+
+  await page.reload()   // the choice is remembered
+  await page.getByRole('tab', { name: /Route prices/ }).click()
+  await expect(page.getByRole('group', { name: 'Trip' }).getByRole('button', { name: 'One way' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('group', { name: 'Trip' }).getByRole('button', { name: 'There and back' }).click()
+  await expect(page.getByRole('group', { name: 'Trip' }).getByRole('button', { name: 'There and back' })).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('watched prices: a star on a flight, the Watched tab with today\'s price, kept after reload, removed again', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('tab', { name: /One day/ }).click()

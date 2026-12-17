@@ -7,6 +7,7 @@ import { Arrow, Back, Calendar as CalIcon, External, Landing, Plane, Swap, TakeO
 import type { Airport, Fare, Origin, Stats } from './types'
 import { usePolling } from './usePolling'
 import { ShareButton, shareUrl } from './share'
+import { useStored } from './Filters'
 import { pl, t } from './i18n'
 
 /** A month-long price calendar for a route in both directions, each day rated against the typical price.
@@ -18,11 +19,13 @@ export function RouteView({ origin: from, dest, setDest, setOrigin, initialMonth
   const origin = from.airport
   const [outMonth, setOutMonth] = useState(initialMonth || months()[0])
   const [backMonth, setBackMonth] = useState(initialMonth || months()[0])
+  const [trip, setTrip] = useStored<'return' | 'oneway'>('route-trip', 'return')
+  const oneWay = trip === 'oneway'
   const [out, setOut] = useState<Fare | null>(null)
   const [back, setBack] = useState<Fare | null>(null)
   const route = dest ? `${origin.iata}:${dest.iata}` : null
   const outQ = usePolling(route ? `${route}:${outMonth}` : null, () => api.month(origin.iata, dest!.iata, outMonth))
-  const backQ = usePolling(route && backMonth !== outMonth ? `${route}:${backMonth}` : null, () => api.month(origin.iata, dest!.iata, backMonth))
+  const backQ = usePolling(route && !oneWay && backMonth !== outMonth ? `${route}:${backMonth}` : null, () => api.month(origin.iata, dest!.iata, backMonth))
   const backData = backMonth === outMonth ? outQ.data : backQ.data
   // another route: the picked flights belong to the old one
   useEffect(() => { setOut(null); setBack(null) }, [route])
@@ -42,6 +45,12 @@ export function RouteView({ origin: from, dest, setDest, setOrigin, initialMonth
         <div className="field"><span><CalIcon size={16} /> {t('Month', 'Miesiąc')}</span>
           <MonthStepper month={outMonth} onMonth={both} />
         </div>
+        <div className="field"><span>{t('Trip', 'Podróż')}</span>
+          <div className="segmented" role="group" aria-label={t('Trip', 'Podróż')}>
+            <button type="button" aria-pressed={!oneWay} onClick={() => setTrip('return')}>{t('There and back', 'Tam i z powrotem')}</button>
+            <button type="button" aria-pressed={oneWay} onClick={() => setTrip('oneway')}>{t('One way', 'W jedną stronę')}</button>
+          </div>
+        </div>
         {dest && <button type="button" className="btn swap" onClick={() => { const o = origin; setOrigin({ airport: dest, only: false }); setDest(o) }} title={t('Swap direction', 'Zamień kierunek')}><Swap size={16} /> {t('swap', 'zamień')}</button>}
         {dest && <ShareButton title={`${origin.city} – ${dest.city}: ${t('prices', 'ceny')}`} url={() => shareUrl(from, { tab: 'route', to: dest, month: outMonth })} />}
       </div>
@@ -53,11 +62,13 @@ export function RouteView({ origin: from, dest, setDest, setOrigin, initialMonth
           {data.notes.filter(n => data.routeKnown || !(n.startsWith('No airline we check') || n.startsWith('Żadna ze sprawdzanych'))).map(n => <p key={n} className="note">⚠️ {n}</p>)}
           {data.routeKnown ? (
             <>
-              {(out || back) && <YourTrip out={out} back={back} onClear={w => (w === 'out' ? setOut(null) : setBack(null))} />}
-              {!out && !back && <p className="small muted">{t('Tip: pick a flight there and a flight back – each calendar has its own month.', 'Podpowiedź: wybierz lot tam i lot powrotny – każdy kalendarz ma własny miesiąc.')}</p>}
+              {(out || (!oneWay && back)) && <YourTrip out={out} back={oneWay ? null : back} oneWay={oneWay} onClear={w => (w === 'out' ? setOut(null) : setBack(null))} />}
+              {!out && (oneWay || !back) && <p className="small muted">{oneWay
+                ? t('Tip: click a day and pick a flight – or use the booking link next to it.', 'Podpowiedź: kliknij dzień i wybierz lot – albo od razu użyj linku do rezerwacji obok niego.')
+                : t('Tip: pick a flight there and a flight back – each calendar has its own month.', 'Podpowiedź: wybierz lot tam i lot powrotny – każdy kalendarz ma własny miesiąc.')}</p>}
               <Calendar icon={<TakeOff />} title={`${place(origin)} → ${place(dest)}`} month={outMonth} fares={data.outbound} stats={data.outboundStats}
-                next={data.nextOutbound} onMonth={setOutMonth} chosen={out} onChoose={pickOut} kind="out" />
-              {backData
+                next={data.nextOutbound} onMonth={setOutMonth} chosen={out} onChoose={pickOut} kind="out" oneWay={oneWay} />
+              {oneWay ? null : backData
                 ? <Calendar icon={<Landing />} title={`${place(dest)} → ${place(origin)}`} month={backMonth} fares={backData.inbound} stats={backData.inboundStats}
                     next={backData.nextInbound} onMonth={setBackMonth} chosen={back} onChoose={setBack} kind="back" after={out} />
                 : <p className="loading">{t('Checking prices for', 'Sprawdzam ceny:')} {monthName(backMonth)}…</p>}
@@ -84,7 +95,7 @@ function after(out: Fare, back: Fare) {
   return back.departure > (out.arrival ?? out.departure)
 }
 
-function YourTrip({ out, back, onClear }: { out: Fare | null; back: Fare | null; onClear: (w: 'out' | 'back') => void }) {
+function YourTrip({ out, back, oneWay, onClear }: { out: Fare | null; back: Fare | null; oneWay: boolean; onClear: (w: 'out' | 'back') => void }) {
   const [link, setLink] = useState<string | null | undefined>(undefined)
   useEffect(() => {
     setLink(undefined)
@@ -105,8 +116,9 @@ function YourTrip({ out, back, onClear }: { out: Fare | null; back: Fare | null;
   const total = out?.pln != null && back?.pln != null ? out.pln + back.pln : null
   return (
     <section className="card your-trip" aria-label={t('Your trip', 'Twoja podróż')}>
-      <h2>{t('Your trip', 'Twoja podróż')}{total != null && <> · <span className="price">{pln(total)}</span></>}</h2>
-      <ul>{row(out, 'out')}{row(back, 'back')}</ul>
+      <h2>{oneWay ? t('Your flight', 'Twój lot') : t('Your trip', 'Twoja podróż')}{!oneWay && total != null && <> · <span className="price">{pln(total)}</span></>}</h2>
+      <ul>{row(out, 'out')}{!oneWay && row(back, 'back')}</ul>
+      {oneWay && out && <a className="btn primary" href={out.link} target="_blank" rel="noreferrer">{siteOf(out) === 'Google Flights' ? linkLabel(out) : t(`Book one way on ${siteOf(out)}`, `Rezerwuj w jedną stronę na ${siteOf(out)}`)} <External size={14} /></a>}
       {out && back && link === undefined && <p className="small muted">{t('Preparing the booking link…', 'Przygotowuję link do rezerwacji…')}</p>}
       {out && back && link && <a className="btn primary" href={link} target="_blank" rel="noreferrer">{t(`Book return on ${siteOf(out)}`, `Rezerwuj tam i z powrotem na ${siteOf(out)}`)} <External size={14} /></a>}
       {out && back && link === null && <p className="small muted">{t('Different airlines or airports – book each flight on its own:', 'Różne linie albo lotniska – zarezerwuj każdy lot osobno:')}{' '}
@@ -115,9 +127,9 @@ function YourTrip({ out, back, onClear }: { out: Fare | null; back: Fare | null;
   )
 }
 
-function Calendar({ icon, title, month, fares, stats, next, onMonth, chosen, onChoose, kind, after: outFare }: {
+function Calendar({ icon, title, month, fares, stats, next, onMonth, chosen, onChoose, kind, after: outFare, oneWay }: {
   icon: React.ReactNode; title: string; month: string; fares: Fare[]; stats: Stats | null; next: string | null; onMonth: (m: string) => void
-  chosen: Fare | null; onChoose: (f: Fare | null) => void; kind: 'out' | 'back'; after?: Fare | null
+  chosen: Fare | null; onChoose: (f: Fare | null) => void; kind: 'out' | 'back'; after?: Fare | null; oneWay?: boolean
 }) {
   const [picked, setPicked] = useState<string | null>(null)
   const byDay = useMemo(() => {
@@ -174,8 +186,8 @@ function Calendar({ icon, title, month, fares, stats, next, onMonth, chosen, onC
           <ul className="fare-lines">{byDay.get(picked)!.map(f => (
             <FareLine key={f.airline + f.from.iata + f.departure} f={f}
               pick={same(f, chosen)
-                ? <button type="button" className="btn chosen-btn" aria-pressed="true" onClick={() => onChoose(null)}>✓ {kind === 'out' ? t('Your flight there', 'Twój lot tam') : t('Your flight back', 'Twój lot powrotny')}</button>
-                : <button type="button" className="btn" aria-pressed="false" onClick={() => { onChoose(f); setPicked(null) }}>{kind === 'out' ? t('Pick as flight there', 'Wybierz jako lot tam') : t('Pick as flight back', 'Wybierz jako lot powrotny')}</button>} />
+                ? <button type="button" className="btn chosen-btn" aria-pressed="true" onClick={() => onChoose(null)}>✓ {kind === 'out' ? (oneWay ? t('Your flight', 'Twój lot') : t('Your flight there', 'Twój lot tam')) : t('Your flight back', 'Twój lot powrotny')}</button>
+                : <button type="button" className="btn" aria-pressed="false" onClick={() => { onChoose(f); setPicked(null) }}>{kind === 'out' ? (oneWay ? t('Pick this flight', 'Wybierz ten lot') : t('Pick as flight there', 'Wybierz jako lot tam')) : t('Pick as flight back', 'Wybierz jako lot powrotny')}</button>} />
           ))}</ul>
         </>
       )}
