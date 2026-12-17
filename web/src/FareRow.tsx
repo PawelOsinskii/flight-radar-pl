@@ -62,7 +62,7 @@ export function DealCard({ f, onPrices }: { f: Fare; onPrices?: () => void }) {
 }
 
 /** A compact flight line (under a calendar day). */
-export function FareLine({ f }: { f: Fare }) {
+export function FareLine({ f, pick }: { f: Fare; pick?: React.ReactNode }) {
   return (
     <li className="fare-line">
       <div>
@@ -74,6 +74,7 @@ export function FareLine({ f }: { f: Fare }) {
         <DealBadge price={f.pln} rating={f.rating} />
         <a href={f.link} target="_blank" rel="noreferrer">{linkLabel(f)} <Arrow size={14} /></a>
         <WatchStar fares={[f]} title={`${f.from.city || f.from.iata} → ${f.to.city || f.to.iata}`} />
+        {pick}
       </div>
       <CompareLinks links={f.compare} />
     </li>

@@ -52,4 +52,20 @@ public class LinkTests
         Assert.Empty(Airlines.CompareLinks("FR", "WMI", "BTS", Sat));   // live prices already
         Assert.Empty(Airlines.CompareLinks("W6", "WAW", "BCN", Sat));
     }
+
+    [Fact]
+    public void Two_flights_picked_apart_open_one_return_search_when_the_airline_sells_them_together()
+    {
+        var back = Sat.AddDays(2);
+        // Ryanair there and back between the same airports → one return search
+        Assert.Contains("isReturn=true", Airlines.ReturnLink("FR", "WMI", "BCN", Sat, "RK", "BCN", "WMI", back));
+        Assert.Contains("dateIn=2027-01-18", Airlines.ReturnLink("FR", "WMI", "BCN", Sat, "FR", "BCN", "WMI", back));
+        Assert.EndsWith("/WAW/BCN/2027-01-16/2027-01-18/1/0/0/null", Airlines.ReturnLink("W6", "WAW", "BCN", Sat, "W6", "BCN", "WAW", back));
+        // different airlines, another airport back, or a return before the outbound → booked separately
+        Assert.Null(Airlines.ReturnLink("FR", "WMI", "BCN", Sat, "W6", "BCN", "WAW", back));
+        Assert.Null(Airlines.ReturnLink("FR", "WMI", "BCN", Sat, "FR", "BCN", "WAW", back));
+        Assert.Null(Airlines.ReturnLink("FR", "WMI", "BCN", Sat, "FR", "GRO", "WMI", back));
+        Assert.Null(Airlines.ReturnLink("FR", "WMI", "BCN", Sat, "FR", "BCN", "WMI", Sat.AddDays(-1)));
+        Assert.Contains("returning", Uri.UnescapeDataString(Airlines.ReturnLink("LO", "WAW", "LIS", Sat, "LO", "LIS", "WAW", back)!));
+    }
 }

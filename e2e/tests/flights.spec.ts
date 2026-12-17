@@ -108,10 +108,10 @@ test('route prices: month calendar both ways, flights on a picked day, and the n
   await expect(page.locator('.fare-lines li').first()).toContainText('Wizz Air')
   await expect(page.getByRole('grid', { name: /Barcelona.*→ Warsaw/ })).toBeVisible()
 
-  // month arrows: at the top, and under the calendars with the month names
+  // month arrows at the top move both calendars
   await page.getByRole('button', { name: 'Next month: February 2027' }).first().click()
   await expect(page.getByLabel('Month', { exact: true })).toHaveValue('2027-02')
-  await page.getByRole('button', { name: /January 2027/ }).last().click()     // "← January 2027" under the calendars
+  await page.getByRole('button', { name: 'Previous month: January 2027' }).first().click()
   await expect(page.getByLabel('Month', { exact: true })).toHaveValue('2027-01')
 
   // Lisbon in February: no flights, but Ryanair's first one is shown with a jump to its month
@@ -341,6 +341,39 @@ test('share: links to one day, a trip and route prices open those searches; a br
   await page.goto('/#/route?from=WAW&to=QQQ')
   await expect(page.getByRole('tab', { name: /Explore/ })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('combobox', { name: 'Flying from' })).toHaveValue(/Warsaw/)
+})
+
+test('route prices: a flight there and a flight back picked in two calendars with their own months make one trip', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('tab', { name: /Route prices/ }).click()
+  await page.getByRole('combobox', { name: 'To' }).fill('barcel')
+  await page.getByRole('option', { name: /Barcelona/ }).first().click()
+  await page.getByLabel('Month', { exact: true }).selectOption('2027-01')
+
+  const out = page.getByRole('grid', { name: /Warsaw.*→ Barcelona/ })
+  const back = page.getByRole('grid', { name: /Barcelona.*→ Warsaw/ })
+  await out.getByRole('gridcell', { name: /16 January/ }).click()
+  await page.getByRole('button', { name: 'Pick as flight there' }).first().click()
+  const trip = page.getByRole('region', { name: 'Your trip' })
+  await expect(trip).toContainText('Pick a flight back in the second calendar.')
+  await expect(out.getByRole('gridcell', { name: /16 January.*picked/ })).toBeVisible()
+  // days before the flight there are greyed out in the return calendar
+  await expect(back.getByRole('gridcell', { name: /15 January/ })).toBeDisabled()
+
+  // the return calendar steps to February on its own – the outbound stays in January, the pick is kept
+  const backCard = page.locator('section.card').filter({ has: back })
+  await backCard.getByRole('button', { name: /Next month: February 2027/ }).click()
+  await expect(out.getByRole('gridcell')).toHaveCount(31)
+  await expect(back.getByRole('gridcell')).toHaveCount(28)
+  await backCard.getByRole('button', { name: /Previous month: January 2027/ }).click()
+  await expect(trip).toContainText('16 January')
+
+  await back.getByRole('gridcell', { name: /18 January/ }).click()
+  await page.getByRole('button', { name: 'Pick as flight back' }).first().click()
+  await expect(trip).toContainText(/Your trip · PLN \d+/)
+  await expect(trip.getByRole('link', { name: /Book return on|there:/ }).first()).toBeVisible()
+  await trip.getByRole('button', { name: 'remove' }).last().click()
+  await expect(trip).toContainText('Pick a flight back in the second calendar.')
 })
 
 test('watched prices: a star on a flight, the Watched tab with today\'s price, kept after reload, removed again', async ({ page }) => {

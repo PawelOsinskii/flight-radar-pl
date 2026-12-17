@@ -154,6 +154,13 @@ public static partial class Endpoints
             return Results.Ok(new DayResult(day, city.Select(Dto).ToList(), dtos, pending, notes.All));
         });
 
+        // one return search for an outbound and a return flight picked separately in the route calendars (null: book each on its own)
+        api.MapGet("/return-link", (string? outAirline, string? outFrom, string? outTo, DateOnly? outDay,
+                                    string? backAirline, string? backFrom, string? backTo, DateOnly? backDay) =>
+            outAirline is null || outFrom is null || outTo is null || outDay is null || backAirline is null || backFrom is null || backTo is null || backDay is null
+                ? Error(Lang.T("Pick a flight there and a flight back.", "Wybierz lot tam i lot powrotny."))
+                : Results.Ok(new { link = Airlines.ReturnLink(outAirline, outFrom, outTo, outDay.Value, backAirline, backFrom, backTo, backDay.Value) }));
+
         api.MapGet("/month", async (string? from, string? to, string? month, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp,
             PriceLog log, Rates rates, Notes notes, TimeProvider clock) =>
         {
