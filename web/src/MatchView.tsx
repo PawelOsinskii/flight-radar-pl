@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AirportPicker } from './AirportPicker'
 import { api } from './api'
-import { Airline, CompareLinks, linkLabel } from './FareRow'
+import { Airline, CompareLinks, linkLabel, placeText } from './FareRow'
 import { country, day, isoDate, longDay, pln, time, today } from './format'
 import { Flag } from './Flag'
 import { Pass, PassRoute } from './Pass'
@@ -324,7 +324,7 @@ function Found({ data }: { data: MatchResult }) {
   const there = cheapest(data.there), back = cheapest(data.back)
   if (!there && data.pending > 0) return null
   if (!there) return <p className="found found-none">{tr('No flight lands in time – see the tips below.', 'Żaden lot nie ląduje na czas – zobacz podpowiedzi niżej.')}</p>
-  const line = (j: Journey) => `${j.legs[0].from.iata} → ${j.legs.at(-1)!.to.iata}, ${day(j.legs[0].departure)} ${hm(j.legs[0].departure)}`
+  const line = (j: Journey) => `${placeText(j.legs[0].from)} → ${placeText(j.legs.at(-1)!.to)}, ${day(j.legs[0].departure)} ${hm(j.legs[0].departure)}`
   return (
     <div className="found" role="status">
       <p>
@@ -418,7 +418,7 @@ function JourneyLegs({ j, icon }: { j: Journey; icon?: React.ReactNode }) {
         <div key={i} className="leg">
           {icon ?? (i === 0 ? <TakeOff size={16} /> : <Landing size={16} />)}
           <span>
-            <b>{day(f.departure)} {time(f.departure)}</b> {f.from.iata} → {f.to.iata} {f.arrival ? time(f.arrival) : ''}{f.flightNumber ? ` · ${f.flightNumber}` : ''}
+            <b>{day(f.departure)} {time(f.departure)}</b> {placeText(f.from)} → {placeText(f.to)} {f.arrival ? time(f.arrival) : ''}{f.flightNumber ? ` · ${f.flightNumber}` : ''}
             <br /><Airline f={f} />{j.legs.length > 1 && f.pln != null ? <> · {pln(f.pln)}</> : null} · <a href={f.link} target="_blank" rel="noreferrer">{linkLabel(f)}</a>
             {i < j.legs.length - 1 && <><br /><small className="muted">↳ {change(f, j.legs[i + 1])}</small></>}
             <CompareLinks links={f.compare} />

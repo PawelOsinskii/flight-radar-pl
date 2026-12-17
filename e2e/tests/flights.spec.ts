@@ -185,7 +185,7 @@ test('fly to a match: a club, one of its fixtures, airports near the stadium, bu
   await expect(bgy.getByRole('link', { name: /How to get there/ })).toHaveAttribute('href', /google\.com\/maps\/dir\/.*travelmode=transit/)
 
   const there = page.getByRole('region', { name: /Getting there/ })
-  await expect(there).toContainText('WMI → BGY')
+  await expect(there).toContainText('Warsaw (WMI) → Bergamo (BGY)')
   await expect(there).not.toContainText('Mon 11 Jan')
   await expect(page.getByRole('region', { name: /Getting back/ })).toContainText('Mon 11 Jan 15:05')
   await expect(page.getByRole('region', { name: 'Straight to the city' })).toContainText('From Warsaw')
@@ -193,7 +193,7 @@ test('fly to a match: a club, one of its fixtures, airports near the stadium, bu
   // what was found is said on top, with a jump to the flights – the list of airports comes after them
   const found = page.locator('.found')
   await expect(found).toContainText(/\d+ flights? lands? in time · cheapest PLN \d+/)
-  await expect(found).toContainText(/flights? back · cheapest PLN \d+ \(BGY → WMI, Mon 11 Jan 15:05\)/)
+  await expect(found).toContainText(/flights? back · cheapest PLN \d+ \(Bergamo \(BGY\) → Warsaw \(WMI\), Mon 11 Jan 15:05\)/)
   await found.getByRole('button', { name: 'All flights there ↓' }).click()
   await expect(there).toBeInViewport()
   const order = await page.locator('section[aria-label]').evaluateAll(l => l.map(e => e.getAttribute('aria-label')))
@@ -224,7 +224,7 @@ test('fly to a match: one way hides the way back; sort by distance', async ({ pa
   await page.getByLabel('Trip', { exact: true }).selectOption('oneway')
   await expect(page.getByLabel('Fly back to', { exact: true })).toHaveCount(0)
   await expect(page.getByText(/flying from .*, one way/)).toBeVisible()
-  await expect(page.getByRole('region', { name: /Getting there/ })).toContainText('WMI → BGY')
+  await expect(page.getByRole('region', { name: /Getting there/ })).toContainText('Warsaw (WMI) → Bergamo (BGY)')
   await expect(page.getByRole('region', { name: /Getting back/ })).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Cheapest trips' })).toHaveCount(0)
   await page.getByLabel('Sort by').selectOption('distance')
@@ -247,7 +247,7 @@ test('fly to a match: out of one city ± km, back to a typed city', async ({ pag
   await backTo.fill('Krak')
   await page.getByRole('option', { name: /Krakow \(KRK\)/ }).click()
   await expect(page.getByText(/flying from Warsaw ± 200 km, back to Krakow/)).toBeVisible()
-  await expect(page.getByRole('region', { name: /Getting there/ })).toContainText('WMI → BGY')
+  await expect(page.getByRole('region', { name: /Getting there/ })).toContainText('Warsaw (WMI) → Bergamo (BGY)')
 })
 
 test('fly to a match: the club list is fetched again when the server did not answer the first time', async ({ page }) => {
@@ -311,7 +311,7 @@ test('share: a match search becomes a link that opens the same search for a frie
   await expect(p.getByLabel('Kickoff')).toHaveValue('20:45')
   await expect(p.getByLabel('Trip', { exact: true })).toHaveValue('oneway')
   await expect(p.getByRole('region', { name: 'Fixtures' }).getByRole('button', { pressed: true })).toContainText('Internazionale – Juventus')
-  await expect(p.getByRole('region', { name: /Getting there/ })).toContainText('WMI → BGY')
+  await expect(p.getByRole('region', { name: /Getting there/ })).toContainText('Warsaw (WMI) → Bergamo (BGY)')
   await expect(p.getByRole('region', { name: /Getting back/ })).toHaveCount(0)
   await expect(p).toHaveURL(/localhost:\d+\/$/)   // the address is cleaned – changing the search doesn't keep an old link
   await friend.close()
@@ -451,7 +451,7 @@ test('watched prices: a whole match trip (out and back) is one watch with a tota
   await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
   await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Internazionale – Juventus/ }).click()
   const straight = page.getByRole('region', { name: 'Straight to the city' })
-  await expect(straight).toContainText('BGY → WMI')   // the way back arrives in the background
+  await expect(straight).toContainText('Bergamo (BGY) → Warsaw (WMI)')   // the way back arrives in the background
   await straight.getByRole('button', { name: 'Watch price' }).click()
   await page.getByRole('tab', { name: /Watched/ }).click()
   const card = page.getByRole('list', { name: 'Watched flights' }).locator('li')
