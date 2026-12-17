@@ -1,7 +1,7 @@
 import { lang } from './i18n'
 import { sideQuery } from './Places'
 import type { LegNow, WatchLeg } from './watch'
-import type { Airport, DayResult, MonthResult, Origin, RoutesResult, TripResult, TripWindow, Fixture, MatchQuery, MatchResult, Team, TransitInfo } from './types'
+import type { Airport, DayResult, Fare, MonthResult, Origin, RoutesResult, TripResult, TripWindow, Fixture, MatchQuery, MatchResult, Team, TransitInfo } from './types'
 
 async function get<T>(url: string): Promise<T> {
   const r = await fetch(url, { headers: { 'X-Lang': lang } })
@@ -24,6 +24,8 @@ export const api = {
   routes: (o: Origin, month = '') => get<RoutesResult>(`/api/routes/${o.airport.iata}?x=1${scope(o)}${month ? `&month=${month}` : ''}`),
   day: (o: Origin, date: string) => get<DayResult>(`/api/day/${o.airport.iata}?date=${date}${scope(o)}`),
   month: (from: string, to: string, month: string) => get<MonthResult>(`/api/month?from=${from}&to=${to}&month=${month}`),
+  returnLink: (o: Fare, b: Fare) => get<{ link: string | null }>(`/api/return-link?outAirline=${o.airline}&outFrom=${o.from.iata}&outTo=${o.to.iata}&outDay=${o.departure.slice(0, 10)}` +
+    `&backAirline=${b.airline}&backFrom=${b.from.iata}&backTo=${b.to.iata}&backDay=${b.departure.slice(0, 10)}`),
   weekends: () => get<TripWindow[]>('/api/weekends'),
   trip: (o: Origin, w: TripWindow, minHours: number) =>
     get<TripResult>(`/api/trip/${o.airport.iata}?outFrom=${w.outFrom}&outTo=${w.outTo}&backFrom=${w.backFrom}&backTo=${w.backTo}&minHours=${minHours}${scope(o)}`),

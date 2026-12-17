@@ -13,10 +13,11 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS api
 WORKDIR /build
 COPY src/Domain/Domain.csproj src/Domain/
 COPY src/Api/Api.csproj src/Api/
-RUN dotnet restore src/Api/Api.csproj
+RUN dotnet restore src/Api/Api.csproj -r linux-x64 -p:PublishReadyToRun=true
 COPY src/ src/
 COPY samples/ samples/
-RUN dotnet publish src/Api/Api.csproj -c Release -o /app --no-restore
+# ReadyToRun: compiled ahead of time, so a waking instance answers sooner
+RUN dotnet publish src/Api/Api.csproj -c Release -r linux-x64 --self-contained false -p:PublishReadyToRun=true -o /app --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 # Npgsql looks for Kerberos at start – without it the log shows a (harmless) error

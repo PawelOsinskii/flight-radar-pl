@@ -59,6 +59,20 @@ public static class Airlines
     }
 
     /// <summary>
+    /// One return search for an outbound and a return flight picked separately – when the airline sells them together
+    /// (both Ryanair, both Wizz Air, or the same other airline) and the return goes back between the same two airports, on the
+    /// same day or later. Null otherwise: then each flight is booked on its own.
+    /// </summary>
+    public static string? ReturnLink(string outAirline, string outFrom, string outTo, DateOnly outDay,
+                                     string backAirline, string backFrom, string backTo, DateOnly backDay)
+    {
+        var mirror = string.Equals(backFrom, outTo, StringComparison.OrdinalIgnoreCase) && string.Equals(backTo, outFrom, StringComparison.OrdinalIgnoreCase);
+        var sameSeller = (IsRyanair(outAirline) && IsRyanair(backAirline)) || (IsWizz(outAirline) && IsWizz(backAirline))
+                         || string.Equals(outAirline, backAirline, StringComparison.OrdinalIgnoreCase);
+        return mirror && sameSeller && backDay >= outDay ? BookingLink(outAirline, outFrom, outTo, outDay, backDay) : null;
+    }
+
+    /// <summary>
     /// Live searches on price comparison sites with the route and dates filled in – for airlines whose price we only know
     /// from Aviasales searches made by others (it may be days old). Not for Ryanair and Wizz Air: their prices are live already.
     /// </summary>

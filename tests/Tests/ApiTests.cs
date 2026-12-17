@@ -48,6 +48,32 @@ public class ApiTests
     }
 
     [Fact]
+    public async Task Answers_go_out_compressed_when_the_browser_accepts_it()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        var req = new HttpRequestMessage(HttpMethod.Get, "/api/airports/WAW");
+        req.Headers.AcceptEncoding.ParseAdd("br, gzip");
+        var r = await c.SendAsync(req);
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Contains("br", r.Content.Headers.ContentEncoding);
+    }
+
+    [Fact]
+    public async Task Return_link_for_two_flights_picked_in_the_calendars()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        var both = await Json(c, "/api/return-link?outAirline=FR&outFrom=WMI&outTo=BGY&outDay=2027-01-16&backAirline=FR&backFrom=BGY&backTo=WMI&backDay=2027-01-18");
+        Assert.Contains("isReturn=true", both.GetProperty("link").GetString());
+        var apart = await Json(c, "/api/return-link?outAirline=FR&outFrom=WMI&outTo=BGY&outDay=2027-01-16&backAirline=W6&backFrom=BGY&backTo=WAW&backDay=2027-01-18");
+        Assert.Equal(JsonValueKind.Null, apart.GetProperty("link").ValueKind);
+        var r = await c.GetAsync("/api/return-link?outAirline=FR");
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        Assert.Empty(f.Web.Calls);   // nothing asked from the airlines
+    }
+
+    [Fact]
     public async Task A_polish_page_gets_polish_city_names_and_messages()
     {
         using var f = new ApiFactory();
