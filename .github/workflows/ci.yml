@@ -142,7 +142,7 @@ jobs:
         run: |
           gcloud run deploy "$SERVICE" --image "$IMAGE" --region "$REGION" --quiet \
             --service-account "$SERVICE-run@${{ vars.GCP_PROJECT }}.iam.gserviceaccount.com" \
-            --allow-unauthenticated --cpu 1 --memory 512Mi --min-instances 0 --max-instances 2 \
+            --allow-unauthenticated --cpu 1 --memory 512Mi --min-instances 0 --max-instances 2 --cpu-boost \
             --set-secrets "ConnectionStrings__Db=flight-radar-db:latest,Travelpayouts__Token=travelpayouts-token:latest"
           echo "url=$(gcloud run services describe "$SERVICE" --region "$REGION" --format 'value(status.url)')" >> "$GITHUB_OUTPUT"
 

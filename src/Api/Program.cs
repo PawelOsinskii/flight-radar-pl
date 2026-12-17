@@ -50,6 +50,15 @@ builder.Services.AddSingleton(new PartnerLinks(builder.Configuration["Partners:B
     ?? new ConfigurationBuilder().AddUserSecrets<Program>(optional: true).Build()["Partners:Booking"]));
 builder.Services.AddScoped<Football>();
 builder.Services.AddSingleton<FixtureMemory>();
+// smaller answers: the page (~470 kB of script) and the API's JSON go out compressed (Brotli / gzip)
+builder.Services.AddResponseCompression(o =>
+{
+    o.EnableForHttps = true;
+    o.Providers.Add<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProvider>();
+    o.Providers.Add<Microsoft.AspNetCore.ResponseCompression.GzipCompressionProvider>();
+    o.MimeTypes = Microsoft.AspNetCore.ResponseCompression.ResponseCompressionDefaults.MimeTypes.Concat(["image/svg+xml"]);
+});
+builder.Services.Configure<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProviderOptions>(o => o.Level = System.IO.Compression.CompressionLevel.Fastest);
 if (!builder.Configuration.GetValue<bool>("NoWarmUp")) builder.Services.AddHostedService<FixtureWarmup>();
 builder.Services.AddScoped<TransitPlanner>();
 builder.Services.AddSingleton<FetchQueue>();
@@ -83,12 +92,20 @@ using (var scope = app.Services.CreateScope())
 
 app.UseLanguage();
 app.UseRateLimiter();
+app.UseResponseCompression();
 app.UseDefaultFiles();
-app.UseStaticFiles();
+// Vite names files by their content (index-YdC0qPlT.js): the browser may keep them for a year;
+// index.html is checked every time, so a new version shows up at once
+var files = new StaticFileOptions
+{
+    OnPrepareResponse = c => c.Context.Response.Headers.CacheControl =
+        c.Context.Request.Path.StartsWithSegments("/assets") ? "public, max-age=31536000, immutable" : "no-cache",
+};
+app.UseStaticFiles(files);
 app.MapFlightEndpoints();
 app.MapMatchEndpoints();
 app.MapWatchEndpoints();
-app.MapFallbackToFile("index.html");
+app.MapFallbackToFile("index.html", files);
 app.Run();
 
 public partial class Program;

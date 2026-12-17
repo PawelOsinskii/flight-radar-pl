@@ -48,6 +48,18 @@ public class ApiTests
     }
 
     [Fact]
+    public async Task Answers_go_out_compressed_when_the_browser_accepts_it()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        var req = new HttpRequestMessage(HttpMethod.Get, "/api/airports/WAW");
+        req.Headers.AcceptEncoding.ParseAdd("br, gzip");
+        var r = await c.SendAsync(req);
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Contains("br", r.Content.Headers.ContentEncoding);
+    }
+
+    [Fact]
     public async Task Return_link_for_two_flights_picked_in_the_calendars()
     {
         using var f = new ApiFactory();

@@ -401,6 +401,23 @@ test('route prices: one way hides the return calendar and books just the flight 
   await expect(page.getByRole('group', { name: 'Trip' }).getByRole('button', { name: 'There and back' })).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('the page: scripts are kept by the browser for a year, the page itself is checked every time, the map loads only when shown', async ({ page, request }) => {
+  const scripts: string[] = []
+  page.on('request', r => { if (r.url().includes('/assets/') && r.url().endsWith('.js')) scripts.push(r.url()) })
+  await page.goto('/')
+  await page.getByRole('tab', { name: /One day/ }).click()
+  await page.getByLabel('Departure date').fill('2027-01-16')
+  await expect(page.getByRole('list', { name: 'Flights' })).toBeVisible()
+  expect(scripts.some(u => u.includes('MapView'))).toBe(false)
+  await page.getByRole('group', { name: 'View' }).getByRole('button', { name: /Map/ }).click()
+  await expect(page.locator('.leaflet-container')).toBeVisible()
+  expect(scripts.some(u => u.includes('MapView'))).toBe(true)
+
+  const main = scripts.find(u => u.includes('/index-'))!
+  expect((await request.get(main)).headers()['cache-control']).toContain('immutable')
+  expect((await request.get('/')).headers()['cache-control']).toBe('no-cache')
+})
+
 test('watched prices: a star on a flight, the Watched tab with today\'s price, kept after reload, removed again', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('tab', { name: /One day/ }).click()
