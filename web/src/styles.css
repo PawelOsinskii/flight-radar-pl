@@ -353,3 +353,16 @@ section[id^="match-"] { scroll-margin-top: .5rem; }
 .land-filter { margin: .8rem 0; }
 .land-filter .chip { white-space: normal; text-align: left; }
 #match-results { scroll-margin-top: .5rem; }
+
+/* #/stats – visit counts */
+.stats { max-width: 760px; margin: 0 auto; padding: 1rem; }
+.stats-key { display: flex; flex-wrap: wrap; gap: .6rem; align-items: end; }
+.stats-total { font-size: 1.2rem; margin: 1rem 0 .2rem; }
+.stats-days { width: 100%; border-collapse: collapse; margin: .8rem 0; font-variant-numeric: tabular-nums; }
+.stats-days th, .stats-days td { text-align: left; padding: .25rem .5rem; border-bottom: 1px solid var(--border); }
+.stats-days td:last-child { width: 40%; }
+.stats-bar { display: block; height: .6rem; background: var(--text); opacity: .55; border-radius: 0 4px 4px 0; min-width: 1px; }
+.stats-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .8rem; }
+.stats-groups h2 { font-size: 1rem; margin: 0 0 .4rem; }
+.stats-groups ul { list-style: none; margin: 0; padding: 0; }
+.stats-groups li { display: flex; justify-content: space-between; gap: .5rem; padding: .15rem 0; }

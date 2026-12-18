@@ -19,7 +19,7 @@ export default defineConfig({
     { name: 'phone', testMatch: 'phone.spec.ts', use: { ...devices['Pixel 7'], channel } },
   ],
   webServer: {
-    command: `dotnet run --project ../src/Api -c ${config} --no-launch-profile -- --urls http://localhost:${port} --DbPath "${db}" --Demo true`,
+    command: `dotnet run --project ../src/Api -c ${config} --no-launch-profile -- --urls http://localhost:${port} --DbPath "${db}" --Demo true --Stats:Key e2e-stats-key`,
     url: `http://localhost:${port}/api/health`,
     timeout: 180_000,
     reuseExistingServer: false,

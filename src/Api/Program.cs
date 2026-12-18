@@ -49,6 +49,9 @@ builder.Services.AddScoped<Travelpayouts>();
 // partner links (e.g. Travelpayouts for Booking.com): a template with {url}, kept out of the repository like the token
 builder.Services.AddSingleton(new PartnerLinks(builder.Configuration["Partners:Booking"]
     ?? new ConfigurationBuilder().AddUserSecrets<Program>(optional: true).Build()["Partners:Booking"]));
+// the visit stats page key – kept out of the repository (environment / user-secrets)
+builder.Services.AddSingleton(new StatsKey(builder.Configuration["Stats:Key"]
+    ?? new ConfigurationBuilder().AddUserSecrets<Program>(optional: true).Build()["Stats:Key"]));
 builder.Services.AddScoped<Football>();
 builder.Services.AddSingleton<FixtureMemory>();
 // smaller answers: the page (~470 kB of script) and the API's JSON go out compressed (Brotli / gzip)
@@ -107,6 +110,7 @@ app.UseStaticFiles(files);
 app.MapFlightEndpoints();
 app.MapMatchEndpoints();
 app.MapWatchEndpoints();
+app.MapVisitEndpoints();
 app.MapFallbackToFile("index.html", files);
 app.Run();
 

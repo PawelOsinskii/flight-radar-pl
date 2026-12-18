@@ -22,6 +22,18 @@ public class PriceRow
     public DateTime ObservedAtUtc { get; set; }
 }
 
+/// <summary>
+/// A visit counter for one day: Kind "view" (page opened) / "visitor" (first visit of a browser that day) / "tab" /
+/// "ref" (the site that linked here) / "device" / "lang", Key – which one. Only numbers: no addresses, no cookies.
+/// </summary>
+public class VisitCount
+{
+    public DateOnly Day { get; set; }
+    public string Kind { get; set; } = "";
+    public string Key { get; set; } = "";
+    public int Count { get; set; }
+}
+
 /// <summary>SQLite on your computer (%LOCALAPPDATA%\FlightRadar\flights.db); in the cloud the same model on PostgreSQL (<see cref="PgDb"/>).</summary>
 public class Db : DbContext
 {
@@ -30,16 +42,26 @@ public class Db : DbContext
 
     public DbSet<CacheEntry> Cache => Set<CacheEntry>();
     public DbSet<PriceRow> Prices => Set<PriceRow>();
+    public DbSet<VisitCount> Visits => Set<VisitCount>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.Entity<CacheEntry>().HasKey(x => x.Key);
         b.Entity<PriceRow>().HasIndex(x => new { x.FromKey, x.ToKey, x.Day });
+        b.Entity<VisitCount>().HasKey(x => new { x.Day, x.Kind, x.Key });
+        b.Entity<VisitCount>().Property(x => x.Kind).HasMaxLength(16);
+        b.Entity<VisitCount>().Property(x => x.Key).HasMaxLength(64);
     }
 }
 
 /// <summary>The cloud database (Neon PostgreSQL) – its own migrations in Migrations/Postgres.</summary>
 public class PgDb(DbContextOptions<PgDb> options) : Db(options);
+
+/// <summary>For "dotnet ef migrations add … --context Db": the SQLite model (without it the tools may pick the PostgreSQL one).</summary>
+public class DbFactory : Microsoft.EntityFrameworkCore.Design.IDesignTimeDbContextFactory<Db>
+{
+    public Db CreateDbContext(string[] args) => new(new DbContextOptionsBuilder<Db>().UseSqlite("Data Source=design.db").Options);
+}
 
 /// <summary>For "dotnet ef migrations add … --context PgDb": a design-time context (no database needed).</summary>
 public class PgDbFactory : Microsoft.EntityFrameworkCore.Design.IDesignTimeDbContextFactory<PgDb>
@@ -91,6 +113,8 @@ public static class Database
         var answers = await db.Cache.Where(c => c.FetchedAtUtc < old).ExecuteDeleteAsync();
         var firstDay = DateOnly.FromDateTime(nowUtc).AddDays(-35);
         var prices = await db.Prices.Where(p => p.Day < firstDay).ExecuteDeleteAsync();
+        var lastYear = DateOnly.FromDateTime(nowUtc).AddDays(-400);
+        await db.Visits.Where(v => v.Day < lastYear).ExecuteDeleteAsync();   // visit counts: kept a bit over a year
         return (answers, prices);
     }
 
