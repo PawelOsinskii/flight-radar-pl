@@ -15,7 +15,7 @@ public static class TravelpayoutsJson
         ["LON"] = "LHR", ["PAR"] = "CDG", ["MIL"] = "MXP", ["ROM"] = "FCO", ["STO"] = "ARN", ["MOW"] = "SVO", ["BUH"] = "OTP",
         ["REK"] = "KEF", ["TCI"] = "TFS", ["NYC"] = "JFK", ["CHI"] = "ORD", ["WAS"] = "IAD", ["YTO"] = "YYZ", ["TYO"] = "NRT",
         ["BJS"] = "PEK", ["SEL"] = "ICN", ["OSA"] = "KIX", ["SAO"] = "GRU", ["RIO"] = "GIG", ["BAK"] = "GYD", ["ANK"] = "ESB",
-        ["BER"] = "BER", ["IST"] = "IST", ["OSL"] = "OSL", ["BRU"] = "BRU", ["VCE"] = "VCE",
+        ["YMQ"] = "YUL", ["YEA"] = "YEG", ["BUE"] = "EZE", ["JKT"] = "CGK", ["BER"] = "BER", ["IST"] = "IST", ["OSL"] = "OSL", ["BRU"] = "BRU", ["VCE"] = "VCE",
     };
     static readonly Dictionary<string, string> AirportToCity =
         CityToAirport.Where(x => x.Key != x.Value).ToDictionary(x => x.Value, x => x.Key, StringComparer.OrdinalIgnoreCase);

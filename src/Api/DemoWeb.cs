@@ -51,6 +51,10 @@ public sealed class DemoWeb(string dir) : IWeb
         if (url.Contains("prices_for_dates?origin=WAW&destination=LIS&departure_at=2027-01&")) return Ok(Read("tp-waw-lis.json"));
         if (url.Contains("prices_for_dates?origin=LIS&destination=WAW&departure_at=2027-01&")) return Ok(Read("tp-lis-waw.json"));
         if (url.Contains("prices_for_dates?origin=WAW&departure_at=2027-01-15&return_at=2027-01-17&")) return Ok(Read("tp-return-waw.json"));
+        if (url.Contains("api.travelpayouts.com/v1/prices/cheap?origin=WAW&")) return Ok(Read("tp-cheap-waw.json"));
+        if (url.Contains("api.travelpayouts.com/v1/prices/cheap")) return Ok("""{"success":true,"data":{}}""");
+        if (url.Contains("prices_for_dates?origin=WAW&destination=YTO&")) return Ok(Read("tp-waw-yto.json"));
+        if (url.Contains("prices_for_dates?origin=WAW&destination=NYC&")) return Ok(Read("tp-waw-nyc.json"));
         if (url.Contains("api.travelpayouts.com/aviasales/v3/prices_for_dates")) return Ok("""{"success":true,"data":[]}""");
         if (url.Contains("fixturedownload.com/feed/json/serie-a-2026")) return Ok(Read("fixtures-serie-a.json"));
         if (url.Contains("fixturedownload.com/feed/json/")) return Ok("[]");

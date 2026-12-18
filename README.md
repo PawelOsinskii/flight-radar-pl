@@ -178,6 +178,8 @@ cd e2e; npm ci; npx playwright test           # Playwright (uses Edge locally)
   small: answers unused for 30 days and prices of past days are pruned daily.
 - **No secrets in the repository:** the database address and the Travelpayouts token live in Google Secret Manager; GitHub
   deploys through Workload Identity Federation, trusted only for `main` of this repository.
+- **Cheapest to a country:** in Explore, pick e.g. Canada or the USA and see its cities with the cheapest one-way tickets –
+  changes allowed (recent Aviasales searches via Travelpayouts), each linked to a live search.
 - **Visit counter without cookies:** the page reports that it was opened and which tab is looked at; only daily numbers
   are stored (people, openings, tabs, the linking site's host, phone or computer, language) – no addresses, no cookies,
   so no consent banner is needed. The owner reads them at `/#/stats` with a key.

@@ -121,6 +121,48 @@ public static partial class Endpoints
             return Results.Ok(new RoutesResult(city.Select(Dto).ToList(), destinations, notes.All, m?.ToString("yyyy-MM"), pending));
         });
 
+        // cheapest to a country: changes allowed (Aviasales searches), e.g. Canada or the USA from Warsaw
+        api.MapGet("/far/{code}", async (string code, string? month, string? country, AirportBook book, Travelpayouts tp, Notes notes, TimeProvider clock) =>
+        {
+            if (City(book, code) is not { } city) return Error(Lang.T($"Unknown airport {code}.", $"Nieznane lotnisko {code}."), 404);
+            DateOnly? m = null;
+            if (!string.IsNullOrEmpty(month))
+            {
+                if (!DateOnly.TryParseExact(month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var mm)
+                    || mm.AddMonths(1) <= Today(clock) || mm > Today(clock).AddDays(365))
+                    return Error(Lang.T("Pick a month from now to a year ahead.", "Wybierz miesiąc od teraz do roku naprzód."));
+                m = mm;
+            }
+            if (!tp.Enabled)
+                return Results.Ok(new FarResult([], null, [], [Lang.T("Flights with changes need the Travelpayouts token.", "Loty z przesiadkami wymagają tokenu Travelpayouts.")]));
+            var home = city.Select(a => Metro.Key(a.Iata)).ToHashSet();
+            Airport? Where(string c) => book.Find(TravelpayoutsJson.Airport(c));
+            var all = (await tp.Cheapest(code, m)).Where(c => Where(c.City) is { } a && !home.Contains(Metro.Key(a.Iata))).ToList();
+            var countries = all.GroupBy(c => Where(c.City)!.Country)
+                .Select(g => new FarCountryDto(g.Key, g.Min(c => c.Price), g.Count())).OrderBy(c => c.Code).ToList();
+            var places = new List<FarPlaceDto>();
+            var cc = country?.Trim().ToUpperInvariant();
+            if (!string.IsNullOrEmpty(cc))
+            {
+                foreach (var c in FarAway.InCountry(all, x => Where(x)?.Country, cc, 8))
+                {
+                    var to = Where(c.City)!;
+                    var fares = (await tp.AnyOneWay(code, c.City, m)).Take(3).Select(f =>
+                    {
+                        var i = Airlines.Info(f.Airline);
+                        // with changes the whole ticket is sold by travel sites, not by the first airline – so always the comparison sites
+                        var compare = Links(Airlines.CompareLinks("", f.From, f.To, DateOnly.FromDateTime(f.Departure)));
+                        return new FarFareDto(i.Code, i.Name, i.Color, Dto(book, f.From), Dto(book, f.To), f.Departure, f.Changes, f.Minutes, f.Price,
+                            f.Link ?? compare?.FirstOrDefault(x => x.Name == "Google Flights")?.Url ?? "", compare);
+                    }).ToList();
+                    var day = DateOnly.FromDateTime(c.Departure);
+                    var search = Airlines.CompareLinks("", city[0].Iata, to.Iata, day).First(x => x.Name == "Google Flights").Url;
+                    places.Add(new FarPlaceDto(Dto(to), (int)Math.Round(city.Min(a => Geo.Km(a, to))), c.Price, c.Changes, c.Departure, c.Return, fares, search));
+                }
+            }
+            return Results.Ok(new FarResult(countries, string.IsNullOrEmpty(cc) ? null : cc, places, notes.All, m?.ToString("yyyy-MM")));
+        });
+
         api.MapGet("/day/{code}", async (string code, string? date, bool? only, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp, FetchQueue queue,
             PriceLog log, Rates rates, Notes notes, TimeProvider clock) =>
         {

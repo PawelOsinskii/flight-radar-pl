@@ -15,6 +15,16 @@ public record DestinationDto(AirportDto Airport, int Km, IReadOnlyList<AirlineDt
 public record RoutesResult(IReadOnlyList<AirportDto> Airports, IReadOnlyList<DestinationDto> Destinations, IReadOnlyList<string> Notes,
     string? Month = null, int Pending = 0);
 
+/// <summary>Cheapest to a country: the countries reachable (with changes too) and, for the chosen one, its cities.</summary>
+public record FarResult(IReadOnlyList<FarCountryDto> Countries, string? Country, IReadOnlyList<FarPlaceDto> Places, IReadOnlyList<string> Notes, string? Month = null);
+/// <param name="FromPln">The cheapest return ticket seen to any city of the country.</param>
+public record FarCountryDto(string Code, decimal FromPln, int Cities);
+/// <param name="ReturnPln">The cheapest return ticket seen; Fares – one-way tickets, changes allowed.</param>
+public record FarPlaceDto(AirportDto Airport, int Km, decimal ReturnPln, int ReturnChanges, DateTime ReturnOut, DateTime? ReturnBack,
+    IReadOnlyList<FarFareDto> Fares, string SearchLink);
+public record FarFareDto(string Airline, string AirlineName, string Color, AirportDto From, AirportDto To, DateTime Departure, int Changes, int Minutes,
+    decimal Pln, string Link, IReadOnlyList<LinkDto>? Compare);
+
 public record RatingDto(string Verdict, int CheaperThan, decimal? Median, decimal? P25, decimal? P75, int Count);
 
 public record FareDto(

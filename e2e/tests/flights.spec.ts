@@ -126,6 +126,28 @@ test('route prices: month calendar both ways, flights on a picked day, and the n
   await expect(page.getByRole('combobox', { name: 'Flying from' })).toHaveValue(/Lisbon/)
 })
 
+test('explore – cheapest to a country: Canada lists its cities with tickets with changes, linked to a live search', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Cheapest to a country' }).click()
+  const pick = page.getByLabel('Country', { exact: true })
+  await expect(pick.locator('option', { hasText: 'Canada' })).toHaveCount(1)
+  await pick.selectOption({ label: 'Canada · return from PLN 2,919' })
+  const places = page.getByRole('list', { name: 'Canada' }).locator('> li')
+  await expect(places).toHaveCount(2)
+  await expect(places.first()).toContainText('Toronto')
+  const toronto = page.getByRole('list', { name: 'Toronto – one way' }).locator('> li')
+  await expect(toronto).toHaveCount(3)
+  await expect(toronto.first()).toContainText('PLN 1,408')
+  await expect(toronto.first()).toContainText('2 changes')
+  await expect(toronto.first().getByRole('link', { name: /See on Aviasales/ })).toHaveAttribute('href', /^https:\/\/www\.aviasales\.com\/search\//)
+  await expect(places.nth(1)).toContainText('No recent one-way price.')
+  // the choice is remembered; back to direct flights
+  await page.reload()
+  await expect(page.getByRole('list', { name: 'Canada' }).locator('> li')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Direct flights' }).click()
+  await expect(page.getByRole('list', { name: 'Destinations' })).toBeVisible()
+})
+
 test('explore in a month: only places with a flight then, cheapest price, other airlines not seen that month apart', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('When').selectOption('2027-01')
