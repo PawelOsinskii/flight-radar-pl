@@ -1,7 +1,7 @@
 import { ago, dealPercent, pln, time, verdictLabel } from './format'
 import { FlightFields, Pass, PassRoute } from './Pass'
 import { Arrow, Calendar, External } from './icons'
-import type { Fare, LinkItem } from './types'
+import type { Airport, Fare, LinkItem } from './types'
 import { WatchStar } from './Watched'
 import { t } from './i18n'
 
@@ -12,10 +12,14 @@ export const siteOf = (f: Fare) => (isWizz(f.airline) ? 'wizzair.com' : isRyanai
 export const linkLabel = (f: Fare) => (siteOf(f) === 'Google Flights' ? t('Check on Google Flights', 'Sprawdź w Google Flights') : t(`Book on ${siteOf(f)}`, `Rezerwuj na ${siteOf(f)}`))
 export const returnLabel = (f: Fare) => t(`Book return on ${siteOf(f)}`, `Rezerwuj tam i z powrotem na ${siteOf(f)}`)
 
+/** "Rzeszów (RZE)" – the city people know, with the airport code the airline shows. */
+// a non-breaking space keeps the code with its city on a narrow phone screen
+export const placeText = (a: Airport) => (a.city && a.city !== a.iata ? `${a.city}\u00a0(${a.iata})` : a.name ? `${a.name}\u00a0(${a.iata})` : a.iata)
+
 export function Times({ f }: { f: Fare }) {
   if (f.times && f.times.length > 0)
-    return <span>{f.from.iata} → {f.to.iata} · {f.times.length === 1 ? `${t('departs', 'wylot')} ${f.times[0]}` : `${t('departures', 'wyloty')} ${f.times.join(', ')}`}</span>
-  return <span>{f.from.iata} {time(f.departure)} → {f.to.iata} {time(f.arrival)}{f.flightNumber ? ` · ${f.flightNumber}` : ''}</span>
+    return <span>{placeText(f.from)} → {placeText(f.to)} · {f.times.length === 1 ? `${t('departs', 'wylot')} ${f.times[0]}` : `${t('departures', 'wyloty')} ${f.times.join(', ')}`}</span>
+  return <span>{placeText(f.from)}{'\u00a0'}{time(f.departure)} → {placeText(f.to)}{'\u00a0'}{time(f.arrival)}{f.flightNumber ? ` · ${f.flightNumber}` : ''}</span>
 }
 
 export function Airline({ f }: { f: Fare }) {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AirportPicker } from './AirportPicker'
 import { api } from './api'
-import { Airline, CompareLinks, linkLabel } from './FareRow'
+import { Airline, CompareLinks, linkLabel, placeText } from './FareRow'
 import { country, day, isoDate, longDay, pln, time, today } from './format'
 import { Flag } from './Flag'
 import { Pass, PassRoute } from './Pass'
@@ -107,7 +107,10 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [team?.id])
 
+  // after a match is picked, the page goes down to the flights (the fixture list can be long, above all on a phone)
+  const toResults = useRef<'no' | 'search' | 'found'>('no')
   const pick = (f: Fixture) => {
+    toResults.current = 'search'
     setFixture(f); setSharedVenue(null)
     setDate(f.kickoffLocal.slice(0, 10))
     setKick(f.kickoffKnown ? hm(f.kickoffLocal) : '20:00')
@@ -135,7 +138,22 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
   const s = data?.straight
   const watchTitle = `${venue?.name ?? tr('Match', 'Mecz')}, ${date ? day(`${date}T12:00:00`) : ''}`
   // the straight trip is shown on its own – not again among the alternatives
-  const alt = s && s.back ? trips.filter(t => !(sameJ(t.out, s.out) && sameJ(t.back, s.back!))) : trips
+  // landing airports to choose from (nearest the stadium first); none chosen = all; a new search shows all again
+  const [onlyTo, setOnlyTo] = useState<string[]>([])
+  const [onlyKey, setOnlyKey] = useState(key)
+  if (onlyKey !== key) { setOnlyKey(key); setOnlyTo([]) }
+  const landing = (data?.near ?? []).map(n => n.airport).filter(a => data!.there.some(j => j.near.iata === a.iata))
+  const shown = (iata: string) => onlyTo.length === 0 || onlyTo.includes(iata)
+  const toggleTo = (iata: string) => setOnlyTo(l => (l.includes(iata) ? l.filter(x => x !== iata) : [...l, iata]))
+  const alt = (s && s.back ? trips.filter(t => !(sameJ(t.out, s.out) && sameJ(t.back, s.back!))) : trips).filter(t => shown(t.out.near.iata))
+  // down once when the search starts ("Looking for flights…"), and again when the first results come in
+  useEffect(() => {
+    const step = toResults.current
+    if (step === 'no' || !(loading || data)) return
+    toResults.current = data ? 'no' : 'found'
+    if (step === 'found' && !data) return
+    requestAnimationFrame(() => document.getElementById('match-results')?.scrollIntoView({ block: 'start' }))
+  }, [loading, data])
 
   return (
     <>
@@ -230,6 +248,7 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
       )}
       {!venue && <p className="muted">{mode === 'team' ? tr('Pick a team – then one of its matches, or type the day and kickoff.', 'Wybierz drużynę – potem jeden z jej meczów albo wpisz dzień i godzinę.') : tr('Pick the city of the match.', 'Wybierz miasto meczu.')}</p>}
       {venue && !date && <p className="muted">{tr('Pick one of the matches above or type the match day.', 'Wybierz jeden z meczów powyżej albo wpisz dzień meczu.')}</p>}
+      <div id="match-results" />
       {error && <p className="error">{error}</p>}
       {loading && <p className="loading">{tr('Looking for flights from', 'Szukam lotów – wylot:')} {fromLabel}{tr(' to ', ', stadion: ')}{venue?.name}…</p>}
       {data && q && venue && (
@@ -274,6 +293,16 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
             </section>
           )}
 
+          {landing.length > 1 && (
+            <div className="field land-filter" role="group" aria-label={tr('Landing at', 'Przylot na')}>
+              <span>{tr('Landing at', 'Przylot na')}</span>
+              <div className="chips wrap">
+                <button type="button" className="chip" aria-pressed={onlyTo.length === 0} onClick={() => setOnlyTo([])}>{tr('All airports', 'Wszystkie lotniska')}</button>
+                {landing.map(a => <button key={a.iata} type="button" className="chip" aria-pressed={onlyTo.includes(a.iata)} onClick={() => toggleTo(a.iata)}>{placeText(a)}</button>)}
+              </div>
+            </div>
+          )}
+
           {alt.length > 0 && (
             <section aria-label={tr('Cheapest trips', 'Najtańsze wyjazdy')}>
               <h2 className="section-title">{s ? tr('Other options – cheapest there and back', 'Inne opcje – najtaniej tam i z powrotem') : tr('Cheapest there and back', 'Najtaniej tam i z powrotem')}</h2>
@@ -294,7 +323,7 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
             </section>
           )}
 
-          <JourneyList id="match-there" watch={`${watchTitle} – there`} title={tr('Getting there – landing in time', 'Dolot – lądowanie na czas')} list={sortJ(data.there)} empty={data.pending > 0 ? tr('Still checking…', 'Jeszcze sprawdzam…') : tr('No flight lands in time – try a bigger radius, one change, or flying from the whole country.', 'Żaden lot nie ląduje na czas – zwiększ promień, dodaj przesiadkę albo wylot z całego kraju.')} />
+          <JourneyList id="match-there" watch={`${watchTitle} – there`} title={tr('Getting there – landing in time', 'Dolot – lądowanie na czas')} list={sortJ(data.there.filter(j => shown(j.near.iata)))} empty={data.pending > 0 ? tr('Still checking…', 'Jeszcze sprawdzam…') : tr('No flight lands in time – try a bigger radius, one change, or flying from the whole country.', 'Żaden lot nie ląduje na czas – zwiększ promień, dodaj przesiadkę albo wylot z całego kraju.')} />
           {!data.oneWay && <JourneyList id="match-back" watch={`${watchTitle} – back`} title={tr('Getting back – after the match', 'Powrót – po meczu')} list={sortJ(data.back)} empty={data.pending > 0 ? tr('Still checking…', 'Jeszcze sprawdzam…') : tr('No flight back on the days you picked.', 'Brak lotu powrotnego w wybrane dni.')} />}
           <section aria-label={tr('Airports near the stadium', 'Lotniska blisko stadionu')}>
             <h2 className="section-title">{tr('Airports near the stadium', 'Lotniska blisko stadionu')}</h2>
@@ -324,7 +353,7 @@ function Found({ data }: { data: MatchResult }) {
   const there = cheapest(data.there), back = cheapest(data.back)
   if (!there && data.pending > 0) return null
   if (!there) return <p className="found found-none">{tr('No flight lands in time – see the tips below.', 'Żaden lot nie ląduje na czas – zobacz podpowiedzi niżej.')}</p>
-  const line = (j: Journey) => `${j.legs[0].from.iata} → ${j.legs.at(-1)!.to.iata}, ${day(j.legs[0].departure)} ${hm(j.legs[0].departure)}`
+  const line = (j: Journey) => `${placeText(j.legs[0].from)} → ${placeText(j.legs.at(-1)!.to)}, ${day(j.legs[0].departure)} ${hm(j.legs[0].departure)}`
   return (
     <div className="found" role="status">
       <p>
@@ -418,7 +447,7 @@ function JourneyLegs({ j, icon }: { j: Journey; icon?: React.ReactNode }) {
         <div key={i} className="leg">
           {icon ?? (i === 0 ? <TakeOff size={16} /> : <Landing size={16} />)}
           <span>
-            <b>{day(f.departure)} {time(f.departure)}</b> {f.from.iata} → {f.to.iata} {f.arrival ? time(f.arrival) : ''}{f.flightNumber ? ` · ${f.flightNumber}` : ''}
+            <b>{day(f.departure)} {time(f.departure)}</b> {placeText(f.from)} → {placeText(f.to)}{f.arrival ? `\u00a0${time(f.arrival)}` : ''}{f.flightNumber ? ` · ${f.flightNumber}` : ''}
             <br /><Airline f={f} />{j.legs.length > 1 && f.pln != null ? <> · {pln(f.pln)}</> : null} · <a href={f.link} target="_blank" rel="noreferrer">{linkLabel(f)}</a>
             {i < j.legs.length - 1 && <><br /><small className="muted">↳ {change(f, j.legs[i + 1])}</small></>}
             <CompareLinks links={f.compare} />
