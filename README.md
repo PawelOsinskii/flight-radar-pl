@@ -178,13 +178,18 @@ cd e2e; npm ci; npx playwright test           # Playwright (uses Edge locally)
   small: answers unused for 30 days and prices of past days are pruned daily.
 - **No secrets in the repository:** the database address and the Travelpayouts token live in Google Secret Manager; GitHub
   deploys through Workload Identity Federation, trusted only for `main` of this repository.
+- **Logs and errors:** in the cloud every log line is JSON with a severity Cloud Logging understands; any unhandled
+  error is logged with its method, path and stack trace (no query strings, no addresses) and the page gets a short
+  message instead. Google Error Reporting groups the errors; a [daily digest](.github/workflows/error-digest.yml)
+  reads the last 24 hours at 07:00 and opens (or comments on) a *Production errors* issue when something went wrong.
 
 One-time setup:
 1. Create a Neon project (Europe) and copy its connection address.
 2. In [Cloud Shell](https://shell.cloud.google.com): `gcloud config set project …`, clone this repository and run
    [`deploy/setup-gcp.sh`](deploy/setup-gcp.sh) – it asks for the Neon address and the Travelpayouts token.
 3. Put the three printed values in *Settings → Secrets and variables → Actions → Variables*: `GCP_PROJECT`, `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`.
-4. Optional – copy the price history from your computer:
+4. For the daily error digest: run [`deploy/setup-logs.sh`](deploy/setup-logs.sh) once (a service account that may only read logs).
+5. Optional – copy the price history from your computer:
    `dotnet run --project src/Api -c Release -- --ConnectionStrings:Db "postgresql://…" --CopyFrom "%LOCALAPPDATA%\FlightRadar\flights.db"`.
 
 ## About

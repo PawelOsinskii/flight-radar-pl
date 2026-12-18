@@ -1,0 +1,44 @@
+name: Daily error digest
+
+# Every morning: yesterday's warnings and errors of the live app, grouped. On any error (or very many warnings)
+# an issue "Production errors" is opened – or commented on when it is still open – so GitHub e-mails you.
+# A quiet day sends nothing. Needs deploy/setup-logs.sh run once in Cloud Shell.
+on:
+  schedule:
+    - cron: '0 6 * * *'        # 07:00 in Poland in winter, 08:00 in summer
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  issues: write
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    if: vars.GCP_PROJECT != ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: flight-radar-logs@${{ vars.GCP_PROJECT }}.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Read yesterday's logs
+        run: |
+          since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          gcloud logging read "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"flight-radar\" AND severity>=WARNING AND timestamp>=\"$since\"" \
+            --project "${{ vars.GCP_PROJECT }}" --format json --limit 5000 > logs.json
+      - name: Group them
+        run: python3 tools/error_digest.py logs.json --flag flag.txt | tee report.md
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          grep -q 'ALERT=1' flag.txt || { echo "A quiet day – nothing to report."; exit 0; }
+          gh label create production-errors --color B60205 --description "Found by the daily error digest" 2>/dev/null || true
+          day=$(date -u +%Y-%m-%d)
+          { echo "## $day – the last 24 hours"; echo; cat report.md; echo; echo "[Logs in Google Cloud](https://console.cloud.google.com/logs/query?project=${{ vars.GCP_PROJECT }}) · [Error Reporting](https://console.cloud.google.com/errors?project=${{ vars.GCP_PROJECT }})"; } > body.md
+          open=$(gh issue list --label production-errors --state open --json number --jq '.[0].number')
+          if [ -n "$open" ]; then gh issue comment "$open" --body-file body.md
+          else gh issue create --title "Production errors" --label production-errors --body-file body.md; fi

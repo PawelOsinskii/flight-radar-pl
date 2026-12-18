@@ -3,6 +3,7 @@ using Domain;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.UseCloudLogs();
 
 // Database (saved airline responses and price history): in the cloud PostgreSQL (ConnectionStrings:Db, e.g. Neon),
 // on your computer SQLite in %LOCALAPPDATA%\FlightRadar\flights.db
@@ -91,6 +92,7 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseLanguage();
+app.UseFriendlyErrors();
 app.UseRateLimiter();
 app.UseResponseCompression();
 app.UseDefaultFiles();
