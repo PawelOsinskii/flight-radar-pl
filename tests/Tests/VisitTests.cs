@@ -29,7 +29,7 @@ public class VisitTests
     [Fact]
     public async Task Visits_are_counted_per_day_and_the_numbers_need_the_key()
     {
-        using var f = new ApiFactory { Settings = { ["Stats:Key"] = "test-key-123" } };
+        using var f = new ApiFactory { Settings = { ["Stats:Key"] = " test-key-123\n" } };
         var c = f.CreateClient();
         Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsJsonAsync("/api/visit", new { tab = "routes", page = true, firstToday = true, device = "phone", lang = "pl", @ref = "https://www.google.com/" })).StatusCode);
         await c.PostAsJsonAsync("/api/visit", new { tab = "routes", page = true, firstToday = false, device = "desktop", lang = "en" });
@@ -37,7 +37,7 @@ public class VisitTests
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync("/api/stats")).StatusCode);
         var req = new HttpRequestMessage(HttpMethod.Get, "/api/stats?days=7");
-        req.Headers.Add("X-Stats-Key", "test-key-123");
+        req.Headers.Add("X-Stats-Key", "test-key-123 ");   // stray spaces on either side do not matter
         var j = JsonDocument.Parse(await (await c.SendAsync(req)).Content.ReadAsStringAsync()).RootElement;
         Assert.Equal(2, j.GetProperty("views").GetInt32());
         Assert.Equal(1, j.GetProperty("visitors").GetInt32());

@@ -82,7 +82,7 @@ public static class Visits
         app.MapGet("/api/stats", async (HttpContext ctx, StatsKey key, Db db, TimeProvider clock, int? days) =>
         {
             if (string.IsNullOrEmpty(key.Value)) return Results.NotFound();
-            var given = ctx.Request.Headers["X-Stats-Key"].ToString();
+            var given = ctx.Request.Headers["X-Stats-Key"].ToString().Trim();
             if (!System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
                     System.Text.Encoding.UTF8.GetBytes(given), System.Text.Encoding.UTF8.GetBytes(key.Value)))
                 return Results.Json(new { error = Lang.T("Wrong key.", "Zły klucz.") }, statusCode: 401);
