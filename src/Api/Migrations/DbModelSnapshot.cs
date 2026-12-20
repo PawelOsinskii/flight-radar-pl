@@ -67,6 +67,27 @@ namespace Api.Migrations
 
                     b.ToTable("Prices");
                 });
+
+            modelBuilder.Entity("Api.VisitCount", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Day", "Kind", "Key");
+
+                    b.ToTable("Visits");
+                });
 #pragma warning restore 612, 618
         }
     }

@@ -143,7 +143,8 @@ jobs:
           gcloud run deploy "$SERVICE" --image "$IMAGE" --region "$REGION" --quiet \
             --service-account "$SERVICE-run@${{ vars.GCP_PROJECT }}.iam.gserviceaccount.com" \
             --allow-unauthenticated --cpu 1 --memory 512Mi --min-instances 0 --max-instances 2 --cpu-boost \
-            --set-secrets "ConnectionStrings__Db=flight-radar-db:latest,Travelpayouts__Token=travelpayouts-token:latest"
+            --set-secrets "ConnectionStrings__Db=flight-radar-db:latest,Travelpayouts__Token=travelpayouts-token:latest" \
+            --update-env-vars "Stats__Key=${{ secrets.STATS_KEY }}"
           echo "url=$(gcloud run services describe "$SERVICE" --region "$REGION" --format 'value(status.url)')" >> "$GITHUB_OUTPUT"
 
       - name: Check the live site

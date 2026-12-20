@@ -47,3 +47,9 @@ export type MatchResult = {
 export type TransitInfo = { minutes: number; changes: number; lines: string[]; departLocal: string; arriveLocal: string; typical: boolean }
 /** Where the match is and when: the stadium (a club's ground or any city) and the local kickoff "yyyy-mm-ddThh:mm". */
 export type MatchQuery = { lat: number; lon: number; country: string; kickoff: string; out: import('./Places').Side; back: import('./Places').Side; radius: number; changes: boolean; before: number; after: number; oneWay: boolean; travellers: number }
+
+/** Cheapest to a country – changes allowed (Aviasales searches). */
+export type FarCountry = { code: string; fromPln: number; cities: number }
+export type FarFare = { airline: string; airlineName: string; color: string; from: Airport; to: Airport; departure: string; changes: number; minutes: number; pln: number; link: string; compare: { name: string; url: string }[] | null }
+export type FarPlace = { airport: Airport; km: number; returnPln: number; returnChanges: number; returnOut: string; returnBack: string | null; fares: FarFare[]; searchLink: string }
+export type FarResult = { countries: FarCountry[]; country: string | null; places: FarPlace[]; notes: string[]; month: string | null; pending: number }

@@ -372,6 +372,28 @@ public sealed class Travelpayouts(CacheStore cache, IWeb web, PriceLog log, Note
         return days.Count > 0 ? days[0] : null;
     }
 
+    /// <summary>Per destination city the cheapest return ticket (with changes too) Aviasales users found – for "cheapest to a country".</summary>
+    public async Task<List<CheapestTo>> Cheapest(string iata, DateOnly? month)
+    {
+        if (!Enabled) return [];
+        var city = TravelpayoutsJson.City(iata);
+        var m = month?.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        var hit = await Load($"tp:cheap:{city}:{m}", TimeSpan.FromHours(6),
+            $"{Api}/v1/prices/cheap?origin={city}&destination=-&currency=pln" + (m is null ? "" : $"&depart_date={m}"));
+        return hit is null ? [] : FarAway.Cheapest(hit.Body);
+    }
+
+    /// <summary>One-way tickets to one city, changes allowed, cheapest first.</summary>
+    public async Task<List<AnyFare>> AnyOneWay(string iata, string toCity, DateOnly? month)
+    {
+        if (!Enabled) return [];
+        var city = TravelpayoutsJson.City(iata);
+        var m = month?.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        var hit = await Load($"tp:anyway:{city}:{toCity}:{m}", TimeSpan.FromHours(6),
+            $"{Api}/aviasales/v3/prices_for_dates?origin={city}&destination={toCity}&one_way=true&direct=false&currency=pln&sorting=price&limit=30" + (m is null ? "" : $"&departure_at={m}"));
+        return hit is null ? [] : FarAway.OneWay(hit.Body);
+    }
+
     async Task<List<Fare>> Prices(string key, string query)
     {
         if (!Enabled) return [];

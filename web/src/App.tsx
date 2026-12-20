@@ -13,6 +13,7 @@ import { cheaperCount, checkAll, WatchedView } from './Watched'
 import { TripView } from './TripView'
 import type { Airport, Origin } from './types'
 import { lang, setLang, t } from './i18n'
+import { countPage, countTab } from './visits'
 
 type Tab = 'routes' | 'day' | 'trip' | 'route' | 'match' | 'watch'
 const TABS: { id: Tab; icon: React.ReactNode; title: string; text: string }[] = [
@@ -80,6 +81,12 @@ export default function App() {
   const [visited, setVisited] = useState<Tab[]>(['routes'])
   const scrolls = useRef<Partial<Record<Tab, number>>>({})
   const open = useCallback((t: Tab) => { setTab(t); setVisited(v => (v.includes(t) ? v : [...v, t])) }, [])
+  // the visit counter: once when the page is ready, then each tab looked at
+  const counted = useRef(false)
+  useEffect(() => {
+    if (!ready) return
+    if (!counted.current) { counted.current = true; countPage(tab) } else countTab(tab)
+  }, [ready, tab])
   const tabRef = useRef(tab)
   tabRef.current = tab
   const showPrices = useCallback((to: Airport) => {

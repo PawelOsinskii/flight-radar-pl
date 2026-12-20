@@ -10,6 +10,7 @@ import type { Airport, Destination, Origin } from './types'
 import { usePolling } from './usePolling'
 import { ShareButton, shareUrl } from './share'
 import { lang, t } from './i18n'
+import { FarView } from './FarView'
 
 const MIXED = '#7c3aed'
 type Sort = 'az' | 'near' | 'country'
@@ -21,6 +22,7 @@ export function RoutesView({ origin, onPrices, initial }: { origin: Origin; onPr
   const [month, setMonth] = useState(initial?.month ?? '')   // '' – any time
   const [sort, setSort] = useStored<Sort>('explore-sort', 'az')
   const [view, setView] = useStored<'list' | 'map'>('explore-view', 'list')
+  const [mode, setMode] = useStored<'direct' | 'far'>('explore-mode', 'direct')
   // usePolling starts again for a new key – a slow answer for the previous airport can't overwrite the new one
   const { data, error } = usePolling(`${origin.airport.iata}:${origin.only}:${month}`, () => api.routes(origin, month))
 
@@ -62,14 +64,22 @@ export function RoutesView({ origin, onPrices, initial }: { origin: Origin; onPr
         </select>
       </label>
       <ShareButton title={`${t('Flights from', 'Loty z miasta')} ${origin.airport.city}`} url={() => shareUrl(origin, { tab: 'routes', month })} />
-      {month && <p className="small muted">{t(`Only places with a direct flight in ${monthName(month)}, with the cheapest Ryanair / Wizz Air one-way price.`, `Tylko miejsca z lotem bezpośrednim w miesiącu: ${monthName(month)}, z najtańszą ceną w jedną stronę Ryanair / Wizz Air.`)}</p>}
+      {month && mode === 'direct' && <p className="small muted">{t(`Only places with a direct flight in ${monthName(month)}, with the cheapest Ryanair / Wizz Air one-way price.`, `Tylko miejsca z lotem bezpośrednim w miesiącu: ${monthName(month)}, z najtańszą ceną w jedną stronę Ryanair / Wizz Air.`)}</p>}
     </div>
   )
-  if (error) return <>{monthPicker}<p className="error">{error}</p></>
-  if (!data) return <>{monthPicker}<p className="loading">{t('Looking for routes from', 'Szukam tras z miasta')} {origin.airport.city}…</p></>
+  const modeSwitch = (
+    <div className="segmented explore-mode" role="group" aria-label={t('What to look for', 'Czego szukasz')}>
+      <button type="button" aria-pressed={mode === 'direct'} onClick={() => setMode('direct')}>{t('Direct flights', 'Loty bezpośrednie')}</button>
+      <button type="button" aria-pressed={mode === 'far'} onClick={() => setMode('far')}>{t('Cheapest to a country', 'Najtaniej do kraju')}</button>
+    </div>
+  )
+  if (mode === 'far') return <>{modeSwitch}{monthPicker}<FarView origin={origin} month={month} /></>
+  if (error) return <>{modeSwitch}{monthPicker}<p className="error">{error}</p></>
+  if (!data) return <>{modeSwitch}{monthPicker}<p className="loading">{t('Looking for routes from', 'Szukam tras z miasta')} {origin.airport.city}…</p></>
 
   return (
     <>
+      {modeSwitch}
       {monthPicker}
       <PlaceFilter value={place} onChange={setPlace} countryCodes={byAirline.map(d => d.airport.country)} />
       <div className="chips airlines" role="group" aria-label={t('Airline', 'Linia')}>

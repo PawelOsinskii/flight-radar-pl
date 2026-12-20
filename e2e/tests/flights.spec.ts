@@ -126,6 +126,28 @@ test('route prices: month calendar both ways, flights on a picked day, and the n
   await expect(page.getByRole('combobox', { name: 'Flying from' })).toHaveValue(/Lisbon/)
 })
 
+test('explore – cheapest to a country: Canada lists its cities with tickets with changes, linked to a live search', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Cheapest to a country' }).click()
+  const pick = page.getByLabel('Country', { exact: true })
+  await expect(pick.locator('option', { hasText: 'Canada' })).toHaveCount(1)
+  await pick.selectOption({ label: 'Canada · return from PLN 2,919' })
+  const places = page.getByRole('list', { name: 'Canada' }).locator('> li')
+  await expect(places).toHaveCount(2)
+  await expect(places.first()).toContainText('Toronto')
+  const toronto = page.getByRole('list', { name: 'Toronto – one way' }).locator('> li')
+  await expect(toronto).toHaveCount(3)
+  await expect(toronto.first()).toContainText('PLN 1,408')
+  await expect(toronto.first()).toContainText('2 changes')
+  await expect(toronto.first().getByRole('link', { name: /See on Aviasales/ })).toHaveAttribute('href', /^https:\/\/www\.aviasales\.com\/search\//)
+  await expect(places.nth(1)).toContainText('No recent one-way price.')
+  // the choice is remembered; back to direct flights
+  await page.reload()
+  await expect(page.getByRole('list', { name: 'Canada' }).locator('> li')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Direct flights' }).click()
+  await expect(page.getByRole('list', { name: 'Destinations' })).toBeVisible()
+})
+
 test('explore in a month: only places with a flight then, cheapest price, other airlines not seen that month apart', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('When').selectOption('2027-01')
@@ -455,6 +477,31 @@ test('the page: scripts are kept by the browser for a year, the page itself is c
   const main = scripts.find(u => u.includes('/index-'))!
   expect((await request.get(main)).headers()['cache-control']).toContain('immutable')
   expect((await request.get('/')).headers()['cache-control']).toBe('no-cache')
+})
+
+test('visit counter: opening the page and a tab is counted; the numbers need the key; the owner stops being counted', async ({ page }) => {
+  const visits: string[] = []
+  page.on('request', r => { if (r.url().endsWith('/api/visit')) visits.push(r.postData() ?? '') })
+  await page.goto('/')
+  await page.getByRole('tab', { name: /Fly to a match/ }).click()
+  await expect.poll(() => visits.length).toBe(2)
+  expect(JSON.parse(visits[0])).toMatchObject({ tab: 'routes', page: true, firstToday: true, device: 'desktop', lang: 'en' })
+  expect(JSON.parse(visits[1])).toEqual({ tab: 'match' })
+
+  await page.goto('/#/stats')
+  await page.getByLabel('Key').fill('wrong')
+  await page.getByRole('button', { name: 'Show' }).click()
+  await expect(page.getByText('Wrong key.')).toBeVisible()
+  await page.getByLabel('Key').fill('e2e-stats-key')
+  await page.getByRole('button', { name: 'Show' }).click()
+  await expect(page.locator('.stats-total')).toContainText(/\d+ people · \d+ page openings/)
+  await expect(page.getByRole('region').filter({ hasText: 'Tabs looked at' }).or(page.locator('section', { hasText: 'Tabs looked at' }))).toContainText('Fly to a match')
+
+  visits.length = 0
+  await page.goto('/')                                   // the owner's browser is not counted any more
+  await page.getByRole('tab', { name: /One day/ }).click()
+  await page.waitForTimeout(500)
+  expect(visits).toEqual([])
 })
 
 test('watched prices: a star on a flight, the Watched tab with today\'s price, kept after reload, removed again', async ({ page }) => {

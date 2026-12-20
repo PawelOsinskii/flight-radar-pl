@@ -1,7 +1,7 @@
 import { lang } from './i18n'
 import { sideQuery } from './Places'
 import type { LegNow, WatchLeg } from './watch'
-import type { Airport, DayResult, Fare, MonthResult, Origin, RoutesResult, TripResult, TripWindow, Fixture, MatchQuery, MatchResult, Team, TransitInfo } from './types'
+import type { Airport, DayResult, FarResult, Fare, MonthResult, Origin, RoutesResult, TripResult, TripWindow, Fixture, MatchQuery, MatchResult, Team, TransitInfo } from './types'
 
 async function get<T>(url: string): Promise<T> {
   const r = await fetch(url, { headers: { 'X-Lang': lang } })
@@ -21,6 +21,8 @@ export const api = {
   /** The airline airports for the picker – loaded once. */
   listed: () => (listed ??= get<Airport[]>('/api/airports/list').catch(e => { listed = null; throw e })),
   airport: (code: string) => get<{ airport: Airport; cityAirports: Airport[] }>(`/api/airports/${code}`),
+  far: (o: Origin, month: string, country: string) =>
+    get<FarResult>(`/api/far/${o.airport.iata}?x=1${month ? `&month=${month}` : ''}${country ? `&country=${country}` : ''}`).then(r => ({ ...r, pending: 0 })),
   routes: (o: Origin, month = '') => get<RoutesResult>(`/api/routes/${o.airport.iata}?x=1${scope(o)}${month ? `&month=${month}` : ''}`),
   day: (o: Origin, date: string) => get<DayResult>(`/api/day/${o.airport.iata}?date=${date}${scope(o)}`),
   month: (from: string, to: string, month: string) => get<MonthResult>(`/api/month?from=${from}&to=${to}&month=${month}`),

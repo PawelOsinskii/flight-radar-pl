@@ -74,6 +74,27 @@ namespace Api.Migrations.Postgres
 
                     b.ToTable("Prices");
                 });
+
+            modelBuilder.Entity("Api.VisitCount", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Day", "Kind", "Key");
+
+                    b.ToTable("Visits");
+                });
 #pragma warning restore 612, 618
         }
     }
