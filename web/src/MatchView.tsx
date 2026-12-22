@@ -126,7 +126,13 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
     ? { lat: venue.lat, lon: venue.lon, country: venue.country.split('-')[0], kickoff: `${date}T${kick}`, out, back, radius, changes, before, after, oneWay, travellers }
     : null
   const key = q ? JSON.stringify(q) : null
-  const { data, error, loading } = usePolling(key, () => api.match(q!))
+  const { data: all, error, loading } = usePolling(key, () => api.match(q!))
+  // the cities to leave from with flights in time, the cheapest first; the choice is kept for the next match too
+  const cities = useMemo(() => leaveCities(all?.there ?? []), [all])
+  const [leaveText, setLeave] = useStored<string>('match-leave', '')
+  const leave = leaveText.split(',').filter(k => cities.some(x => x.key === k))
+  const toggleLeave = (k: string) => setLeave((leave.includes(k) ? leave.filter(x => x !== k) : [...leave, k]).join(','))
+  const data = useMemo(() => (all ? fromCities(all, leave) : all), [all, leave.join(',')])   // eslint-disable-line react-hooks/exhaustive-deps -- the list is its text
   // airports with flights there or back, and the 3 nearest; the rest folded away (their bus is asked only when opened)
   const used = new Set((data ? [...data.there, ...data.back] : []).map(j => j.near.iata))
   const mainNear = (data?.near ?? []).filter((n, i) => used.has(n.airport.iata) || i < 3)
@@ -135,7 +141,7 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
   // price, or the distance of the airport from the stadium (then price)
   const sortJ = (l: Journey[]) => byKm ? [...l].sort((a, b) => a.km - b.km || a.pln - b.pln) : l
   const trips = data ? (byKm ? [...data.trips].sort((a, b) => a.out.km + a.back.km - b.out.km - b.back.km || a.totalPln - b.totalPln) : data.trips) : []
-  const s = data?.straight
+  const s = data?.straights[0]
   const watchTitle = `${venue?.name ?? tr('Match', 'Mecz')}, ${date ? day(`${date}T12:00:00`) : ''}`
   // the straight trip is shown on its own – not again among the alternatives
   // landing airports to choose from (nearest the stadium first); none chosen = all; a new search shows all again
@@ -256,6 +262,15 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
           <p className="summary">
             {tr('Kickoff', 'Początek')} <b>{longDay(data.kickoffLocal)} {data.kickoffLocal.slice(0, 4)}, {hm(data.kickoffLocal)}</b> {tr('local time', 'czasu lokalnego')} · {venue.name} · {tr('flying from', 'wylot:')} {fromLabel}
           </p>
+          {cities.length > 1 && (
+            <div className="field land-filter" role="group" aria-label={tr('Leaving from', 'Wylot z miasta')}>
+              <span><TakeOff size={16} /> {tr('Leaving from', 'Wylot z miasta')}</span>
+              <div className="chips wrap">
+                <button type="button" className="chip" aria-pressed={leave.length === 0} onClick={() => setLeave('')}>{tr('All cities', 'Wszystkie miasta')}</button>
+                {cities.map(x => <button key={x.key} type="button" className="chip" aria-pressed={leave.includes(x.key)} onClick={() => toggleLeave(x.key)}>{x.city} <small>{tr('from', 'od')} {pln(x.pln)}</small></button>)}
+              </div>
+            </div>
+          )}
           <Found data={data} />
           <div className="match-controls">
           <label className="field sort-field"><span>{tr('Sort by', 'Sortuj wg')}</span>
@@ -346,6 +361,26 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
   )
 }
 
+/** The cities (all their airports together) with a flight in time and the cheapest price, the cheapest city first. */
+export function leaveCities(there: Journey[]): { key: string; city: string; pln: number }[] {
+  const m = new Map<string, { key: string; city: string; pln: number }>()
+  for (const j of there) {
+    const a = j.legs[0].from, x = m.get(a.cityKey)
+    if (!x || j.pln < x.pln) m.set(a.cityKey, { key: a.cityKey, city: a.city, pln: j.pln })
+  }
+  return [...m.values()].sort((a, b) => a.pln - b.pln)
+}
+
+/** The results from the chosen cities only (none chosen – all, and then just the cheapest of the long lists). */
+export function fromCities(d: MatchResult, cities: string[]): MatchResult {
+  if (cities.length === 0) return { ...d, there: d.there.slice(0, 40), back: d.back.slice(0, 40), trips: d.trips.slice(0, 15) }
+  const from = (j: Journey) => cities.includes(j.legs[0].from.cityKey)
+  return {
+    ...d, there: d.there.filter(from), trips: d.trips.filter(t => from(t.out)), straights: d.straights.filter(x => from(x.out)),
+    back: d.sameCity ? d.back.filter(j => cities.includes(j.legs.at(-1)!.to.cityKey)) : d.back.slice(0, 40),   // home again, unless another way back was asked for
+  }
+}
+
 /** What was found, in one place at the top: how many flights land in time, the cheapest, and a jump to them. */
 function Found({ data }: { data: MatchResult }) {
   const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -361,8 +396,8 @@ function Found({ data }: { data: MatchResult }) {
         {!data.oneWay && back && <><br />↩️ <b>{data.back.length}</b> {pl ? plural(data.back.length, 'lot powrotny', 'loty powrotne', 'lotów powrotnych') : `flight${data.back.length > 1 ? 's' : ''} back`} · {tr('cheapest', 'najtańszy')} <b>{pln(back.pln)}</b> <span className="muted">({line(back)})</span></>}
       </p>
       <div className="found-go">
-        {data.straight && <button type="button" className="btn primary" onClick={() => go('match-straight')}>{tr('Best option ↓', 'Najlepsza opcja ↓')}</button>}
-        <button type="button" className={data.straight ? 'btn' : 'btn primary'} onClick={() => go('match-there')}>{tr('All flights there ↓', 'Wszystkie loty tam ↓')}</button>
+        {data.straights.length > 0 && <button type="button" className="btn primary" onClick={() => go('match-straight')}>{tr('Best option ↓', 'Najlepsza opcja ↓')}</button>}
+        <button type="button" className={data.straights.length > 0 ? 'btn' : 'btn primary'} onClick={() => go('match-there')}>{tr('All flights there ↓', 'Wszystkie loty tam ↓')}</button>
         {!data.oneWay && back && <button type="button" className="btn" onClick={() => go('match-back')}>{tr('Flights back ↓', 'Loty powrotne ↓')}</button>}
       </div>
     </div>

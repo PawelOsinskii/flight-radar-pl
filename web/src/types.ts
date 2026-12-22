@@ -41,7 +41,7 @@ export type StayInfo = { checkIn: string; checkOut: string; nights: number; city
 export type MatchTrip = { out: Journey; back: Journey; totalPln: number; stay: StayInfo | null }
 export type StraightTrip = { out: Journey; back: Journey | null; backStraight: boolean; totalPln: number; stay: StayInfo | null }
 export type MatchResult = {
-  kickoffLocal: string; kickoffUtc: string; home: Airport[]; returnTo: Airport[]; sameCity: boolean; near: NearAirport[]; there: Journey[]; back: Journey[]; trips: MatchTrip[]; straight: StraightTrip | null; oneWay: boolean
+  kickoffLocal: string; kickoffUtc: string; home: Airport[]; returnTo: Airport[]; sameCity: boolean; near: NearAirport[]; there: Journey[]; back: Journey[]; trips: MatchTrip[]; straights: StraightTrip[]; oneWay: boolean
   changes: boolean; pending: number; notes: string[]
 }
 export type TransitInfo = { minutes: number; changes: number; lines: string[]; departLocal: string; arriveLocal: string; typical: boolean }

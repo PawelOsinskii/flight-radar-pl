@@ -218,6 +218,11 @@ public class MatchTests
         Assert.True(both.BackStraight);
         Assert.Equal("VLC", both.Back!.Near.Iata);
 
+        // one for every city you can leave from, the cheapest first
+        var fromKrk = toVlc with { Legs = [toVlc.First with { From = "KRK" }], Pln = toVlc.Pln + 50 };
+        Assert.Equal([toVlc.First.From, "KRK"], MatchTravel.Straights([toVlc, fromKrk], [], near).Select(x => x.Out.First.From));
+        // the long list keeps every city: two cheap ones overall, and the dearer Kraków all the same
+        Assert.Equal([toVlc, fromKrk], MatchTravel.PerCity([toVlc, toVlc with { Pln = toVlc.Pln + 1 }, fromKrk], j => j.First.From, overall: 1, each: 1));
         Assert.Null(MatchTravel.Straight([toAlc, viaBgy], [backAlcWmi], near));   // nothing straight to Valencia – no such card
         _ = bgy;
     }
