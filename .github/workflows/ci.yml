@@ -147,7 +147,7 @@ jobs:
             --service-account "$SERVICE-run@${{ vars.GCP_PROJECT }}.iam.gserviceaccount.com" \
             --allow-unauthenticated --cpu 1 --memory 512Mi --min-instances 0 --max-instances 2 --cpu-boost \
             --set-secrets "ConnectionStrings__Db=flight-radar-db:latest,Travelpayouts__Token=travelpayouts-token:latest" \
-            --update-env-vars "^@@^Stats__Key=$STATS_KEY"
+            --update-env-vars "^@@^Stats__Key=$STATS_KEY@@Site__Host=${{ vars.SITE_HOST }}@@Site__PolishHosts=${{ vars.SITE_POLISH_HOSTS }}"
           echo "url=$(gcloud run services describe "$SERVICE" --region "$REGION" --format 'value(status.url)')" >> "$GITHUB_OUTPUT"
 
       - name: Check the live site

@@ -94,6 +94,25 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+// the site's own address (Site:Host, e.g. flytomatch.com): www, the Polish address (Site:PolishHosts) and the Cloud Run address
+// lead there; off while it is not set
+var siteHost = app.Configuration["Site:Host"]?.Trim();
+var polishHosts = (app.Configuration["Site:PolishHosts"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+app.Use(async (ctx, next) =>
+{
+    if (HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method))
+        if (Domain.Site.Redirect(siteHost, polishHosts, ctx.Request.Host.Value ?? "", ctx.Request.Path.Value ?? "/", ctx.Request.QueryString.Value ?? "") is { } to)
+        {
+            ctx.Response.Redirect(to, permanent: true);
+            return;
+        }
+    await next();
+});
+if (!string.IsNullOrEmpty(siteHost))
+{
+    app.MapGet("/robots.txt", () => Results.Text(Domain.Site.Robots(siteHost), "text/plain"));
+    app.MapGet("/sitemap.xml", () => Results.Text(Domain.Site.Sitemap(siteHost), "application/xml"));
+}
 app.UseLanguage();
 app.UseFriendlyErrors();
 app.UseRateLimiter();
