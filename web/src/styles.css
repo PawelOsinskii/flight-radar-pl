@@ -54,7 +54,7 @@ label { font-size: 0.9rem; }
 .mode:hover { color: var(--text); background: var(--surface-2); }
 .mode span { display: grid; }
 .mode b { color: inherit; }
-.mode small { color: var(--muted); font-size: 0.75rem; }
+.mode small { color: var(--muted); font-size: 0.75rem; white-space: normal; }   /* wraps where the font is wide, so every tab stays in view */
 .mode[aria-selected="true"] { color: var(--text); border-bottom-color: var(--cta); }
 .mode[aria-selected="true"] svg { color: var(--cta); }
 
