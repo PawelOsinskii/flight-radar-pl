@@ -154,6 +154,7 @@ export default function App() {
       </main>
       <footer>
         {t("Live prices from Ryanair and Wizz Air, other airlines from recent Aviasales searches (Travelpayouts) – you always book on the airline's site. Price ratings come from the history of prices seen here.", 'Ceny na żywo z Ryanaira i Wizz Aira, inne linie z ostatnich wyszukiwań na Aviasales (Travelpayouts) – zawsze rezerwujesz na stronie linii. Oceny cen pochodzą z historii cen widzianych tutaj.')}
+        {' · '}<a href={'mailto:' + ['kontakt', 'dolecnamecz.pl'].join('@')}>{t('Contact', 'Kontakt')}</a>
         {' · '}<a href="https://github.com/PawelOsinskii/flight-radar-pl">{t('Source on GitHub', 'Kod na GitHubie')}</a>
       </footer>
     </div>
