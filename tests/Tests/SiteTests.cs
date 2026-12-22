@@ -88,7 +88,8 @@ public class PageTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Contains("<h1>Jak dolecieć na mecz Interu Mediolan</h1>", pl);
         Assert.Contains("Najbliższe lotnisko z bezpośrednim lotem z Polski to <b>Mediolan-Bergamo</b>", pl);
         Assert.Contains("Warszawa-Modlin (Ryanair)", pl);
-        Assert.Contains("na stadionie <b>San Siro</b>", pl);
+        Assert.Contains("na stadionie <b>Giuseppe Meazza</b>", pl);   // San Siro is what Milan fans say
+        Assert.Contains("na stadionie <b>San Siro</b>", (await Get("/pl/mecz/ac-milan")).Html);
         Assert.Contains("hreflang=\"en\" href=\"http://localhost/en/match/inter-milan\"", pl);
         Assert.Contains("rel=\"canonical\" href=\"http://localhost/pl/mecz/inter-mediolan\"", pl);
         Assert.Contains("/pl/#/match?mode=team&amp;team=Q631", pl);

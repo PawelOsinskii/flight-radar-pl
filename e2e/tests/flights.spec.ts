@@ -606,9 +606,9 @@ test('a club page for search engines leads to the search with the match filled i
   await page.getByRole('link', { name: /Sprawdź loty i ceny/ }).click()
   await expect(page.getByRole('tab', { name: /mecz/i })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('heading', { name: 'Doleć na mecz', level: 1 })).toBeVisible()
-  await expect(page.locator('main')).toContainText('San Siro')
+  await expect(page.locator('main')).toContainText('Giuseppe Meazza')
   await page.goto('/en/match/inter-milan')
   await page.getByRole('link', { name: /Check flights and prices/ }).click()
   await expect(page.getByRole('heading', { name: 'Fly to Match', level: 1 })).toBeVisible()   // English, also after the Polish page
-  await expect(page.locator('main')).toContainText('San Siro')
+  await expect(page.locator('main')).toContainText('Giuseppe Meazza')
 })

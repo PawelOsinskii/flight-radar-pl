@@ -170,6 +170,7 @@ public static class Pages
                     ? $"Najbliższe lotnisko z bezpośrednim lotem z Polski to <b>{E(Airport(landing.Airport, true))}</b>, {landing.Km:0} km od stadionu w linii prostej. W okolice stadionu dolecisz tanimi liniami (Ryanair, Wizz Air) bez przesiadki z {polish} {(polish == 1 ? "polskiego lotniska" : "polskich lotnisk")}."
                     : $"Najbliżej jest lotnisko <b>{E(Airport(nearest.Airport, true))}</b>, {nearest.Km:0} km od stadionu w linii prostej. Teraz nie widzimy bezpośrednich lotów Ryanaira ani Wizz Aira z Polski w te okolice, ale wyszukiwarka sprawdzi też inne linie i przesiadki.")}</p>"
                 : $"<p class=\"lead\">{E(name)} play at <b>{E(stadium)}</b>. The nearest airport with Ryanair or Wizz Air flights is <b>{E(Airport(landing.Airport, false))}</b>, {landing.Km:0} km from the stadium in a straight line. They fly to the airports around the stadium from {airports.SelectMany(a => a.Countries).Select(c => c.Country).Distinct().Count()} countries without a change.</p>");
+        if (club.Note is { } note) sb.Append($"<p>{E(pl ? note.Pl : note.En)}</p>");
         sb.Append($"<p><a class=\"cta\" href=\"{E(AppLink(team, stadium, pl, matches.Count > 0 ? Zones.ToLocal(matches[0].KickoffUtc, team.Country) : null, today))}\">{(pl ? "Sprawdź loty i ceny na najbliższy mecz" : "Check flights and prices for the next match")}</a></p>");
 
         sb.Append($"<h2>{E(pl ? $"Najbliższe mecze {club.GenPl} u siebie" : $"Next home matches of {club.En}")}</h2>");

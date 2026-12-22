@@ -3,9 +3,12 @@ namespace Domain;
 /// <summary>
 /// A club with its own page for search engines ("How to fly to an Inter Milan match"). Names are written by hand, because Polish
 /// needs the right form: GenPl goes after "mecz" ("mecz Interu Mediolan"). TeamId – the club in the team book (Wikidata);
-/// Stadium – the name fans use, when the team book has another one.
+/// Stadium – the name the club's own fans use, when the team book has another one; Note – a line only a fan would know.
 /// </summary>
-public record ClubPage(string TeamId, string SlugEn, string SlugPl, string En, string Pl, string GenPl, string? Stadium = null);
+public record ClubPage(string TeamId, string SlugEn, string SlugPl, string En, string Pl, string GenPl, string? Stadium = null, InBoth? Note = null);
+
+/// <summary>A sentence in both languages.</summary>
+public record InBoth(string En, string Pl);
 
 /// <param name="ToPoland">Polish airports with a direct Ryanair or Wizz Air flight, the biggest cities first.</param>
 /// <param name="Countries">Every country with direct flights (ISO → its airports), the most airports first.</param>
@@ -19,8 +22,10 @@ public static class ClubPages
     /// <summary>Clubs fans from Poland fly to. More come when search engines have taken these in – many thin pages at once do harm.</summary>
     public static readonly IReadOnlyList<ClubPage> All =
     [
-        new("Q631", "inter-milan", "inter-mediolan", "Inter Milan", "Inter Mediolan", "Interu Mediolan", Stadium: "San Siro"),
-        new("Q1543", "ac-milan", "ac-milan", "AC Milan", "AC Milan", "AC Milan", Stadium: "San Siro"),
+        new("Q631", "inter-milan", "inter-mediolan", "Inter Milan", "Inter Mediolan", "Interu Mediolan", Stadium: "Giuseppe Meazza",
+            Note: new("Inter fans say Giuseppe Meazza, Milan fans say San Siro – it is one and the same stadium.", "Kibice Interu mówią „Giuseppe Meazza”, a kibice Milanu „San Siro”, choć to jeden i ten sam stadion.")),
+        new("Q1543", "ac-milan", "ac-milan", "AC Milan", "AC Milan", "AC Milan", Stadium: "San Siro",
+            Note: new("Milan fans say San Siro, Inter fans say Giuseppe Meazza – it is one and the same stadium.", "Kibice Milanu mówią „San Siro”, a kibice Interu „Giuseppe Meazza”, choć to jeden i ten sam stadion.")),
         new("Q1422", "juventus", "juventus", "Juventus", "Juventus", "Juventusu", Stadium: "Allianz Stadium"),
         new("Q2641", "napoli", "napoli", "Napoli", "Napoli", "Napoli"),
         new("Q2739", "as-roma", "as-roma", "AS Roma", "AS Roma", "Romy"),
