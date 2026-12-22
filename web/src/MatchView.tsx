@@ -131,6 +131,10 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
   const cities = useMemo(() => leaveCities(all?.there ?? []), [all])
   const [leaveText, setLeave] = useStored<string>('match-leave', '')
   const leave = leaveText.split(',').filter(k => cities.some(x => x.key === k))
+  // a phone shows the three cheapest (and the chosen ones), the rest after a tap; a wide screen has room for all
+  const [allCities, setAllCities] = useState(false)
+  const hiddenCities = cities.filter((x, i) => i >= 3 && !leave.includes(x.key)).length
+  const manyCities = cities.length > 4
   const toggleLeave = (k: string) => setLeave((leave.includes(k) ? leave.filter(x => x !== k) : [...leave, k]).join(','))
   const data = useMemo(() => (all ? fromCities(all, leave) : all), [all, leave.join(',')])   // eslint-disable-line react-hooks/exhaustive-deps -- the list is its text
   // airports with flights there or back, and the 3 nearest; the rest folded away (their bus is asked only when opened)
@@ -265,9 +269,10 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
           {cities.length > 1 && (
             <div className="field land-filter" role="group" aria-label={tr('Leaving from', 'Wylot z miasta')}>
               <span><TakeOff size={16} /> {tr('Leaving from', 'Wylot z miasta')}</span>
-              <div className="chips wrap">
+              <div className={`chips wrap ${manyCities && !allCities ? 'few' : ''}`}>
                 <button type="button" className="chip" aria-pressed={leave.length === 0} onClick={() => setLeave('')}>{tr('All cities', 'Wszystkie miasta')}</button>
-                {cities.map(x => <button key={x.key} type="button" className="chip" aria-pressed={leave.includes(x.key)} onClick={() => toggleLeave(x.key)}>{x.city} <small>{tr('from', 'od')} {pln(x.pln)}</small></button>)}
+                {cities.map((x, i) => <button key={x.key} type="button" className={`chip ${i >= 3 && !leave.includes(x.key) ? 'rest' : ''}`} aria-pressed={leave.includes(x.key)} onClick={() => toggleLeave(x.key)}>{x.city} <small>{tr('from', 'od')} {pln(x.pln)}</small></button>)}
+                {manyCities && <button type="button" className="chip ghost more-cities" aria-expanded={allCities} onClick={() => setAllCities(!allCities)}>{allCities ? tr('Fewer', 'Mniej') : tr(`${hiddenCities} more`, `Więcej (${hiddenCities})`)} {allCities ? '▴' : '▾'}</button>}
               </div>
             </div>
           )}

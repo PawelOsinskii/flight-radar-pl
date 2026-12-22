@@ -297,6 +297,36 @@ test('fly to a match: the results can be narrowed to the city you leave from, re
   await expect(there).toContainText('Warsaw')
 })
 
+test('fly to a match: with many cities a phone shows the three cheapest and the rest after a tap', async ({ page }) => {
+  await page.route(/\/api\/match\/flights\?/, async route => {
+    const r = await route.fetch(); const j = await r.json()
+    if (j.there.length > 0)
+      [['KRK', 'Krakow'], ['GDN', 'Gdansk'], ['WRO', 'Wroclaw'], ['POZ', 'Poznan'], ['KTW', 'Katowice'], ['RZE', 'Rzeszow'], ['LUZ', 'Lublin']].forEach(([iata, city], i) => {
+        const x = structuredClone(j.there[0])
+        x.legs[0].from = { ...x.legs[0].from, iata, name: city, city, cityKey: iata }; x.pln = 900 + i
+        j.there.push(x)
+      })
+    await route.fulfill({ response: r, json: j })
+  })
+  await page.setViewportSize({ width: 390, height: 860 })
+  await page.goto('/')
+  await page.getByRole('tab', { name: /Fly to a match/ }).click()
+  await page.getByLabel('Team country').selectOption({ label: 'Italy' })
+  await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
+  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Internazionale – Juventus/ }).click()
+  const from = page.getByRole('group', { name: 'Leaving from' })
+  await expect(from.getByRole('button', { name: /5 more/ })).toBeVisible()
+  await expect(from.getByRole('button', { name: /Lublin/ })).toBeHidden()
+  if (process.env.SHOT) { await page.waitForTimeout(1200); await page.screenshot({ path: `${process.env.SHOT}/many.png` }) }
+  await from.getByRole('button', { name: /5 more/ }).click()
+  await from.getByRole('button', { name: /Lublin/ }).click()
+  await from.getByRole('button', { name: /Fewer/ }).click()
+  await expect(from.getByRole('button', { name: /Lublin/ })).toBeVisible()      // the chosen one stays in sight
+  await expect(from.getByRole('button', { name: /Rzeszow/ })).toBeHidden()
+  await page.setViewportSize({ width: 1200, height: 860 })
+  await expect(from.getByRole('button', { name: /Rzeszow/ })).toBeVisible()
+})
+
 test('fly to a match: a trip card says where to sleep and opens Booking.com for the travellers', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('tab', { name: /Fly to a match/ }).click()
