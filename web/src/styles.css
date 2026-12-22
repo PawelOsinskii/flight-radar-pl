@@ -39,20 +39,22 @@ label { font-size: 0.9rem; }
 .hero { background: var(--surface); border-bottom: 3px double var(--rule); }
 .hero-inner { max-width: 1200px; margin: 0 auto; padding: 1.1rem 1rem 0; display: grid; gap: 0.9rem 1.5rem;
   grid-template-columns: 1fr minmax(18rem, 26rem); align-items: end; }
-.brand { display: flex; gap: 0.75rem; align-items: center; }
-.logo { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 4px; background: var(--rule); color: var(--surface); }
+.brand { display: flex; gap: 0.75rem; align-items: center; justify-self: start; color: inherit; text-decoration: none; }
+.brand:hover h1 { text-decoration: underline; text-underline-offset: 0.2em; }
+.logo { flex: none; width: 3.25rem; height: 3.25rem; }
 .brand h1 { font-family: var(--mono); font-size: 1.35rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .brand p { margin: 0.1rem 0 0; color: var(--muted); font-size: 0.9rem; }
 .origin { display: grid; gap: 0.3rem; }
 .origin label { margin-right: 6rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.7rem; }
 .origin small { color: var(--muted); }
-.modes { grid-column: 1 / -1; display: flex; gap: 0.25rem; overflow-x: auto; margin: 0 -0.25rem; }
-.mode { display: flex; align-items: center; gap: 0.55rem; text-align: left; padding: 0.6rem 0.9rem 0.7rem; border: 0; border-bottom: 3px solid transparent;
+.modes { grid-column: 1 / -1; display: flex; gap: 0.25rem; overflow-x: auto; scrollbar-width: none; margin: 0 -0.25rem; }
+.modes::-webkit-scrollbar { display: none; }
+.mode { display: flex; align-items: center; gap: 0.5rem; text-align: left; padding: 0.6rem 0.7rem 0.7rem; border: 0; border-bottom: 3px solid transparent;
   background: none; color: var(--muted); white-space: nowrap; border-radius: 0; }
 .mode:hover { color: var(--text); background: var(--surface-2); }
 .mode span { display: grid; }
 .mode b { color: inherit; }
-.mode small { color: var(--muted); font-size: 0.75rem; }
+.mode small { color: var(--muted); font-size: 0.75rem; white-space: normal; }   /* wraps where the font is wide, so every tab stays in view */
 .mode[aria-selected="true"] { color: var(--text); border-bottom-color: var(--cta); }
 .mode[aria-selected="true"] svg { color: var(--cta); }
 
@@ -172,7 +174,7 @@ label { font-size: 0.9rem; }
 .mono { font-family: var(--mono); }
 .pass-stub .btn { justify-content: center; text-align: center; font-size: 0.82rem; padding: 0.45rem 0.5rem; min-width: 0; }
 /* the plane icon points left – turn it to fly from the origin to the destination */
-.pass-line svg, .logo svg { transform: scaleX(-1); }
+.pass-line svg { transform: scaleX(-1); }
 .price-big { font-family: var(--mono); font-size: 1.5rem; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .price-big small { display: block; font-size: 0.72rem; font-weight: 500; font-family: inherit; }
 .deal { justify-self: start; font-size: 0.72rem; font-weight: 700; padding: 0.18rem 0.45rem; border-radius: 2px; background: var(--typical-bg); color: var(--muted);
@@ -299,7 +301,6 @@ footer { max-width: 1200px; margin: 1rem auto 2rem; padding: 0 1rem; font-size: 
   color: #f3f7f2;
 }
 .hero.pitch .brand p, .hero.pitch .origin label, .hero.pitch .origin small, .hero.pitch .mode, .hero.pitch .mode small { color: rgb(243 247 242 / 0.75); }
-.hero.pitch .logo { background: #f3f7f2; color: #1b5e34; }
 .hero.pitch .mode:hover { background: rgb(0 0 0 / 0.15); color: #fff; }
 .hero.pitch .mode[aria-selected="true"] { color: #fff; border-bottom-color: #fff; }
 .hero.pitch .mode[aria-selected="true"] svg { color: #fff; }

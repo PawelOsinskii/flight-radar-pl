@@ -3,7 +3,7 @@ import { AirportPicker, originText } from './AirportPicker'
 import { api } from './api'
 import { setToday } from './format'
 import { DayView } from './DayView'
-import { Back, Calendar, Chart, Globe, Plane, SoccerBall, Star, Suitcase } from './icons'
+import { Back, Calendar, Chart, Globe, SoccerBall, Star, Suitcase } from './icons'
 import { MatchView } from './MatchView'
 import { RoutesView } from './RoutesView'
 import { RouteView } from './RouteView'
@@ -28,6 +28,9 @@ const TABS: { id: Tab; icon: React.ReactNode; title: string; text: string }[] = 
 const saved = (): { code: string; only: boolean } => {
   try { return JSON.parse(localStorage.getItem('origin2') ?? '') } catch { return { code: localStorage.getItem('origin') ?? 'WAW', only: false } }
 }
+
+document.title = t('Fly to Match – cheap flights to a match, for a weekend, anywhere', 'Doleć na mecz – tanie loty na mecz, na weekend i dokąd chcesz')
+document.documentElement.lang = lang
 
 export default function App() {
   const [origin, setOriginState] = useState<Origin | null>(null)
@@ -100,6 +103,9 @@ export default function App() {
     const y = scrolls.current[cameFrom] ?? 0
     requestAnimationFrame(() => window.scrollTo({ top: y }))
   }
+  // the name in the header: a fresh Explore, whatever was open
+  const [home, setHome] = useState(0)
+  const goHome = () => { setShared(null); setCameFrom(null); setHome(h => h + 1); open('routes'); window.scrollTo({ top: 0 }) }
   const cameFromTitle = TABS.find(t => t.id === cameFrom)?.title
   const airports = origin?.only ? [origin.airport] : cityAirports
 
@@ -107,13 +113,14 @@ export default function App() {
     <div className="page">
       <header className={`hero ${tab === 'match' ? 'pitch' : ''}`}>
         <div className="hero-inner">
-          <div className="brand">
-            <span className="logo"><Plane size={28} /></span>
+          <a className="brand" href="/" aria-label={t('Fly to Match – home page', 'Doleć na mecz – strona główna')}
+            onClick={e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); goHome() }}>
+            <img className="logo" src="/logo.svg" alt="" width={52} height={52} />
             <div>
-              <h1>Flight Radar</h1>
-              <p>{t('Cheap direct flights – and whether the price is really a deal', 'Tanie loty bezpośrednie – i czy cena to naprawdę okazja')}</p>
+              <h1>{t('Fly to Match', 'Doleć na mecz')}</h1>
+              <p>{t('Cheap flights to a match, for a weekend, anywhere', 'Tanie loty na mecz, na weekend i dokąd chcesz')}</p>
             </div>
-          </div>
+          </a>
           <div className="lang" role="group" aria-label={t('Language', 'Język')}>
             <button type="button" aria-pressed={lang === 'en'} onClick={() => lang !== 'en' && setLang('en')} lang="en">EN</button>
             <button type="button" aria-pressed={lang === 'pl'} onClick={() => lang !== 'pl' && setLang('pl')} lang="pl">PL</button>
@@ -138,7 +145,7 @@ export default function App() {
         {origin && ready && (
           <>
             {/* views stay in the page once opened (hidden), so going back keeps their filters and results */}
-            {visited.includes('routes') && <div className="view" hidden={tab !== 'routes'}><RoutesView origin={origin} onPrices={showPrices} initial={initial('routes')} /></div>}
+            {visited.includes('routes') && <div className="view" hidden={tab !== 'routes'}><RoutesView key={home} origin={origin} onPrices={showPrices} initial={initial('routes')} /></div>}
             {visited.includes('day') && <div className="view" hidden={tab !== 'day'}><DayView origin={origin} onPrices={showPrices} initial={initial('day')} /></div>}
             {visited.includes('trip') && <div className="view" hidden={tab !== 'trip'}><TripView origin={origin} onPrices={showPrices} initial={initial('trip')} /></div>}
             {visited.includes('match') && <div className="view" hidden={tab !== 'match'}><MatchView origin={origin} initial={initial('match')?.match} /></div>}

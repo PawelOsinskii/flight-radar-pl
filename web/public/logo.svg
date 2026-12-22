@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<rect width="64" height="64" rx="13" fill="#1d2733"/>
+<circle cx="30" cy="35" r="17" fill="#fffdf7"/>
+<path d="M30.0 28.8L35.9 33.1L33.6 40.0L26.4 40.0L24.1 33.1ZM25.0 18.7L30.0 23.4L35.0 18.7A17 17 0 0 0 25.0 18.7ZM43.9 25.2L41.0 31.4L47.0 34.7A17 17 0 0 0 43.9 25.2ZM43.6 45.2L36.8 44.4L35.5 51.1A17 17 0 0 0 43.6 45.2ZM24.5 51.1L23.2 44.4L16.4 45.2A17 17 0 0 0 24.5 51.1ZM13.0 34.7L19.0 31.4L16.1 25.2A17 17 0 0 0 13.0 34.7Z" fill="#1d2733" stroke="#1d2733" stroke-width=".7"/>
+<path d="M30.0 28.8L30.0 23.4M35.9 33.1L41.0 31.4M33.6 40.0L36.8 44.4M26.4 40.0L23.2 44.4M24.1 33.1L19.0 31.4" stroke="#1d2733" stroke-width="1.8" fill="none"/>
+<path d="M8.5 47.5A25 25 0 0 1 41 12.6" stroke="#e2553a" stroke-width="3" stroke-linecap="round" stroke-dasharray="0.1 6" fill="none"/>
+<g transform="translate(49.5 17.5) rotate(62) scale(.82)"><path d="M0-13c1.5 0 2.4 2 2.4 4.4v4.4L12.500 2.300v3L2.400 2.500v5.700l3.300 2.600v2.300L0 11.500l-5.700 1.600v-2.300l3.300-2.600V2.500L-12.500 5.300v-3L-2.400-4.200v-4.400C-2.400-11-1.500-13 0-13Z" fill="#e2553a" stroke="#1d2733" stroke-width="3" paint-order="stroke"/></g>
+</svg>

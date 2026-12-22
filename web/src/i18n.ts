@@ -8,7 +8,14 @@ const pick = (): Lang => {
   try {
     // ?lang=pl / ?lang=en (e.g. from the Polish address) chooses and is remembered
     const asked = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('lang') : null
-    if (asked === 'en' || asked === 'pl') { localStorage.setItem('lang', asked); return asked }
+    if (asked === 'en' || asked === 'pl') {
+      // out of the address at once: otherwise the EN / PL switch, which reloads the page, would be overruled by it
+      const u = new URL(location.href)
+      u.searchParams.delete('lang')
+      history.replaceState(null, '', u.pathname + u.search + u.hash)
+      localStorage.setItem('lang', asked)
+      return asked
+    }
     const saved = localStorage.getItem('lang')
     if (saved === 'en' || saved === 'pl') return saved
   } catch { /* private mode */ }
