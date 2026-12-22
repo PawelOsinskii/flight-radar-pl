@@ -573,3 +573,24 @@ test('polish: a Polish browser gets the Polish page, the switch goes back to Eng
   await expect(page.getByRole('tab', { name: /One day/ })).toBeVisible()
   await ctx.close()
 })
+
+test('header: the name in both languages leads to a fresh home page, the tabs fit without scrolling', async ({ page }) => {
+  await page.goto('/')
+  await expect(page).toHaveTitle(/^Fly to Match/)
+  await page.getByRole('group', { name: 'Continents' }).getByRole('button', { name: /Europe/ }).click()
+  await page.getByRole('tab', { name: /One day/ }).click()
+  await page.getByRole('link', { name: 'Fly to Match – home page' }).click()
+  await expect(page.getByRole('tab', { name: /Explore/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('group', { name: 'Continents' }).getByRole('button', { name: /Europe/ })).toHaveAttribute('aria-pressed', 'false')
+
+  // from the Polish address: Polish, and the switch still works
+  await page.goto('/?lang=pl')
+  await expect(page.getByRole('heading', { name: 'Doleć na mecz', level: 1 })).toBeVisible()
+  await expect(page).toHaveTitle(/^Doleć na mecz/)
+  const tabs = page.getByRole('tablist', { name: 'Czego szukasz' })
+  expect(await tabs.evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1)
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/header-pl.png` })
+  await page.getByRole('button', { name: 'EN', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Fly to Match', level: 1 })).toBeVisible()
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/header-en.png` })
+})
