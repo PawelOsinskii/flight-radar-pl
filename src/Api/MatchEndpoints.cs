@@ -19,7 +19,7 @@ public record PartnerLinks(string? Booking);
 
 public record MatchResult(DateTime KickoffLocal, DateTime KickoffUtc, IReadOnlyList<AirportDto> Home, IReadOnlyList<AirportDto> ReturnTo, bool SameCity,
     IReadOnlyList<NearDto> Near,
-    IReadOnlyList<JourneyDto> There, IReadOnlyList<JourneyDto> Back, IReadOnlyList<MatchTripDto> Trips, StraightDto? Straight, bool OneWay, bool Changes, int Pending,
+    IReadOnlyList<JourneyDto> There, IReadOnlyList<JourneyDto> Back, IReadOnlyList<MatchTripDto> Trips, IReadOnlyList<StraightDto> Straights, bool OneWay, bool Changes, int Pending,
     IReadOnlyList<string> Notes);
 
 public record StraightDto(JourneyDto Out, JourneyDto? Back, bool BackStraight, decimal TotalPln, StayDto? Stay);
@@ -229,20 +229,20 @@ public static partial class Endpoints
                 Zones.ToLocal(MatchTravel.LandBy(m, x.Km), x.Airport.Country), Zones.ToLocal(MatchTravel.LeaveFrom(m, x.Km), x.Airport.Country),
                 MatchTravel.DirectionsLink(x.Airport, m.Lat, m.Lon))).ToList();
             var trips = one ? [] : MatchTravel.Trips(there, back, sameCity);
-            var straight = MatchTravel.Straight(there, back, near, sameCity);
+            var straights = MatchTravel.Straights(there, back, near, sameCity);
             var stadiumCity = near.Count > 0 ? near.MinBy(x => x.Km).Airport.City : null;
             var people = Math.Clamp(travellers ?? 1, 1, 9);
             StayDto? StayOf(Journey o, Journey? b) =>
                 stadiumCity is null || Stay.For(o, b, m, stadiumCity) is not { } s ? null
                     : new(s.CheckIn, s.CheckOut, s.Nights, Lang.Pl ? book.All.FirstOrDefault(a => a.City == s.City && a.CityPl != null)?.CityPl ?? s.City : s.City, s.ByTheAirport, s.EarlyFlight,
                         Stay.Partner(Stay.BookingLink(s, people), partners.Booking), Stay.MapLink(s));
-            var straightDto = straight is null ? null
-                : one ? new StraightDto(J(straight.Out), null, false, straight.Out.Pln, StayOf(straight.Out, null))
+            StraightDto SDto(StraightTrip straight) =>
+                one ? new StraightDto(J(straight.Out), null, false, straight.Out.Pln, StayOf(straight.Out, null))
                 : new StraightDto(J(straight.Out), straight.Back is null ? null : J(straight.Back), straight.BackStraight, straight.TotalPln,
                     straight.Back is null ? null : StayOf(straight.Out, straight.Back));
             return Results.Ok(new MatchResult(local, m.KickoffUtc, home.Select(Dto).ToList(), ret.Select(Dto).ToList(), sameCity, nearDtos,
-                there.Take(40).Select(J).ToList(), back.Take(40).Select(J).ToList(),
-                trips.Take(15).Select(t => new MatchTripDto(J(t.Out), J(t.Back), t.TotalPln, StayOf(t.Out, t.Back))).ToList(), straightDto, one, withChanges, pending, notes.All));
+                MatchTravel.PerCity(there, j => j.First.From).Select(J).ToList(), MatchTravel.PerCity(back, j => j.Last.To).Select(J).ToList(),
+                trips.Take(60).Select(t => new MatchTripDto(J(t.Out), J(t.Back), t.TotalPln, StayOf(t.Out, t.Back))).ToList(), straights.Select(SDto).ToList(), one, withChanges, pending, notes.All));
         });
 
         api.MapGet("/transit", async (string? airport, double? lat, double? lon, string? kickoff, string? country, AirportBook book, TransitPlanner transit) =>

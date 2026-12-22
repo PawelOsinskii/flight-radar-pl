@@ -103,7 +103,7 @@ public class MatchApiTests
         using var f = new ApiFactory();
         var c = f.CreateClient();
         var j = await UntilReady(c, $"/api/match/flights?{SanSiro}&fromCity=WMI&radius=100&changes=no&travellers=2");
-        var stays = j.GetProperty("trips").EnumerateArray().Append(j.GetProperty("straight"))
+        var stays = j.GetProperty("trips").EnumerateArray().Append(j.GetProperty("straights")[0])
             .Where(t => t.ValueKind != JsonValueKind.Null && t.GetProperty("stay").ValueKind != JsonValueKind.Null)
             .Select(t => t.GetProperty("stay")).ToList();
         Assert.NotEmpty(stays);
@@ -126,7 +126,7 @@ public class MatchApiTests
         Assert.Empty(j.GetProperty("back").EnumerateArray());
         Assert.Empty(j.GetProperty("trips").EnumerateArray());
         Assert.Empty(j.GetProperty("returnTo").EnumerateArray());
-        var straight = j.GetProperty("straight");
+        var straight = j.GetProperty("straights")[0];
         if (straight.ValueKind != JsonValueKind.Null) Assert.Equal(JsonValueKind.Null, straight.GetProperty("back").ValueKind);
     }
 

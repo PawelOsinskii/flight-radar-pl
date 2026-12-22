@@ -353,6 +353,8 @@ section[id^="match-"] { scroll-margin-top: .5rem; }
 .chips.wrap { flex-wrap: wrap; overflow-x: visible; }
 .land-filter { margin: .8rem 0; }
 .land-filter .chip { white-space: normal; text-align: left; }
+.more-cities { display: none; }
+@media (max-width: 700px) { .more-cities { display: inline-flex; } .few .rest { display: none; } }
 #match-results { scroll-margin-top: .5rem; }
 
 /* #/stats – visit counts */

@@ -192,6 +192,20 @@ public static class MatchTravel
         return Cheapest(list);
     }
 
+    /// <summary>
+    /// The cheapest ones overall, and enough of every city: whoever picks one city sees its flights even when other cities are cheaper.
+    /// The order stays as it was.
+    /// </summary>
+    public static List<Journey> PerCity(IReadOnlyList<Journey> list, Func<Journey, string> airport, int overall = 40, int each = 15)
+    {
+        var keep = list.Take(overall).Concat(list.GroupBy(j => Metro.Key(airport(j))).SelectMany(g => g.Take(each))).ToHashSet(ReferenceEqualityComparer.Instance);
+        return list.Where(j => keep.Contains(j)).ToList();
+    }
+
+    /// <summary>The flight straight to the stadium's city for every city you can leave from, the cheapest first.</summary>
+    public static List<StraightTrip> Straights(IReadOnlyList<Journey> there, IReadOnlyList<Journey> back, IReadOnlyList<(Airport Airport, double Km)> near, bool sameCity = true) =>
+        there.GroupBy(j => Metro.Key(j.First.From)).Select(g => Straight(g, back, near, sameCity)).OfType<StraightTrip>().OrderBy(s => s.Out.Pln).ToList();
+
     static List<Journey> Cheapest(List<Journey> list) =>
         list.GroupBy(j => string.Join('|', j.Legs.Select(l => $"{l.Airline}{l.From}{l.To}{l.Departure:yyyyMMddHHmm}")))
             .Select(g => g.MinBy(j => j.Pln)!)
@@ -211,7 +225,10 @@ public static class MatchTravel
         {
             var outs = there.GroupBy(j => Metro.Key(j.First.From)).Select(g => g.MinBy(j => j.Pln)!).OrderBy(j => j.Pln).Take(limit);
             var ins = back.GroupBy(j => Metro.Key(j.Last.To)).Select(g => g.MinBy(j => j.Pln)!).OrderBy(j => j.Pln).Take(limit).ToList();
-            return outs.SelectMany(o => ins.Select(b => new MatchTrip(o, b, o.Pln + b.Pln))).OrderBy(t => t.TotalPln).Take(limit).ToList();
+            // the cheapest pairs, and a few for every city of departure
+            var pairs = outs.SelectMany(o => ins.Select(b => new MatchTrip(o, b, o.Pln + b.Pln))).OrderBy(t => t.TotalPln).ToList();
+            var few = pairs.GroupBy(t => t.Out).SelectMany(g => g.Take(3)).ToHashSet();
+            return pairs.Where((t, i) => i < limit || few.Contains(t)).ToList();
         }
         var backs = back.GroupBy(j => Metro.Key(j.Last.To)).ToDictionary(g => g.Key, g => g.MinBy(j => j.Pln)!);
         return there.GroupBy(j => Metro.Key(j.First.From))
