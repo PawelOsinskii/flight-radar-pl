@@ -1,0 +1,292 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Unicode;
+using Domain;
+
+namespace Api;
+
+/// <summary>
+/// Pages that search engines and link previews read without running the app: the home page's own head in each language,
+/// a page per club, the list of clubs, the sitemap and a real "not found".
+/// </summary>
+public static class Pages
+{
+    static readonly HtmlEncoder Html = HtmlEncoder.Create(UnicodeRanges.All);
+    static string E(string? s) => Html.Encode(s ?? "");
+    static readonly CultureInfo Pl = CultureInfo.GetCultureInfo("pl-PL"), En = CultureInfo.GetCultureInfo("en-GB");
+    static readonly TimeSpan Keep = TimeSpan.FromHours(6), KeepBroken = TimeSpan.FromMinutes(10);
+    static readonly ConcurrentDictionary<string, (DateTime Until, string Html)> Ready = new();
+
+    public static void MapPages(this WebApplication app, string? siteHost)
+    {
+        string[] read = ["GET", "HEAD"];
+        string Base(HttpContext ctx) => string.IsNullOrEmpty(siteHost) ? $"{ctx.Request.Scheme}://{ctx.Request.Host}" : $"https://{siteHost}";
+        var index = new Lazy<string>(() => app.Environment.WebRootFileProvider.GetFileInfo("index.html") is { Exists: true } f
+            ? new StreamReader(f.CreateReadStream()).ReadToEnd() : "<!doctype html><html lang=\"en\"><head><!--head--><!--/head--></head><body><div id=\"root\"></div></body></html>");
+
+        IResult Home(HttpContext ctx, bool pl)
+        {
+            ctx.Response.Headers.CacheControl = "no-cache";   // a new version of the app shows up at once
+            return Results.Text(HomePage(index.Value, Base(ctx), pl), "text/html", Encoding.UTF8);
+        }
+        app.MapMethods("/", read, (HttpContext ctx) => ctx.Request.Query["lang"] == "pl" ? Results.Redirect("/pl/", permanent: true) : Home(ctx, false));
+        app.MapMethods("/pl", read, (HttpContext ctx) => ctx.Request.Path.Value!.EndsWith('/') ? Home(ctx, true) : Results.Redirect("/pl/", permanent: true));
+        app.MapMethods("/en", read, () => Results.Redirect("/", permanent: true));
+
+        foreach (var pl in new[] { true, false })
+        {
+            app.MapMethods(ClubPages.ListPath(pl), read, (HttpContext ctx, TeamBook teams) => Page(ctx, ListPage(teams, Base(ctx), pl)));
+            app.MapMethods(pl ? "/pl/mecz/{slug}" : "/en/match/{slug}", read,
+                async (HttpContext ctx, string slug, TeamBook teams, AirportBook book, Ryanair ryanair, Wizz wizz, Football football, Notes notes, TimeProvider clock) =>
+                {
+                    if (ClubPages.Find(slug, pl) is not { } club || teams.Find(club.TeamId) is not { } team) return NotFound(ctx, Base(ctx), pl);
+                    if (slug != (pl ? club.SlugPl : club.SlugEn)) return Results.Redirect(ClubPages.Path(club, pl), permanent: true);
+                    var key = Base(ctx) + ClubPages.Path(club, pl);
+                    var now = clock.GetUtcNow().UtcDateTime;
+                    if (Ready.TryGetValue(key, out var kept) && kept.Until > now) return Page(ctx, kept.Html);
+                    var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+                    var wizzAll = await wizz.Routes();
+                    var airports = new List<NearAirport>();
+                    foreach (var (a, km) in ClubPages.Around(book, team))
+                        airports.Add(ClubPages.Airports(book, a, km, (await ryanair.Routes(a.Iata)).Concat(wizzAll.Where(r => r.From == a.Iata || r.To == a.Iata)), today));
+                    var matches = ClubPages.Home(await football.Upcoming(), team, now);
+                    var html = ClubPageHtml(club, team, airports, matches, ClubPages.Close(teams, club), Base(ctx), pl, today);
+                    Ready[key] = (now + (notes.All.Count == 0 ? Keep : KeepBroken), html);   // an airline that did not answer is asked again soon
+                    return Page(ctx, html);
+                });
+        }
+        app.MapMethods("/sitemap.xml", read, (HttpContext ctx) => Results.Text(Sitemap(Base(ctx)), "application/xml", Encoding.UTF8));
+        app.MapFallback((HttpContext ctx) => ctx.Request.Path.StartsWithSegments("/api")
+            ? Results.Json(new { error = Lang.T("Not found.", "Nie znaleziono.") }, statusCode: 404)
+            : NotFound(ctx, Base(ctx), ctx.Request.Path.StartsWithSegments("/pl")));
+    }
+
+    static IResult Page(HttpContext ctx, string html)
+    {
+        ctx.Response.Headers.CacheControl = "public, max-age=1800";
+        return Results.Text(html, "text/html", Encoding.UTF8);
+    }
+
+    static IResult NotFound(HttpContext ctx, string site, bool pl)
+    {
+        var title = pl ? "Nie ma takiej strony" : "Page not found";
+        return Results.Text(Layout(site, pl, title, "", null, null, $"""
+            <h1>{title}</h1>
+            <p><a class="cta" href="{ClubPages.HomePath(pl)}">{(pl ? "Szukaj lotów" : "Search flights")}</a></p>
+            <p><a href="{ClubPages.ListPath(pl)}">{(pl ? "Jak dolecieć na mecz – lista klubów" : "How to fly to a match – all clubs")}</a></p>
+            """, index: false), "text/html", Encoding.UTF8, 404);
+    }
+
+    // ---- the head: title, description, addresses in both languages, the picture for link previews ----
+
+    static string Head(string site, bool pl, string title, string description, string? pathPl, string? pathEn, bool index = true)
+    {
+        var own = pl ? pathPl : pathEn;
+        var sb = new StringBuilder($"<title>{E(title)}</title>\n");
+        if (description != "") sb.Append($"    <meta name=\"description\" content=\"{E(description)}\" />\n");
+        if (!index) sb.Append("    <meta name=\"robots\" content=\"noindex\" />\n");
+        if (own is not null && pathPl is not null && pathEn is not null)
+            sb.Append($"""
+                    <link rel="canonical" href="{E(site + own)}" />
+                    <link rel="alternate" hreflang="pl" href="{E(site + pathPl)}" />
+                    <link rel="alternate" hreflang="en" href="{E(site + pathEn)}" />
+                    <link rel="alternate" hreflang="x-default" href="{E(site + pathEn)}" />
+                    <meta property="og:url" content="{E(site + own)}" />
+
+                """);
+        sb.Append($"""
+                <meta property="og:type" content="website" />
+                <meta property="og:site_name" content="{(pl ? "Doleć na mecz" : "Fly to Match")}" />
+                <meta property="og:locale" content="{(pl ? "pl_PL" : "en_GB")}" />
+                <meta property="og:title" content="{E(title)}" />
+                <meta property="og:description" content="{E(description)}" />
+                <meta property="og:image" content="{E(site)}/og-{(pl ? "pl" : "en")}.png" />
+                <meta property="og:image:width" content="1200" />
+                <meta property="og:image:height" content="630" />
+                <meta name="twitter:card" content="summary_large_image" />
+
+            """);
+        return sb.ToString();
+    }
+
+    /// <summary>The app's page with the head of its language (between the head marks of index.html).</summary>
+    public static string HomePage(string index, string site, bool pl)
+    {
+        var head = pl
+            ? Head(site, true, "Doleć na mecz – tanie loty na mecz, na weekend i dokąd chcesz", "Wybierz klub i mecz, a znajdziemy loty z Polski na czas, także na lotniska w pobliżu stadionu, z powrotem i noclegiem. Ceny na żywo i ocena, czy to okazja.", "/pl/", "/")
+            : Head(site, false, "Fly to Match – cheap flights to a match, for a weekend, anywhere", "Pick a club and a match: flights that arrive in time, also to airports near the stadium, with the way back and a night at a hotel. Live prices and price ratings.", "/pl/", "/");
+        const string open = "<!--head-->", close = "<!--/head-->";
+        var (from, to) = (index.IndexOf(open, StringComparison.Ordinal), index.IndexOf(close, StringComparison.Ordinal));
+        if (from < 0 || to < from) return index;
+        var page = index[..from] + head.TrimEnd() + index[(to + close.Length)..];
+        return pl ? page.Replace("<html lang=\"en\">", "<html lang=\"pl\">") : page;
+    }
+
+    // ---- a club ----
+
+    static string Airport(Airport a, bool pl) => pl ? a.NamePl ?? a.CityPl ?? a.Name : a.Name;
+    static string Hours(TimeSpan t) => t.Minutes == 0 ? $"{(int)t.TotalHours} h" : $"{(int)t.TotalHours} h {t.Minutes} min";
+    static string Country(string iso, bool pl) { try { var r = new RegionInfo(iso); return pl && CultureNames.TryGetValue(iso, out var n) ? n : r.EnglishName; } catch (ArgumentException) { return iso; } }
+    static readonly Dictionary<string, string> CultureNames = new() { ["IT"] = "Włochy", ["ES"] = "Hiszpania", ["GB"] = "Wielka Brytania", ["DE"] = "Niemcy", ["NL"] = "Holandia", ["PT"] = "Portugalia", ["FR"] = "Francja" };
+
+    static readonly Dictionary<string, string> Cups = new() { ["Champions League"] = "Liga Mistrzów", ["Europa League"] = "Liga Europy", ["Conference League"] = "Liga Konferencji" };
+
+    static string Direct(DirectFrom d, bool pl) => $"{E(Airport(d.Airport, pl))} ({E(string.Join(", ", d.Airlines))}{(d.Since is { } s ? (pl ? $", od {s.ToString("d.MM.yyyy", Pl)}" : $", from {s.ToString("d MMM yyyy", En)}") : "")})";
+
+    /// <summary>The app with this match filled in; without a match – a Saturday in two weeks.</summary>
+    static string AppLink(Team t, string stadium, bool pl, DateTime? local, DateOnly today)
+    {
+        var sat = today.AddDays(14); while (sat.DayOfWeek != DayOfWeek.Saturday) sat = sat.AddDays(1);
+        var (date, kick) = local is { } l ? (DateOnly.FromDateTime(l), l.ToString("HH:mm", CultureInfo.InvariantCulture)) : (sat, "20:00");
+        var q = new Dictionary<string, string>
+        {
+            ["mode"] = "team", ["team"] = t.Id, ["cc"] = t.Country, ["lat"] = t.Lat.ToString("0.0000", CultureInfo.InvariantCulture), ["lon"] = t.Lon.ToString("0.0000", CultureInfo.InvariantCulture),
+            ["vc"] = t.Country, ["vn"] = stadium, ["date"] = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), ["kick"] = kick, ["out"] = pl ? "PL" : "GB", ["back"] = "same",
+        };
+        return (pl ? "/pl/" : "/?lang=en") + "#/match?" + string.Join('&', q.Select(x => $"{x.Key}={Uri.EscapeDataString(x.Value)}"));
+    }
+
+    public static string ClubPageHtml(ClubPage club, Team team, IReadOnlyList<NearAirport> airports, IReadOnlyList<Fixture> matches, IReadOnlyList<(ClubPage Club, double Km)> close, string site, bool pl, DateOnly today)
+    {
+        var name = pl ? club.Pl : club.En;
+        var stadium = club.Stadium ?? team.Venue ?? (pl ? "stadion klubu" : "the club's stadium");
+        var h1 = pl ? $"Jak dolecieć na mecz {club.GenPl}" : $"How to fly to a match of {club.En}";
+        var title = pl ? $"Jak dolecieć na mecz {club.GenPl} – loty z Polski i lotniska" : $"How to fly to a {club.En} match – airports and direct flights";
+        var nearest = airports.FirstOrDefault();
+        var landing = airports.FirstOrDefault(a => pl ? a.ToPoland.Count > 0 : a.Countries.Count > 0) ?? nearest;   // the nearest one with a flight
+        var polish = airports.SelectMany(a => a.ToPoland).Select(d => d.Airport.Iata).Distinct().Count();
+        var description = pl
+            ? $"Lotniska najbliżej stadionu {stadium}{(landing is null ? "" : $": {Airport(landing.Airport, true)} ({landing.Km:0} km)")}, bezpośrednie loty z Polski, najbliższe mecze {club.GenPl} i ceny lotów z powrotem po meczu."
+            : $"The airports nearest to {stadium}{(landing is null ? "" : $": {Airport(landing.Airport, false)} ({landing.Km:0} km)")}, direct flights to them, the next {club.En} home matches and prices with the way back after the match.";
+        var sb = new StringBuilder();
+        sb.Append($"<nav class=\"crumbs\"><a href=\"{ClubPages.HomePath(pl)}\">{(pl ? "Doleć na mecz" : "Fly to Match")}</a> › <a href=\"{ClubPages.ListPath(pl)}\">{(pl ? "Kluby" : "Clubs")}</a> › {E(name)}</nav>");
+        sb.Append($"<h1>{E(h1)}</h1>");
+        if (nearest is not null && landing is not null)
+            sb.Append(pl
+                ? $"<p class=\"lead\">{E(name)} gra na stadionie <b>{E(stadium)}</b>. {(polish > 0
+                    ? $"Najbliższe lotnisko z bezpośrednim lotem z Polski to <b>{E(Airport(landing.Airport, true))}</b>, {landing.Km:0} km od stadionu w linii prostej. W okolice stadionu dolecisz tanimi liniami (Ryanair, Wizz Air) bez przesiadki z {polish} {(polish == 1 ? "polskiego lotniska" : "polskich lotnisk")}."
+                    : $"Najbliżej jest lotnisko <b>{E(Airport(nearest.Airport, true))}</b>, {nearest.Km:0} km od stadionu w linii prostej. Teraz nie widzimy bezpośrednich lotów Ryanaira ani Wizz Aira z Polski w te okolice, ale wyszukiwarka sprawdzi też inne linie i przesiadki.")}</p>"
+                : $"<p class=\"lead\">{E(name)} play at <b>{E(stadium)}</b>. The nearest airport with Ryanair or Wizz Air flights is <b>{E(Airport(landing.Airport, false))}</b>, {landing.Km:0} km from the stadium in a straight line. They fly to the airports around the stadium from {airports.SelectMany(a => a.Countries).Select(c => c.Country).Distinct().Count()} countries without a change.</p>");
+        sb.Append($"<p><a class=\"cta\" href=\"{E(AppLink(team, stadium, pl, matches.Count > 0 ? Zones.ToLocal(matches[0].KickoffUtc, team.Country) : null, today))}\">{(pl ? "Sprawdź loty i ceny na najbliższy mecz" : "Check flights and prices for the next match")}</a></p>");
+
+        sb.Append($"<h2>{E(pl ? $"Najbliższe mecze {club.GenPl} u siebie" : $"Next home matches of {club.En}")}</h2>");
+        if (matches.Count == 0) sb.Append($"<p>{(pl ? "Nie mamy jeszcze terminów kolejnych meczów. W wyszukiwarce wpiszesz datę i godzinę samodzielnie." : "We do not have the next dates yet. In the search you can type the date and time yourself.")}</p>");
+        else
+        {
+            sb.Append("<ul class=\"list\">");
+            foreach (var m in matches)
+            {
+                var local = Zones.ToLocal(m.KickoffUtc, team.Country);
+                var when = local.ToString(pl ? "dddd, d MMMM yyyy" : "dddd, d MMMM yyyy", pl ? Pl : En) + (m.KickoffKnown ? local.ToString(", HH:mm", CultureInfo.InvariantCulture) : pl ? ", godzina do ustalenia" : ", time to be confirmed");
+                sb.Append($"<li><div><b>{E(name)} – {E(m.Away)}</b><span>{E(when)} · {E(pl ? Cups.GetValueOrDefault(m.Competition, m.Competition) : m.Competition)}</span></div><a href=\"{E(AppLink(team, stadium, pl, m.KickoffKnown ? local : local.Date.AddHours(20), today))}\">{(pl ? "Loty na ten mecz" : "Flights to this match")}</a></li>");
+            }
+            sb.Append($"</ul><p class=\"small\">{(pl ? "Godziny są lokalne. Ligi często przesuwają terminy, dlatego przed zakupem biletu sprawdź datę na stronie klubu." : "Times are local. Leagues often move matches, so check the date on the club's site before you buy a ticket.")}</p>");
+        }
+
+        sb.Append($"<h2>{E(pl ? $"Na jakie lotnisko lecieć na mecz {club.GenPl}?" : $"Which airport is best for a {club.En} match?")}</h2><div class=\"airports\">");
+        foreach (var a in ClubPages.Useful(airports, pl))
+        {
+            sb.Append($"<section><h3>{E(Airport(a.Airport, pl))} <small>{a.Airport.Iata} · {a.Km:0} km</small></h3>");
+            if (pl)
+                sb.Append(a.ToPoland.Count > 0 ? $"<p><b>Bezpośrednio z Polski:</b> {string.Join(", ", a.ToPoland.Select(d => Direct(d, true)))}.</p>" : "<p>Brak bezpośrednich lotów Ryanaira i Wizz Aira z Polski.</p>");
+            else if (a.Countries.Count > 0)
+                sb.Append($"<p><b>Direct flights:</b></p><ul>{string.Concat(a.Countries.Take(6).Select(c => $"<li>{E(Country(c.Country, false))}: {string.Join(", ", c.From.Take(6).Select(d => Direct(d, false)))}{(c.From.Count > 6 ? $" and {c.From.Count - 6} more" : "")}</li>"))}</ul>");
+            else sb.Append("<p>No direct Ryanair or Wizz Air flights.</p>");
+            sb.Append(pl
+                ? $"<p class=\"small\">Ląduj najpóźniej ok. {Hours(a.Margin)} przed meczem. <a href=\"{E(MatchTravel.DirectionsLink(a.Airport, team.Lat, team.Lon))}\" rel=\"nofollow noopener\" target=\"_blank\">Dojazd na stadion w Mapach Google</a></p></section>"
+                : $"<p class=\"small\">Land at least {Hours(a.Margin)} before kick-off. <a href=\"{E(MatchTravel.DirectionsLink(a.Airport, team.Lat, team.Lon))}\" rel=\"nofollow noopener\" target=\"_blank\">The way to the stadium on Google Maps</a></p></section>");
+        }
+        sb.Append("</div>");
+        sb.Append($"<p class=\"small\">{(pl ? "Trasy Ryanaira i Wizz Aira, aktualizowane codziennie. Nie każda lata każdego dnia. Zapas czasu liczymy tak: godzina na wyjście z lotniska i minuta na każdy kilometr do stadionu. LOT i inne linie sprawdzisz w wyszukiwarce." : "Ryanair and Wizz Air routes, updated daily. Not every route flies every day. The time to spare: an hour to leave the airport and a minute for every kilometre to the stadium. Other airlines are in the search.")}</p>");
+
+        sb.Append(pl
+            ? $"<h2>Jak znaleźć tani lot na mecz?</h2><ol><li>Wybierz mecz powyżej. Wyszukiwarka sprawdzi loty w dniu meczu i dwa dni wcześniej.</li><li>Porównaj lotniska: lot na dalsze bywa dużo tańszy, a dojazd pokażemy od razu.</li><li>Dodaj powrót po meczu, także z innego miasta, i zobacz, ile wyjdzie z noclegiem.</li><li>Za drogo? Włącz obserwowanie ceny.</li></ol><p>Bilet lotniczy kupujesz zawsze na stronie linii. My niczego nie doliczamy.</p>"
+            : $"<h2>How to find a cheap flight to the match</h2><ol><li>Pick a match above. The search looks at the match day and two days before.</li><li>Compare the airports: a flight to a farther one can be much cheaper, and you see the way to the stadium at once.</li><li>Add the way back after the match, also from another city, and see the total with a night at a hotel.</li><li>Too expensive? Watch the price.</li></ol><p>You always buy the ticket on the airline's own site. We add nothing to the price.</p>");
+
+        if (close.Count > 0)
+            sb.Append($"<h2>{(pl ? "Kluby w okolicy" : "Clubs nearby")}</h2><ul class=\"links\">{string.Concat(close.Select(c => $"<li><a href=\"{ClubPages.Path(c.Club, pl)}\">{E(pl ? c.Club.Pl : c.Club.En)}</a> <small>{(c.Km < 1 ? pl ? "ten sam stadion" : "the same stadium" : $"{c.Km:0} km")}</small></li>"))}</ul>");
+        var crumbs = JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["@context"] = "https://schema.org", ["@type"] = "BreadcrumbList",
+            ["itemListElement"] = new[] { (pl ? "Doleć na mecz" : "Fly to Match", ClubPages.HomePath(pl)), (pl ? "Kluby" : "Clubs", ClubPages.ListPath(pl)), (name, ClubPages.Path(club, pl)) }
+                .Select((x, i) => new Dictionary<string, object> { ["@type"] = "ListItem", ["position"] = i + 1, ["name"] = x.Item1, ["item"] = site + x.Item2 }).ToList(),
+        });
+        return Layout(site, pl, title, description, ClubPages.Path(club, true), ClubPages.Path(club, false), sb.ToString(), $"<script type=\"application/ld+json\">{crumbs}</script>");
+    }
+
+    public static string ListPage(TeamBook teams, string site, bool pl)
+    {
+        var title = pl ? "Jak dolecieć na mecz – kluby, lotniska i loty z Polski" : "How to fly to a football match – clubs, airports and direct flights";
+        var sb = new StringBuilder($"<nav class=\"crumbs\"><a href=\"{ClubPages.HomePath(pl)}\">{(pl ? "Doleć na mecz" : "Fly to Match")}</a> › {(pl ? "Kluby" : "Clubs")}</nav>");
+        sb.Append($"<h1>{(pl ? "Jak dolecieć na mecz?" : "How to fly to a match")}</h1><p class=\"lead\">{(pl ? "Wybierz klub i zobacz, które lotnisko jest najbliżej stadionu, skąd z Polski dolecisz bez przesiadki i kiedy są najbliższe mecze. W wyszukiwarce znajdziesz też ponad 800 innych klubów z Europy." : "Pick a club to see the airports nearest to the stadium, direct flights and the next home matches. The search has more than 800 other European clubs.")}</p>");
+        foreach (var g in ClubPages.All.Select(c => (Club: c, Team: teams.Find(c.TeamId))).Where(x => x.Team is not null).GroupBy(x => Zones.Country(x.Team!.Country)))
+            sb.Append($"<h2>{E(Country(g.Key, pl))}</h2><ul class=\"links\">{string.Concat(g.Select(x => $"<li><a href=\"{ClubPages.Path(x.Club, pl)}\">{E(pl ? x.Club.Pl : x.Club.En)}</a> <small>{E(x.Club.Stadium ?? x.Team!.Venue)}</small></li>"))}</ul>");
+        sb.Append($"<p><a class=\"cta\" href=\"{ClubPages.HomePath(pl)}\">{(pl ? "Szukaj lotów" : "Search flights")}</a></p>");
+        return Layout(site, pl, title, pl ? "Real Madryt, Barcelona, Inter, Liverpool, Bayern i inne: które lotnisko jest najbliżej stadionu, skąd z Polski dolecisz bez przesiadki i kiedy są najbliższe mecze." : "Real Madrid, Barcelona, Inter, Liverpool, Bayern and more: the airport nearest to the stadium, direct flights and the next home matches.",
+            ClubPages.ListPath(true), ClubPages.ListPath(false), sb.ToString());
+    }
+
+    public static string Sitemap(string site)
+    {
+        var sb = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:xhtml=\"http://www.w3.org/1999/xhtml\">\n");
+        void Add(string pl, string en)
+        {
+            foreach (var own in new[] { pl, en })
+                sb.Append($"  <url><loc>{E(site + own)}</loc><xhtml:link rel=\"alternate\" hreflang=\"pl\" href=\"{E(site + pl)}\"/><xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"{E(site + en)}\"/></url>\n");
+        }
+        Add("/pl/", "/");
+        Add(ClubPages.ListPath(true), ClubPages.ListPath(false));
+        foreach (var c in ClubPages.All) Add(ClubPages.Path(c, true), ClubPages.Path(c, false));
+        return sb.Append("</urlset>\n").ToString();
+    }
+
+    // ---- the frame of a page: the same look as the app (paper, ink, one red), no script needed to read it ----
+
+    static string Layout(string site, bool pl, string title, string description, string? pathPl, string? pathEn, string body, string extra = "", bool index = true)
+    {
+        var other = pl ? pathEn ?? "/" : pathPl ?? "/pl/";
+        return $$"""
+            <!doctype html>
+            <html lang="{{(pl ? "pl" : "en")}}">
+              <head>
+                <meta charset="UTF-8" />
+                <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+                <meta name="color-scheme" content="light dark" />
+                <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+                {{Head(site, pl, title, description, pathPl, pathEn, index).TrimEnd()}}
+                {{extra}}
+                <style>{{Css}}</style>
+              </head>
+              <body>
+                <header><a class="brand" href="{{ClubPages.HomePath(pl)}}"><img src="/logo.svg" alt="" width="40" height="40" />{{(pl ? "Doleć na mecz" : "Fly to Match")}}</a><a href="{{other}}" hreflang="{{(pl ? "en" : "pl")}}" lang="{{(pl ? "en" : "pl")}}">{{(pl ? "English" : "Polski")}}</a></header>
+                <main>{{body}}</main>
+                <footer><a href="{{ClubPages.HomePath(pl)}}">{{(pl ? "Szukaj lotów" : "Search flights")}}</a> · <a href="{{ClubPages.ListPath(pl)}}">{{(pl ? "Wszystkie kluby" : "All clubs")}}</a> · <a href="mailto:kontakt@dolecnamecz.pl">{{(pl ? "Kontakt" : "Contact")}}</a></footer>
+                <script>{{Count.Replace("LANG", pl ? "pl" : "en")}}</script>
+              </body>
+            </html>
+            """;
+    }
+
+    // the same visit counter as in the app (web/src/visits.ts): numbers only, no cookies
+    const string Count = """
+        (function(){try{if(localStorage.getItem('no-count')==='1')return;var d=new Date().toISOString().slice(0,10),f=localStorage.getItem('visit-day')!==d;localStorage.setItem('visit-day',d);var r=null;if(document.referrer&&new URL(document.referrer).host!==location.host)r=document.referrer;fetch('/api/visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tab:'club',page:true,firstToday:f,device:matchMedia('(max-width: 700px)').matches?'phone':'desktop',lang:'LANG',ref:r}),keepalive:true}).catch(function(){})}catch(e){}})()
+        """;
+
+    const string Css = """
+        :root{color-scheme:light dark;--bg:#f2eee5;--card:#fffdf7;--line:#d9d1c0;--text:#1d2633;--muted:#6e6758;--link:#1f4f8a;--cta:#c8402a}
+        @media (prefers-color-scheme:dark){:root{--bg:#15181d;--card:#1d2128;--line:#363c47;--text:#e9e3d6;--muted:#a29b8c;--link:#8fb4e6;--cta:#c8402a}}
+        *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+        header,main,footer{max-width:820px;margin:0 auto;padding:14px 18px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid var(--text)}
+        .brand{display:flex;gap:10px;align-items:center;font-weight:800;font-size:1.15rem;color:var(--text);text-decoration:none}a{color:var(--link)}
+        h1{font-size:clamp(1.7rem,5vw,2.4rem);line-height:1.15;margin:.5em 0 .4em}h2{font-size:1.35rem;line-height:1.25;margin:1.9em 0 .6em}h3{margin:0 0 .3em;font-size:1.1rem}
+        small,.small,.crumbs{color:var(--muted);font-size:.88rem;font-weight:400}.lead{font-size:1.1rem}
+        .cta{display:inline-block;background:var(--cta);color:#fff;font-weight:700;text-decoration:none;padding:12px 18px;border-radius:6px}
+        .list,.links{list-style:none;padding:0;margin:0;display:grid;gap:8px}.list li{display:flex;gap:12px;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px 14px}
+        .list span{display:block;color:var(--muted);font-size:.92rem}.list a{white-space:nowrap;font-weight:600}.links{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+        .airports{display:grid;gap:10px}.airports section{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px 16px}.airports p{margin:.3em 0}.airports ul{margin:.2em 0;padding-left:1.2em}
+        footer{margin-top:2.5em;border-top:1px solid var(--line);color:var(--muted);font-size:.92rem}@media (max-width:560px){.list li{flex-direction:column;align-items:flex-start;gap:6px}}
+        """;
+}

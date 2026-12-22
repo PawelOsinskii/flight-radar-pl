@@ -597,3 +597,18 @@ test('header: the name in both languages leads to a fresh home page, the tabs fi
   await expect(page.getByRole('heading', { name: 'Fly to Match', level: 1 })).toBeVisible()
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/header-en.png` })
 })
+
+test('a club page for search engines leads to the search with the match filled in, in its language', async ({ page }) => {
+  await page.goto('/pl/mecze')
+  await page.getByRole('link', { name: 'Inter Mediolan' }).click()
+  await expect(page.getByRole('heading', { name: 'Jak dolecieć na mecz Interu Mediolan', level: 1 })).toBeVisible()
+  await expect(page).toHaveURL(/\/pl\/mecz\/inter-mediolan$/)
+  await page.getByRole('link', { name: /Sprawdź loty i ceny/ }).click()
+  await expect(page.getByRole('tab', { name: /mecz/i })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('heading', { name: 'Doleć na mecz', level: 1 })).toBeVisible()
+  await expect(page.locator('main')).toContainText('San Siro')
+  await page.goto('/en/match/inter-milan')
+  await page.getByRole('link', { name: /Check flights and prices/ }).click()
+  await expect(page.getByRole('heading', { name: 'Fly to Match', level: 1 })).toBeVisible()   // English, also after the Polish page
+  await expect(page.locator('main')).toContainText('San Siro')
+})

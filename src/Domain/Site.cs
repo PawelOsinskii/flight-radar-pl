@@ -18,7 +18,7 @@ public static class Site
         if (host == main) return null;
         if (bare == main) return target + query;
         if (polishHosts.Any(p => p.Trim().ToLowerInvariant() is var x && x.Length > 0 && (bare == x)))
-            return target + WithPolish(query);
+            return path == "/" ? $"https://{main}/pl/{query}" : path.StartsWith("/pl/") ? target + query : target + WithPolish(query);
         if (host.EndsWith(".run.app") && !path.StartsWith("/api", StringComparison.OrdinalIgnoreCase)) return target + query;
         return null;
     }
@@ -30,8 +30,4 @@ public static class Site
     }
 
     public static string Robots(string main) => $"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://{main}/sitemap.xml\n";
-
-    public static string Sitemap(string main) =>
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n" +
-        $"  <url><loc>https://{main}/</loc></url>\n  <url><loc>https://{main}/?lang=pl</loc></url>\n</urlset>\n";
 }
