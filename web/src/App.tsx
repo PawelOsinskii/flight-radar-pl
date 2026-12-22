@@ -12,7 +12,7 @@ import { useWatches, watches } from './watch'
 import { cheaperCount, checkAll, WatchedView } from './Watched'
 import { TripView } from './TripView'
 import type { Airport, Origin } from './types'
-import { lang, setLang, t } from './i18n'
+import { lang, pl, setLang, t } from './i18n'
 import { countPage, countTab } from './visits'
 
 type Tab = 'routes' | 'day' | 'trip' | 'route' | 'match' | 'watch'
@@ -113,7 +113,7 @@ export default function App() {
     <div className="page">
       <header className={`hero ${tab === 'match' ? 'pitch' : ''}`}>
         <div className="hero-inner">
-          <a className="brand" href="/" aria-label={t('Fly to Match – home page', 'Doleć na mecz – strona główna')}
+          <a className="brand" href={pl ? '/pl/' : '/'} aria-label={t('Fly to Match – home page', 'Doleć na mecz – strona główna')}
             onClick={e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); goHome() }}>
             <img className="logo" src="/logo.svg" alt="" width={52} height={52} />
             <div>
@@ -161,6 +161,7 @@ export default function App() {
       </main>
       <footer>
         {t("Live prices from Ryanair and Wizz Air, other airlines from recent Aviasales searches (Travelpayouts) – you always book on the airline's site. Price ratings come from the history of prices seen here.", 'Ceny na żywo z Ryanaira i Wizz Aira, inne linie z ostatnich wyszukiwań na Aviasales (Travelpayouts) – zawsze rezerwujesz na stronie linii. Oceny cen pochodzą z historii cen widzianych tutaj.')}
+        {' · '}<a href={t('/en/matches', '/pl/mecze')}>{t('How to fly to a match: clubs', 'Jak dolecieć na mecz: kluby')}</a>
         {' · '}<a href={'mailto:' + ['kontakt', 'dolecnamecz.pl'].join('@')}>{t('Contact', 'Kontakt')}</a>
         {' · '}<a href="https://github.com/PawelOsinskii/flight-radar-pl">{t('Source on GitHub', 'Kod na GitHubie')}</a>
       </footer>

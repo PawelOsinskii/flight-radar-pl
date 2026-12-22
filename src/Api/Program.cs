@@ -111,7 +111,6 @@ app.Use(async (ctx, next) =>
 if (!string.IsNullOrEmpty(siteHost))
 {
     app.MapGet("/robots.txt", () => Results.Text(Domain.Site.Robots(siteHost), "text/plain"));
-    app.MapGet("/sitemap.xml", () => Results.Text(Domain.Site.Sitemap(siteHost), "application/xml"));
 }
 app.UseLanguage();
 app.UseFriendlyErrors();
@@ -130,7 +129,7 @@ app.MapFlightEndpoints();
 app.MapMatchEndpoints();
 app.MapWatchEndpoints();
 app.MapVisitEndpoints();
-app.MapFallbackToFile("index.html", files);
+app.MapPages(siteHost);
 app.Run();
 
 public partial class Program;

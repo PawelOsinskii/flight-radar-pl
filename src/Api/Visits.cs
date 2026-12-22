@@ -13,7 +13,7 @@ public record StatsKey(string? Value);
 
 public static class Visits
 {
-    static readonly string[] Tabs = ["routes", "match", "day", "trip", "route", "watch", "tickets"];
+    static readonly string[] Tabs = ["routes", "match", "day", "trip", "route", "watch", "tickets", "club"];
 
     /// <summary>
     /// Only known values are counted (anything else becomes "other"), so the table stays small whatever a client sends;

@@ -16,6 +16,8 @@ const pick = (): Lang => {
       localStorage.setItem('lang', asked)
       return asked
     }
+    // the Polish home page has its own address, so search engines find both languages
+    if (typeof location !== 'undefined' && /^\/pl(\/|$)/.test(location.pathname)) { localStorage.setItem('lang', 'pl'); return 'pl' }
     const saved = localStorage.getItem('lang')
     if (saved === 'en' || saved === 'pl') return saved
   } catch { /* private mode */ }
@@ -29,7 +31,9 @@ export const locale = pl ? 'pl-PL' : 'en-GB'
 
 export function setLang(l: Lang) {
   try { localStorage.setItem('lang', l) } catch { /* ignore */ }
-  location.reload()
+  const home = l === 'pl' ? '/pl/' : '/'
+  if (location.pathname === home) location.reload()
+  else location.href = home + location.hash
 }
 
 /** Polish plural: 1 noc, 2–4 noce, 5+ nocy (12–14 nocy). */
