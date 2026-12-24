@@ -678,3 +678,17 @@ test('a club page for search engines leads to the search with the match filled i
   await expect(page.getByRole('heading', { name: 'Fly to Match', level: 1 })).toBeVisible()   // English, also after the Polish page
   await expect(page.locator('main')).toContainText('Giuseppe Meazza')
 })
+
+test('support: the coffee link in both languages, on the site and on the club pages', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const [home, list, name] of [['/', '/en/matches', 'Buy me a coffee'], ['/pl/', '/pl/mecze', 'Postaw mi kawę']]) {
+    for (const path of [home, list]) {
+      await page.goto(path)
+      const coffee = page.getByRole('link', { name })
+      await expect(coffee).toHaveAttribute('href', 'https://buycoffee.to/flytomatch')
+      await coffee.scrollIntoViewIfNeeded()
+      if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/coffee${path.replaceAll('/', '-')}.png` })
+    }
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})

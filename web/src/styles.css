@@ -237,6 +237,9 @@ label { font-size: 0.9rem; }
 .fare-line .price { font-size: 1.15rem; }
 
 footer { max-width: 1200px; margin: 1rem auto 2rem; padding: 0 1rem; font-size: 0.8rem; color: var(--muted); text-align: center; }
+.support { margin: 0 0 1rem; font-size: 0.9rem; }
+.coffee { display: inline-block; margin: 0.3rem; padding: 0.55rem 1rem; border-radius: 6px; background: #ffdd57; color: #2b2100; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.coffee:hover, .coffee:focus-visible { background: #ffd22e; }
 
 @media (max-width: 800px) {
   .hero-inner { grid-template-columns: 1fr; }
