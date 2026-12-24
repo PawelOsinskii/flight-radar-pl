@@ -15,6 +15,9 @@ async function get<T>(url: string): Promise<T> {
 const scope = (o: Origin) => (o.only ? '&only=true' : '')
 let listed: Promise<Airport[]> | null = null
 
+/** "1" – up to 1 day after the match; "2-5" – from the 2nd to the 5th day after. */
+const afterQuery = (a: string) => { const [x, y] = a.split('-'); return y ? `&after=${y}&afterFrom=${x}` : `&after=${x}` }
+
 export const api = {
   health: () => get<{ ok: boolean; today: string; demo: boolean }>('/api/health'),
   search: (q: string) => get<Airport[]>(`/api/airports?q=${encodeURIComponent(q)}`),
@@ -34,8 +37,8 @@ export const api = {
   teams: () => (teams ??= get<Team[]>('/api/match/teams').catch(e => { teams = null; throw e })),
   fixtures: (team: string) => get<{ fixtures: Fixture[]; notes: string[] }>(`/api/match/fixtures?team=${encodeURIComponent(team)}`),
   match: (q: MatchQuery) => get<MatchResult>(`/api/match/flights?lat=${q.lat}&lon=${q.lon}&country=${q.country}&kickoff=${q.kickoff}` +
-    `&radius=${q.radius}&before=${q.before}&after=${q.after}&changes=${q.changes ? 'yes' : 'auto'}&travellers=${q.travellers}` +
-    sideQuery('from', q.out) + (q.oneWay ? '&oneWay=true' : sideQuery('to', q.back))),
+    `&radius=${q.radius}&before=${q.before}${afterQuery(q.after)}&changes=${q.changes ? 'yes' : 'auto'}&travellers=${q.travellers}` +
+    sideQuery('from', q.out) + (q.oneWay ? '&oneWay=true' : q.backOnly ? '&backOnly=true' : sideQuery('to', q.back))),
   /** Today's prices of watched flights (they are kept in the browser). */
   watch: async (legs: WatchLeg[]): Promise<{ prices: LegNow[]; notes: string[] }> => {
     const r = await fetch('/api/watch', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lang': lang }, body: JSON.stringify({ legs }) })

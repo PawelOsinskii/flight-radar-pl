@@ -131,6 +131,27 @@ public class MatchApiTests
     }
 
     [Fact]
+    public async Task Only_back_shows_flights_home_after_the_match()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        var j = await UntilReady(c, $"/api/match/flights?{SanSiro}&fromCity=WMI&radius=100&changes=no&backOnly=true&after=2");
+        Assert.True(j.GetProperty("backOnly").GetBoolean());
+        Assert.False(j.GetProperty("oneWay").GetBoolean());
+        foreach (var none in new[] { "there", "trips", "straights" }) Assert.Empty(j.GetProperty(none).EnumerateArray());
+        var back = j.GetProperty("back").EnumerateArray().ToList();
+        Assert.NotEmpty(back);
+        Assert.All(back, x =>
+        {
+            Assert.Equal("WMI", x.GetProperty("legs").EnumerateArray().Last().GetProperty("to").GetProperty("iata").GetString());   // home is where "from" says
+            Assert.True(string.CompareOrdinal(x.GetProperty("legs")[0].GetProperty("departure").GetString(), "2027-01-10T20:45") > 0);
+        });
+        // days later: none on the days before the span
+        var later = await UntilReady(c, $"/api/match/flights?{SanSiro}&fromCity=WMI&radius=100&changes=no&backOnly=true&after=5&afterFrom=2");
+        Assert.All(later.GetProperty("back").EnumerateArray(), x => Assert.InRange(DateOnly.Parse(x.GetProperty("legs")[0].GetProperty("departure").GetString()![..10]), new DateOnly(2027, 1, 12), new DateOnly(2027, 1, 15)));
+    }
+
+    [Fact]
     public async Task Leaving_home_on_match_day_drops_earlier_flights_and_trips()
     {
         using var f = new ApiFactory();

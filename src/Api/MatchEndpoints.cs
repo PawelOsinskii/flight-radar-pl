@@ -20,7 +20,7 @@ public record PartnerLinks(string? Booking);
 public record MatchResult(DateTime KickoffLocal, DateTime KickoffUtc, IReadOnlyList<AirportDto> Home, IReadOnlyList<AirportDto> ReturnTo, bool SameCity,
     IReadOnlyList<NearDto> Near,
     IReadOnlyList<JourneyDto> There, IReadOnlyList<JourneyDto> Back, IReadOnlyList<MatchTripDto> Trips, IReadOnlyList<StraightDto> Straights, bool OneWay, bool Changes, int Pending,
-    IReadOnlyList<string> Notes);
+    IReadOnlyList<string> Notes, bool BackOnly = false);
 
 public record StraightDto(JourneyDto Out, JourneyDto? Back, bool BackStraight, decimal TotalPln, StayDto? Stay);
 
@@ -56,7 +56,7 @@ public static partial class Endpoints
 
         api.MapGet("/flights", async (double? lat, double? lon, string? country, string? kickoff, string? from, string? fromCity, bool? fromOnly, double? fromKm,
             string? to, string? toCity, bool? toOnly, double? toKm, double? radius,
-            string? changes, int? before, int? after, bool? oneWay, int? travellers, PartnerLinks partners, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp, FetchQueue queue, PriceLog log, Rates rates,
+            string? changes, int? before, int? after, int? afterFrom, bool? oneWay, bool? backOnly, int? travellers, PartnerLinks partners, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp, FetchQueue queue, PriceLog log, Rates rates,
             Notes notes, TimeProvider clock) =>
         {
             if (lat is null || lon is null || string.IsNullOrWhiteSpace(country)) return Error(Lang.T("Pick the stadium.", "Wybierz stadion."));
@@ -84,7 +84,9 @@ public static partial class Endpoints
             var (home, homeError) = Side(from, fromCity, fromOnly, fromKm);
             if (home is null) return homeError!;
             var one = oneWay == true;
-            var sameCity = one || (string.IsNullOrEmpty(to) && string.IsNullOrEmpty(toCity));
+            // only the way home: from the stadium to the places picked as "from" (a match reached some other way)
+            var homeward = !one && backOnly == true;
+            var sameCity = one || homeward || (string.IsNullOrEmpty(to) && string.IsNullOrEmpty(toCity));
             var (ret, retError) = one ? ([], null) : sameCity ? (home, null) : Side(to, toCity, toOnly, toKm);
             if (ret is null) return retError!;
             var homeSet = home.Select(a => a.Iata).ToHashSet();
@@ -93,7 +95,9 @@ public static partial class Endpoints
             var endSet = ends.Select(a => a.Iata).ToHashSet();
             var near = MatchTravel.NearStadium(book, m.Lat, m.Lon, r, anyLarge: tp.Enabled).Where(x => !endSet.Contains(x.Airport.Iata)).ToList();
             var nearMap = near.ToDictionary(x => x.Airport.Iata);
-            var days = MatchTravel.Days(m).Where(d => d >= today).ToList();
+            var stay = Math.Clamp(after ?? MatchTravel.DaysAfter, 0, MatchTravel.MostDaysAfter);
+            var stayFrom = Math.Clamp(afterFrom ?? 0, 0, stay);
+            var days = MatchTravel.Days(m, one ? 0 : stay).Where(d => !homeward || d >= day).Where(d => d >= today).ToList();
             var months = days.Select(d => new DateOnly(d.Year, d.Month, 1)).Distinct().ToList();
 
             var pending = 0;
@@ -120,7 +124,7 @@ public static partial class Endpoints
             foreach (var h in ends)
                 foreach (var link in (await FrRoutes(h.Iata)).Where(x => nearMap.ContainsKey(x.To)))
                 {
-                    if (homeSet.Contains(h.Iata)) fares.AddRange(await Route("FR", h.Iata, link.To));
+                    if (homeSet.Contains(h.Iata) && !homeward) fares.AddRange(await Route("FR", h.Iata, link.To));
                     if (retSet.Contains(h.Iata)) fares.AddRange(await Route("FR", link.To, h.Iata));
                 }
             foreach (var w in wizzRoutes.Where(x => endSet.Contains(x.From) && nearMap.ContainsKey(x.To)))
@@ -149,7 +153,7 @@ public static partial class Endpoints
                 foreach (var g in ends.GroupBy(a => Metro.Key(a.Iata)))
                     foreach (var nk in (await TpLinks(g.First().Iata)).Select(x => Metro.Key(x.To)).Where(nearKeys.Contains).Distinct())
                     {
-                        fares.AddRange(WithoutLiveDuplicates((await TpRoute(g.Key, nk)).Where(f => homeSet.Contains(f.From) && nearMap.ContainsKey(f.To)), fares));
+                        if (!homeward) fares.AddRange(WithoutLiveDuplicates((await TpRoute(g.Key, nk)).Where(f => homeSet.Contains(f.From) && nearMap.ContainsKey(f.To)), fares));
                         if (!one) fares.AddRange(WithoutLiveDuplicates((await TpRoute(nk, g.Key)).Where(f => nearMap.ContainsKey(f.From) && retSet.Contains(f.To)), fares));
                     }
             fares = fares.Where(f => f.Day >= today).DistinctBy(f => (f.Airline, f.From, f.To, f.Departure)).ToList();
@@ -157,12 +161,11 @@ public static partial class Endpoints
             var r8 = await rates.Get();
             decimal? Pln(Fare f) => Money.Pln(f.Price, f.Currency, r8);
             var leave = before ?? MatchTravel.DaysBefore;
-            var there = MatchTravel.There(m, fares, homeSet, nearMap, book, Pln, daysBefore: leave);
-            var stay = after ?? MatchTravel.DaysAfter;
-            var back = MatchTravel.Back(m, fares, retSet, nearMap, book, Pln, daysAfter: stay);
+            var there = homeward ? [] : MatchTravel.There(m, fares, homeSet, nearMap, book, Pln, daysBefore: leave);
+            var back = MatchTravel.Back(m, fares, retSet, nearMap, book, Pln, daysAfter: stay, daysFrom: stayFrom);
 
             // one change on separate tickets (Ryanair / Wizz Air): asked for, or nothing direct when everything has arrived
-            var withChanges = changes == "yes" || (changes != "no" && pending == 0 && (there.Count == 0 || (!one && back.Count == 0)));
+            var withChanges = changes == "yes" || (changes != "no" && pending == 0 && ((!homeward && there.Count == 0) || (!one && back.Count == 0)));
             if (withChanges && near.Count > 0)
             {
                 var fromHome = new List<RouteLink>();
@@ -186,13 +189,13 @@ public static partial class Endpoints
                     foreach (var l in fromHome.Where(x => x.To == hub && (Airlines.IsRyanair(x.Airline) || Airlines.IsWizz(x.Airline))).DistinctBy(x => (x.Airline, x.From)))
                     {
                         var a = Airlines.IsWizz(l.Airline) ? "W6" : "FR";
-                        firsts.AddRange(await Route(a, l.From, hub));
+                        if (!homeward || a == "W6") firsts.AddRange(await Route(a, l.From, hub));   // Wizz Air months come both ways at once
                         if (a == "FR") firsts.AddRange(await Route(a, hub, l.From));
                     }
                     foreach (var l in toNear.Where(x => x.From == hub && (Airlines.IsRyanair(x.Airline) || Airlines.IsWizz(x.Airline))).DistinctBy(x => (x.Airline, x.To)))
                     {
                         var a = Airlines.IsWizz(l.Airline) ? "W6" : "FR";
-                        seconds.AddRange(await Route(a, hub, l.To));
+                        if (!homeward || a == "W6") seconds.AddRange(await Route(a, hub, l.To));
                         if (a == "FR") seconds.AddRange(await Route(a, l.To, hub));
                     }
                 }
@@ -203,21 +206,21 @@ public static partial class Endpoints
                 {
                     foreach (var hk in fromHome.Where(x => x.To == hub && !Airlines.IsRyanair(x.Airline)).Select(x => Metro.Key(x.From)).Distinct())
                     {
-                        firsts.AddRange((await TpRoute(hk, hub)).Where(f => Metro.Key(f.To) == Metro.Key(hub) && homeSet.Contains(f.From)));
+                        if (!homeward) firsts.AddRange((await TpRoute(hk, hub)).Where(f => Metro.Key(f.To) == Metro.Key(hub) && homeSet.Contains(f.From)));
                         if (!one) firsts.AddRange((await TpRoute(hub, hk)).Where(f => Metro.Key(f.From) == Metro.Key(hub) && retSet.Contains(f.To)));
                     }
                     foreach (var nk in toNear.Where(x => x.From == hub && !Airlines.IsRyanair(x.Airline)).Select(x => Metro.Key(x.To)).Distinct())
                     {
-                        seconds.AddRange((await TpRoute(hub, nk)).Where(f => Metro.Key(f.From) == Metro.Key(hub) && nearMap.ContainsKey(f.To)));
+                        if (!homeward) seconds.AddRange((await TpRoute(hub, nk)).Where(f => Metro.Key(f.From) == Metro.Key(hub) && nearMap.ContainsKey(f.To)));
                         if (!one) seconds.AddRange((await TpRoute(nk, hub)).Where(f => Metro.Key(f.To) == Metro.Key(hub) && nearMap.ContainsKey(f.From)));
                     }
                 }
                 firsts = firsts.Where(f => f.Day >= today).DistinctBy(f => (f.Airline, f.From, f.To, f.Departure)).ToList();
                 seconds = seconds.Where(f => f.Day >= today).DistinctBy(f => (f.Airline, f.From, f.To, f.Departure)).ToList();
-                there = MatchTravel.There(m, fares, homeSet, nearMap, book, Pln,
+                if (!homeward) there = MatchTravel.There(m, fares, homeSet, nearMap, book, Pln,
                     firsts.Where(f => homeSet.Contains(f.From)), seconds.Where(f => nearMap.ContainsKey(f.To)), leave);
                 back = MatchTravel.Back(m, fares, retSet, nearMap, book, Pln,
-                    seconds.Where(f => nearMap.ContainsKey(f.From)), firsts.Where(f => retSet.Contains(f.To)), stay);
+                    seconds.Where(f => nearMap.ContainsKey(f.From)), firsts.Where(f => retSet.Contains(f.To)), stay, stayFrom);
                 if (hubs.Count == 0) notes.Add(Lang.T("No connection with one change either – try a bigger radius or another home airport.", "Nie ma też połączeń z jedną przesiadką – zwiększ promień albo wybierz inne lotnisko wylotu."));
             }
             if (near.Count == 0) notes.Add(Lang.T($"No airport with airline flights within {r:0} km of the stadium – try a bigger radius.", $"W promieniu {r:0} km od stadionu nie ma lotniska z lotami – zwiększ promień."));
@@ -242,7 +245,7 @@ public static partial class Endpoints
                     straight.Back is null ? null : StayOf(straight.Out, straight.Back));
             return Results.Ok(new MatchResult(local, m.KickoffUtc, home.Select(Dto).ToList(), ret.Select(Dto).ToList(), sameCity, nearDtos,
                 MatchTravel.PerCity(there, j => j.First.From).Select(J).ToList(), MatchTravel.PerCity(back, j => j.Last.To).Select(J).ToList(),
-                trips.Take(60).Select(t => new MatchTripDto(J(t.Out), J(t.Back), t.TotalPln, StayOf(t.Out, t.Back))).ToList(), straights.Select(SDto).ToList(), one, withChanges, pending, notes.All));
+                trips.Take(60).Select(t => new MatchTripDto(J(t.Out), J(t.Back), t.TotalPln, StayOf(t.Out, t.Back))).ToList(), straights.Select(SDto).ToList(), one, withChanges, pending, notes.All, homeward));
         });
 
         api.MapGet("/transit", async (string? airport, double? lat, double? lon, string? kickoff, string? country, AirportBook book, TransitPlanner transit) =>

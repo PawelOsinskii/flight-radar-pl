@@ -68,6 +68,9 @@ public static class MatchTravel
     /// <summary>Days before and after the match that are searched.</summary>
     public const int DaysBefore = 2, DaysAfter = 2;
 
+    /// <summary>The longest stay after the match that can be asked for ("5 to 7 days after").</summary>
+    public const int MostDaysAfter = 7;
+
     /// <summary>How long the match lasts with the time to get out of the stadium.</summary>
     public static readonly TimeSpan MatchLength = TimeSpan.FromHours(2);
 
@@ -121,11 +124,11 @@ public static class MatchTravel
     /// <summary>Earliest take-off (UTC) after the match from an airport this far from the stadium.</summary>
     public static DateTime LeaveFrom(MatchPlace m, double km) => m.KickoffUtc + MatchLength + Margin(km);
 
-    /// <summary>Days with flights that can matter: from 2 days before the match to 2 days after.</summary>
-    public static IEnumerable<DateOnly> Days(MatchPlace m)
+    /// <summary>Days with flights that can matter: from 2 days before the match to 2 days after, or to the last day asked for.</summary>
+    public static IEnumerable<DateOnly> Days(MatchPlace m, int daysAfter = DaysAfter)
     {
         var d = DateOnly.FromDateTime(Zones.ToLocal(m.KickoffUtc, m.Country));
-        for (var i = -DaysBefore; i <= DaysAfter; i++) yield return d.AddDays(i);
+        for (var i = -DaysBefore; i <= Math.Clamp(daysAfter, DaysAfter, MostDaysAfter); i++) yield return d.AddDays(i);
     }
 
     /// <summary>
@@ -163,13 +166,15 @@ public static class MatchTravel
 
     /// <summary>
     /// Ways back home after the match: direct flights and connections (near → hub → home), cheapest first.
-    /// daysAfter: the last day to fly back, counted from the match day (0 = the same night).
+    /// daysAfter: the last day to fly back, counted from the match day (0 = the same night); daysFrom: the first one (2 – not before the second day after).
     /// </summary>
     public static List<Journey> Back(MatchPlace m, IEnumerable<Fare> fares, ISet<string> home, IReadOnlyDictionary<string, (Airport Airport, double Km)> near,
-        AirportBook book, Func<Fare, decimal?> pln, IEnumerable<Fare>? firsts = null, IEnumerable<Fare>? seconds = null, int daysAfter = DaysAfter)
+        AirportBook book, Func<Fare, decimal?> pln, IEnumerable<Fare>? firsts = null, IEnumerable<Fare>? seconds = null, int daysAfter = DaysAfter, int daysFrom = 0)
     {
-        var hi = Zones.ToLocal(m.KickoffUtc, m.Country).Date.AddDays(Math.Clamp(daysAfter, 0, DaysAfter) + 1);
-        bool After(Fare f) => near.TryGetValue(f.From, out var n) && Utc(f.Departure, f.From, book) >= LeaveFrom(m, n.Km) && f.Departure < hi;
+        var matchDay = Zones.ToLocal(m.KickoffUtc, m.Country).Date;
+        daysAfter = Math.Clamp(daysAfter, 0, MostDaysAfter);
+        var (lo, hi) = (matchDay.AddDays(Math.Clamp(daysFrom, 0, daysAfter)), matchDay.AddDays(daysAfter + 1));
+        bool After(Fare f) => near.TryGetValue(f.From, out var n) && Utc(f.Departure, f.From, book) >= LeaveFrom(m, n.Km) && f.Departure >= lo && f.Departure < hi;
         // a connection must reach home by the chosen day as well, not only leave by it
         var list = new List<Journey>();
         foreach (var f in fares.Where(f => home.Contains(f.To) && After(f)))

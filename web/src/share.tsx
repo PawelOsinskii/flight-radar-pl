@@ -12,7 +12,7 @@ import { t } from './i18n'
 export type Venue = { lat: number; lon: number; country: string; name: string }
 export type MatchShare = {
   mode: 'team' | 'place'; team?: string; teamCc?: string; place?: Airport; venue: Venue; date: string; kick: string
-  out: Side; back: Side; oneWay: boolean; travellers: number; radius: number; before: number; after: number; changes: boolean
+  out: Side; back: Side; oneWay: boolean; backOnly?: boolean; travellers: number; radius: number; before: number; after: string; changes: boolean
 }
 export type Shared =
   | { tab: 'routes'; month: string }
@@ -21,6 +21,8 @@ export type Shared =
   | { tab: 'route'; to: Airport; month: string }
   | { tab: 'match'; match: MatchShare }
 
+/** When to come back: up to 0, 1 or 2 days after the match, or in a span of days. */
+export const AFTER = ['0', '1', '2', '2-5', '5-7']
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 const MONTH = /^\d{4}-\d{2}$/
 const IATA = /^[A-Z]{3}$/
@@ -42,7 +44,7 @@ export function shareUrl(origin: Origin, s: Shared, base = `${location.origin}${
       set('mode', m.mode); set('team', m.team); set('cc', m.teamCc); set('place', m.place?.iata)
       set('lat', m.venue.lat.toFixed(4)); set('lon', m.venue.lon.toFixed(4)); set('vc', m.venue.country); set('vn', m.venue.name)
       set('date', m.date); set('kick', m.kick); set('out', sideCode(m.out))
-      if (m.oneWay) set('oneway', true); else set('back', sideCode(m.back))
+      if (m.oneWay) set('oneway', true); else if (m.backOnly) set('backonly', true); else set('back', sideCode(m.back))
       set('n', m.travellers); set('r', m.radius); set('b', m.before); set('a', m.after); set('ch', m.changes)
       break
     }
@@ -95,8 +97,8 @@ export async function readShared(hash: string, find: Lookup = lookup): Promise<{
           mode: place ? 'place' : 'team', team: g('team') ?? undefined, teamCc: g('cc') ?? undefined, place,
           venue: { lat, lon, country: g('vc') ?? '', name: g('vn') ?? '' }, date: date('date'), kick,
           out: await side(g('out'), { kind: 'country', cc: 'PL' }, find), back: await side(g('back'), { kind: 'same' }, find),
-          oneWay: g('oneway') === '1', travellers: Math.max(1, Math.min(9, num('n', 1))), radius: num('r', 250),
-          before: num('b', 2), after: num('a', 1), changes: g('ch') === '1',
+          oneWay: g('oneway') === '1', backOnly: g('backonly') === '1', travellers: Math.max(1, Math.min(9, num('n', 1))), radius: num('r', 250),
+          before: num('b', 2), after: AFTER.includes(g('a') ?? '') ? g('a')! : '1', changes: g('ch') === '1',
         }
         return { from, shared: { tab, match } }
       }
