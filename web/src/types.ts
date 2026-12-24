@@ -41,12 +41,12 @@ export type StayInfo = { checkIn: string; checkOut: string; nights: number; city
 export type MatchTrip = { out: Journey; back: Journey; totalPln: number; stay: StayInfo | null }
 export type StraightTrip = { out: Journey; back: Journey | null; backStraight: boolean; totalPln: number; stay: StayInfo | null }
 export type MatchResult = {
-  kickoffLocal: string; kickoffUtc: string; home: Airport[]; returnTo: Airport[]; sameCity: boolean; near: NearAirport[]; there: Journey[]; back: Journey[]; trips: MatchTrip[]; straights: StraightTrip[]; oneWay: boolean
+  kickoffLocal: string; kickoffUtc: string; home: Airport[]; returnTo: Airport[]; sameCity: boolean; near: NearAirport[]; there: Journey[]; back: Journey[]; trips: MatchTrip[]; straights: StraightTrip[]; backOnly: boolean; oneWay: boolean
   changes: boolean; pending: number; notes: string[]
 }
 export type TransitInfo = { minutes: number; changes: number; lines: string[]; departLocal: string; arriveLocal: string; typical: boolean }
 /** Where the match is and when: the stadium (a club's ground or any city) and the local kickoff "yyyy-mm-ddThh:mm". */
-export type MatchQuery = { lat: number; lon: number; country: string; kickoff: string; out: import('./Places').Side; back: import('./Places').Side; radius: number; changes: boolean; before: number; after: number; oneWay: boolean; travellers: number }
+export type MatchQuery = { lat: number; lon: number; country: string; kickoff: string; out: import('./Places').Side; back: import('./Places').Side; radius: number; changes: boolean; before: number; after: string; oneWay: boolean; backOnly: boolean; travellers: number }
 
 /** Cheapest to a country – changes allowed (Aviasales searches). */
 export type FarCountry = { code: string; fromPln: number; cities: number }

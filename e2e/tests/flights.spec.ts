@@ -692,3 +692,28 @@ test('support: the coffee link in both languages, on the site and on the club pa
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
+
+test('fly to a match: only the way back, 2 to 5 days after, kept in a shared link', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('tab', { name: /Fly to a match/ }).click()
+  await page.getByLabel('Team country').selectOption({ label: 'Italy' })
+  await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
+  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Internazionale – Juventus/ }).click()
+  await page.getByLabel('Trip', { exact: true }).selectOption('back')
+  await page.getByLabel('Coming back').selectOption('2')
+  await expect(page.getByLabel('Leaving home')).toHaveCount(0)
+  await expect(page.getByText(/flying back to/)).toBeVisible()
+  await expect(page.getByRole('region', { name: /Getting back/ })).toContainText('→ Warsaw (WMI)')
+  await expect(page.getByRole('region', { name: /Getting there/ })).toHaveCount(0)
+  await expect(page.locator('.found')).toContainText(/flights? back/)
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/only-back.png`, fullPage: true })
+  const asked = page.waitForRequest(r => r.url().includes('/api/match/flights') && r.url().includes('after=5&afterFrom=2') && r.url().includes('backOnly=true'))
+  await page.getByLabel('Coming back').selectOption('2-5')
+  await asked
+  await page.reload()   // kept for the next visit
+  await page.getByRole('tab', { name: /Fly to a match/ }).click()
+  await expect(page.getByLabel('Coming back')).toHaveValue('2-5')
+  await expect(page.getByLabel('Trip', { exact: true })).toHaveValue('back')
+  await page.getByLabel('Trip', { exact: true }).selectOption('return')
+  await page.getByLabel('Coming back').selectOption('1')
+})

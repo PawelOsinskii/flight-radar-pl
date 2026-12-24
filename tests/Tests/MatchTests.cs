@@ -86,6 +86,20 @@ public class MatchTests
     }
 
     [Fact]
+    public void Staying_longer_finds_flights_from_one_day_to_another()
+    {
+        var near = Near(SanSiro, 100);
+        var fares = new[] { 0, 1, 2, 3, 5, 6, 7, 8 }.Select(d => F("BGY", "WMI", $"2027-01-{10 + d}T23:55", $"2027-01-{11 + d}T01:55", 100 + d)).ToArray();
+        var home = new HashSet<string> { "WMI" };
+        decimal[] Found(int to, int from) => MatchTravel.Back(SanSiro, fares, home, near, Book, Pln, daysAfter: to, daysFrom: from).Select(j => j.Pln - 100).Order().ToArray();
+        Assert.Equal([2m, 3m, 5m], Found(5, 2));
+        Assert.Equal([5m, 6m, 7m], Found(7, 5));
+        Assert.Equal([5m, 6m, 7m], Found(30, 5));   // a week is the most
+        Assert.Equal(new DateOnly(2027, 1, 17), MatchTravel.Days(SanSiro, 7).Last());
+        Assert.Equal(new DateOnly(2027, 1, 12), MatchTravel.Days(SanSiro).Last());
+    }
+
+    [Fact]
     public void Leaving_on_match_day_keeps_only_flights_of_that_day()
     {
         var near = Near(SanSiro, 100);
