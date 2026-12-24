@@ -264,7 +264,7 @@ public static class Pages
               <body>
                 <header><a class="brand" href="{{ClubPages.HomePath(pl)}}"><img src="/logo.svg" alt="" width="40" height="40" />{{(pl ? "Doleć na mecz" : "Fly to Match")}}</a><a href="{{other}}" hreflang="{{(pl ? "en" : "pl")}}" lang="{{(pl ? "en" : "pl")}}">{{(pl ? "English" : "Polski")}}</a></header>
                 <main>{{body}}</main>
-                <footer><a href="{{ClubPages.HomePath(pl)}}">{{(pl ? "Szukaj lotów" : "Search flights")}}</a> · <a href="{{ClubPages.ListPath(pl)}}">{{(pl ? "Wszystkie kluby" : "All clubs")}}</a> · <a href="mailto:kontakt@dolecnamecz.pl">{{(pl ? "Kontakt" : "Contact")}}</a></footer>
+                <footer><p><a class="coffee" href="https://buycoffee.to/flytomatch" target="_blank" rel="noopener">☕ {{(pl ? "Postaw mi kawę" : "Buy me a coffee")}}</a></p><a href="{{ClubPages.HomePath(pl)}}">{{(pl ? "Szukaj lotów" : "Search flights")}}</a> · <a href="{{ClubPages.ListPath(pl)}}">{{(pl ? "Wszystkie kluby" : "All clubs")}}</a> · <a href="mailto:kontakt@dolecnamecz.pl">{{(pl ? "Kontakt" : "Contact")}}</a></footer>
                 <script>{{Count.Replace("LANG", pl ? "pl" : "en")}}</script>
               </body>
             </html>
@@ -288,6 +288,7 @@ public static class Pages
         .list,.links{list-style:none;padding:0;margin:0;display:grid;gap:8px}.list li{display:flex;gap:12px;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px 14px}
         .list span{display:block;color:var(--muted);font-size:.92rem}.list a{white-space:nowrap;font-weight:600}.links{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
         .airports{display:grid;gap:10px}.airports section{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px 16px}.airports p{margin:.3em 0}.airports ul{margin:.2em 0;padding-left:1.2em}
+        .coffee{display:inline-block;padding:.55rem 1rem;border-radius:6px;background:#ffdd57;color:#2b2100;font-weight:700;text-decoration:none}
         footer{margin-top:2.5em;border-top:1px solid var(--line);color:var(--muted);font-size:.92rem}@media (max-width:560px){.list li{flex-direction:column;align-items:flex-start;gap:6px}}
         """;
 }

@@ -160,6 +160,10 @@ export default function App() {
         )}
       </main>
       <footer>
+        <p className="support">
+          {t('This site is free. If it helped you get to a match, you can support it:', 'Strona jest darmowa. Jeśli pomogła Ci dolecieć na mecz, możesz ją wesprzeć:')}{' '}
+          <a className="coffee" href="https://buycoffee.to/flytomatch" target="_blank" rel="noopener">☕ {t('Buy me a coffee', 'Postaw mi kawę')}</a>
+        </p>
         {t("Live prices from Ryanair and Wizz Air, other airlines from recent Aviasales searches (Travelpayouts) – you always book on the airline's site. Price ratings come from the history of prices seen here.", 'Ceny na żywo z Ryanaira i Wizz Aira, inne linie z ostatnich wyszukiwań na Aviasales (Travelpayouts) – zawsze rezerwujesz na stronie linii. Oceny cen pochodzą z historii cen widzianych tutaj.')}
         {' · '}<a href={t('/en/matches', '/pl/mecze')}>{t('How to fly to a match: clubs', 'Jak dolecieć na mecz: kluby')}</a>
         {' · '}<a href={'mailto:' + ['kontakt', 'dolecnamecz.pl'].join('@')}>{t('Contact', 'Kontakt')}</a>
