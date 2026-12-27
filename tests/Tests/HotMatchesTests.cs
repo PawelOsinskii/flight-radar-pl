@@ -6,7 +6,7 @@ namespace Tests;
 /// <summary>The three matches shown before a club is picked.</summary>
 public class HotMatchesTests
 {
-    static readonly DateTime Now = new(2026, 12, 27, 12, 0, 0);
+    static readonly DateTime Now = new(2026, 12, 27, 18, 0, 0);
     static Team Club(string id, string country) => new(id, id, country, "L", null, null, 50, 10);
     static readonly Team Inter = Club("Q631", "IT"), Juve = Club("Q1422", "IT"), Milan = Club("Q1543", "IT"), Roma = Club("Q2739", "IT"), Real = Club("Q8682", "ES"), Barca = Club("Q7156", "ES"),
         Liverpool = Club("Q1130849", "GB-ENG"), United = Club("Q18656", "GB-ENG"), Celtic = Club("Q19593", "GB-SCT"), Rangers = Club("Q19597", "GB-SCT"), Bayern = Club("Q15789", "DE"), Dortmund = Club("Q41420", "DE"),
@@ -24,6 +24,14 @@ public class HotMatchesTests
     {
         Assert.Equal(["Q631-Q1422"], Pick("DE", F(Bayern, Dortmund, 7), F(Inter, Juve, 8)));
         Assert.Equal(["Q631-Q1422"], Pick("gb", F(Liverpool, United, 7), F(Celtic, Rangers, 7), F(Inter, Juve, 8)));
+    }
+
+    [Fact]
+    public void A_match_already_played_and_one_too_early_in_the_day_are_left_out()
+    {
+        Assert.Empty(Pick("PL", F(Inter, Juve, -1), F(Real, Barca, 0)));
+        // noon in Glasgow: no flight on match day would make it
+        Assert.Empty(Pick("PL", F(Celtic, Rangers, 7) with { KickoffUtc = new(2027, 1, 3, 12, 0, 0) }));
     }
 
     [Fact]

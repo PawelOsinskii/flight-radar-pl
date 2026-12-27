@@ -126,6 +126,8 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
 
   const pickHot = (f: Fixture) => {
     const h = f.homeTeam!
+    // a two-day trip: there on match day, home the day after
+    setBefore('0'); setAfter('1'); setTrip('return'); setBack({ kind: 'same' })
     if (team?.id === h.id) { pick(fixtures?.find(x => x.kickoffUtc === f.kickoffUtc) ?? f); return }
     wanted.current = f.kickoffUtc
     setTeamCc(h.country); setTeamId(h.id); setSharedVenue(null)
@@ -240,7 +242,8 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
 
       {mode === 'team' && !date && hot.length > 0 && (
         <section className="hot" aria-label={tr('Hot matches', 'Gorące mecze')}>
-          <h3>🔥 {tr('Hot matches – you could fly here', 'Gorące mecze – tu możesz polecieć')}</h3>
+          <h3>🔥 {tr('Hot hits in 2 days', 'Gorące hity w 2 dni')}</h3>
+          <p className="small muted">{tr('Fly out on match day, home the day after – from', 'Wylot w dniu meczu, powrót dzień po – wylot:')} {sideText(out)}</p>
           <ul>
             {hot.map(f => (
               <li key={f.kickoffUtc + f.home}>
@@ -303,6 +306,9 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
             {tr('Kickoff', 'Początek')} <b>{longDay(data.kickoffLocal)} {data.kickoffLocal.slice(0, 4)}, {hm(data.kickoffLocal)}</b> {tr('local time', 'czasu lokalnego')} · {venue.name} · {backOnly ? tr('flying back to', 'powrót do:') : tr('flying from', 'wylot:')} {fromLabel}
           </p>
           {data.pending > 0 && <Checking left={data.pending} />}
+          {data.pending === 0 && !data.backOnly && data.there.length === 0 && before < 2 && (
+            <p className="note">{before === 0 ? tr('No flight on match day gets there in time.', 'Żaden lot w dniu meczu nie zdąży.') : tr('No flight in time on these days.', 'Żaden lot w te dni nie zdąży.')} <button type="button" className="btn" onClick={() => setBefore(String(before + 1))}>{tr('Leave a day earlier', 'Wyleć dzień wcześniej')}</button></p>
+          )}
           {cities.length > 1 && (
             <div className="field land-filter" role="group" aria-label={data.backOnly ? tr('Coming back to', 'Powrót do miasta') : tr('Leaving from', 'Wylot z miasta')}>
               <span>{data.backOnly ? <><Landing size={16} /> {tr('Coming back to', 'Powrót do miasta')}</> : <><TakeOff size={16} /> {tr('Leaving from', 'Wylot z miasta')}</>}</span>

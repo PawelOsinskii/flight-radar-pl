@@ -6,6 +6,9 @@ public static class HotMatches
     /// <summary>Days ahead: time enough to buy a flight and a ticket; the later ones only when the near ones are too few.</summary>
     public const int From = 3, Near = 21, Far = 45;
 
+    /// <summary>They are two-day trips: there on match day, home the day after – so the kickoff has to leave time for a morning flight.</summary>
+    public static readonly TimeSpan Earliest = TimeSpan.FromHours(14);
+
     // Wikidata ids of the clubs known all over Europe: 3 – the best known, 2 – known well
     static readonly Dictionary<string, int> Fame = new()
     {
@@ -34,12 +37,13 @@ public static class HotMatches
     static string Land(string country) => country.Split('-')[0];
 
     /// <summary>
-    /// At most <paramref name="count"/> matches, by date. Only with a set kickoff; no club twice; each in another country while there
+    /// At most <paramref name="count"/> matches, by date. Only with a set kickoff in the afternoon or evening; no club twice; each in another country while there
     /// is a choice; none in the country the visitor flies from.
     /// </summary>
     public static List<Fixture> Pick(IEnumerable<Fixture> fixtures, DateTime nowUtc, string? flyFrom, int count = 3)
     {
         var good = fixtures.Where(f => f.KickoffKnown && f.KickoffUtc >= nowUtc.AddDays(From) && f.KickoffUtc <= nowUtc.AddDays(Far) && Heat(f) > 0
+                && Zones.ToLocal(f.KickoffUtc, Land(f.HomeTeam!.Country)).TimeOfDay >= Earliest
                 && !string.Equals(Land(f.HomeTeam!.Country), flyFrom, StringComparison.OrdinalIgnoreCase))
             .OrderBy(f => f.KickoffUtc > nowUtc.AddDays(Near)).ThenByDescending(Heat).ThenBy(f => f.KickoffUtc).ToList();
         var picked = new List<Fixture>();
