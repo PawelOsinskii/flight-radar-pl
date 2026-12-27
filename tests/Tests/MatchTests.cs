@@ -242,6 +242,30 @@ public class MatchTests
     }
 
     [Fact]
+    public void After_the_match_there_is_time_for_the_ride_and_an_hour_and_a_half_at_the_airport()
+    {
+        // Chelsea at 15:00: a flight from Stansted (54 km) at 19:25 is too early
+        var m = new MatchPlace(51.4817, -0.191, "GB", new DateTime(2027, 1, 9, 15, 0, 0, DateTimeKind.Utc));
+        Assert.Equal(new DateTime(2027, 1, 9, 19, 55, 0, DateTimeKind.Utc), MatchTravel.LeaveFrom(m, 54));
+        Assert.Equal(new DateTime(2027, 1, 9, 19, 2, 0, DateTimeKind.Utc), MatchTravel.LeaveFrom(m, 10));
+    }
+
+    [Fact]
+    public void For_a_little_more_the_same_and_nearer_airport_both_ways_is_the_best_option()
+    {
+        Airport mxp = A("MXP", "Milan", "IT", 45.63, 8.72), bgy = Book.Find("BGY")!;
+        var near = new List<(Airport, double)> { (mxp, 35), (bgy, 50) };
+        Journey J(Airport n, double km, Fare f) => new([f], n, km, f.Price);
+        var there = new[] { J(bgy, 50, F("KRK", "BGY", "2027-01-23T05:50", null, 60)), J(mxp, 35, F("KRK", "MXP", "2027-01-23T06:50", null, 61)) };
+        Journey Back(decimal pln) => J(mxp, 35, F("MXP", "KRK", "2027-01-24T09:55", null, pln));
+        var s = MatchTravel.Straight(there, [Back(72)], near)!;
+        Assert.Equal(("MXP", "MXP", 133m), (s.Out.Near.Iata, s.Back!.Near.Iata, s.TotalPln));
+        // 31 zł more is too much
+        there[1] = J(mxp, 35, F("KRK", "MXP", "2027-01-23T06:50", null, 91));
+        Assert.Equal("BGY", MatchTravel.Straight(there, [Back(72)], near)!.Out.Near.Iata);
+    }
+
+    [Fact]
     public void Airports_across_the_sea_are_not_near_the_stadium()
     {
         var book = new AirportBook([

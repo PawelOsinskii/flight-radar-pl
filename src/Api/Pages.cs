@@ -200,7 +200,7 @@ public static class Pages
             {
                 var local = Zones.ToLocal(m.KickoffUtc, team.Country);
                 var when = local.ToString(pl ? "dddd, d MMMM yyyy" : "dddd, d MMMM yyyy", pl ? Pl : En) + (m.KickoffKnown ? local.ToString(", HH:mm", CultureInfo.InvariantCulture) : pl ? ", godzina do ustalenia" : ", time to be confirmed");
-                sb.Append($"<li><div><b>{E(name)} – {E(m.Away)}</b><span>{E(when)} · {E(pl ? Cups.GetValueOrDefault(m.Competition, m.Competition) : m.Competition)}</span></div><a href=\"{E(AppLink(team, stadium, pl, m.KickoffKnown ? local : local.Date.AddHours(20), today))}\">{(pl ? "Loty na ten mecz" : "Flights to this match")}</a></li>");
+                sb.Append($"<li><div><b>{E(name)} – {E(m.AwayTeam is { } guest ? PlaceNames.Club(pl ? guest.NamePl ?? guest.Name : guest.Name) : m.Away)}</b><span>{E(when)} · {E(pl ? Cups.GetValueOrDefault(m.Competition, m.Competition) : m.Competition)}</span></div><a href=\"{E(AppLink(team, stadium, pl, m.KickoffKnown ? local : local.Date.AddHours(20), today))}\">{(pl ? "Loty na ten mecz" : "Flights to this match")}</a></li>");
             }
             sb.Append($"</ul><p class=\"small\">{(pl ? "Godziny są lokalne. Ligi często przesuwają terminy, dlatego przed zakupem biletu sprawdź datę na stronie klubu." : "Times are local. Leagues often move matches, so check the date on the club's site before you buy a ticket.")}</p>");
         }
@@ -219,7 +219,7 @@ public static class Pages
                 : $"<p class=\"small\">Land at least {Hours(a.Margin)} before kick-off. <a href=\"{E(MatchTravel.DirectionsLink(a.Airport, team.Lat, team.Lon))}\" rel=\"nofollow noopener\" target=\"_blank\">The way to the stadium on Google Maps</a></p></section>");
         }
         sb.Append("</div>");
-        sb.Append($"<p class=\"small\">{(pl ? "Trasy Ryanaira i Wizz Aira, aktualizowane codziennie. Nie każda lata każdego dnia. Zapas czasu liczymy tak: godzina na wyjście z lotniska i minuta na każdy kilometr do stadionu. LOT i inne linie sprawdzisz w wyszukiwarce." : "Ryanair and Wizz Air routes, updated daily. Not every route flies every day. The time to spare: an hour to leave the airport and a minute for every kilometre to the stadium. Other airlines are in the search.")}</p>");
+        sb.Append($"<p class=\"small\">{(pl ? "Trasy Ryanaira i Wizz Aira, aktualizowane codziennie. Nie każda lata każdego dnia. Zapas przed meczem liczymy tak: godzina na wyjście z lotniska i minuta na każdy kilometr do stadionu. LOT i inne linie sprawdzisz w wyszukiwarce." : "Ryanair and Wizz Air routes, updated daily. Not every route flies every day. The time to spare before the match: an hour to leave the airport and a minute for every kilometre to the stadium. Other airlines are in the search.")}</p>");
 
         sb.Append(pl
             ? $"<h2>Jak znaleźć tani lot na mecz?</h2><ol><li>Wybierz mecz powyżej. Wyszukiwarka sprawdzi loty w dniu meczu i dwa dni wcześniej.</li><li>Porównaj lotniska: lot na dalsze bywa dużo tańszy, a dojazd pokażemy od razu.</li><li>Dodaj powrót po meczu, także z innego miasta, i zobacz, ile wyjdzie z noclegiem.</li><li>Za drogo? Włącz obserwowanie ceny.</li></ol><p>Bilet lotniczy kupujesz zawsze na stronie linii. My niczego nie doliczamy.</p>"

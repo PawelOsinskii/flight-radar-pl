@@ -276,7 +276,7 @@ public static partial class Endpoints
             StayDto? StayOf(Journey o, Journey? b) =>
                 stadiumCity is null || Stay.For(o, b, m, stadiumCity) is not { } s ? null : Night(s);
             StayDto Night(StayPlan s) =>
-                new(s.CheckIn, s.CheckOut, s.Nights, Lang.Pl ? PlaceNames.Pl(book.All.FirstOrDefault(a => a.City == s.City && a.CityPl != null)?.CityPl ?? s.City) : s.City, s.ByTheAirport, s.EarlyFlight,
+                new(s.CheckIn, s.CheckOut, s.Nights, Lang.Pl ? (s.ByTheAirport ? book.All.FirstOrDefault(a => a.Name == s.City)?.NamePl : null) ?? PlaceNames.Pl(book.All.FirstOrDefault(a => a.City == s.City && a.CityPl != null)?.CityPl ?? s.City) : s.City, s.ByTheAirport, s.EarlyFlight,
                     Stay.Partner(Stay.BookingLink(s, people), partners.Booking), Stay.MapLink(s), s.Last is { } last ? Night(last) : null);
             StraightDto SDto(StraightTrip straight) =>
                 one ? new StraightDto(J(straight.Out), null, false, straight.Out.Pln, StayOf(straight.Out, null))
