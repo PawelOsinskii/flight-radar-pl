@@ -28,7 +28,7 @@ public record TransitDto(int Minutes, int Changes, IReadOnlyList<string> Lines, 
 
 public static partial class Endpoints
 {
-    static TeamDto Dto(Team t) => new(t.Id, t.Name, t.Country, t.League, t.Venue, t.City, t.Lat, t.Lon);
+    static TeamDto Dto(Team t) => new(t.Id, Lang.T(t.Name, t.NamePl ?? t.Name), t.Country, t.League, t.Venue, t.City, t.Lat, t.Lon);
 
     static FixtureDto Dto(Fixture f)
     {
@@ -45,7 +45,7 @@ public static partial class Endpoints
         var api = app.MapGroup("/api/match").RequireRateLimiting("api");
 
         api.MapGet("/teams", (TeamBook teams) =>
-            teams.All.OrderBy(t => t.Country).ThenBy(t => t.Name, StringComparer.Create(CultureInfo.InvariantCulture, true)).Select(Dto));
+            teams.All.OrderBy(t => t.Country).ThenBy(t => Lang.T(t.Name, t.NamePl ?? t.Name), StringComparer.Create(CultureInfo.InvariantCulture, true)).Select(Dto));
 
         api.MapGet("/fixtures", async (string? team, TeamBook teams, Football football, Notes notes) =>
         {

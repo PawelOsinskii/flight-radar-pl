@@ -28,7 +28,7 @@ for (const tab of ['Odkrywaj', 'Doleć na mecz', 'Jeden dzień', 'Wyjazd', 'Ceny
     await page.getByRole('tab', { name: new RegExp(tab) }).click()
     if (tab === 'Doleć na mecz') {
       await page.getByLabel('Kraj drużyny').selectOption({ label: 'Włochy' })
-      await page.getByLabel('Drużyna', { exact: true }).selectOption({ label: 'Inter Milan' })
+      await page.getByLabel('Drużyna', { exact: true }).selectOption({ label: 'Inter Mediolan' })
       await page.getByRole('region', { name: 'Terminarz' }).getByRole('button', { name: /Internazionale – Juventus/ }).click()
       await expect(page.getByRole('region', { name: 'Prosto do miasta' })).toBeVisible()
     }

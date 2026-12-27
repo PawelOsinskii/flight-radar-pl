@@ -9,7 +9,7 @@ namespace Domain;
 /// Aliases – how fixture lists write the club ("Internazionale", "Man Utd").
 /// </summary>
 public record Team(string Id, string Name, string Country, string League, string? Venue, string? City, double Lat, double Lon,
-    IReadOnlyList<string>? Aliases = null);
+    IReadOnlyList<string>? Aliases = null, string? NamePl = null);
 
 /// <summary>A match from a fixture list. Kickoff – UTC; KickoffKnown false when the time is not set yet (only the day).</summary>
 public record Fixture(string Competition, DateTime KickoffUtc, bool KickoffKnown, string Home, string Away, string Venue,

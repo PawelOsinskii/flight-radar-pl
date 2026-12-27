@@ -373,6 +373,22 @@ public class MatchTests
         return TeamBook.FromJson(File.ReadAllText(Path.Combine(dir!.FullName, "src", "Api", "Data", "teams.json")));
     });
 
+    /// <summary>tools/teams_corrections.json must be laid over the list again after every new download (python tools/teams_correct.py).</summary>
+    [Fact]
+    public void Clubs_that_no_longer_play_stay_out_and_moved_clubs_have_their_new_ground()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "tools", "teams_corrections.json"))) dir = dir.Parent;
+        using var fix = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(dir!.FullName, "tools", "teams_corrections.json")));
+        var teams = RealTeams.Value;
+        Assert.Empty(fix.RootElement.GetProperty("exclude").EnumerateObject().Where(x => teams.Find(x.Name) is not null).Select(x => x.Value.GetString()));
+        Assert.All(fix.RootElement.GetProperty("stadium").EnumerateObject(), x => Assert.Equal(x.Value[0].GetString(), teams.Find(x.Name)?.Venue));
+        Assert.Equal("Gtech Community Stadium", teams.Find("Q19571")!.Venue);
+        Assert.Equal("Inter Mediolan", teams.Find("Q631")!.NamePl);
+        Assert.True(teams.All.Count(t => t.Country == "LT") >= 10);
+        Assert.Empty(teams.All.GroupBy(t => (t.Country, t.Name)).Where(g => g.Count() > 1).Select(g => g.Key));   // nobody twice
+    }
+
     [Fact]
     public void Fixture_list_gives_kickoff_and_both_clubs_and_midnight_means_not_set()
     {
