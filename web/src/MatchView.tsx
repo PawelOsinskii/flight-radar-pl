@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AirportPicker } from './AirportPicker'
 import { api } from './api'
+import { HOME } from './home'
 import { Airline, CompareLinks, linkLabel, placeText } from './FareRow'
 import { country, day, isoDate, longDay, pln, time, today } from './format'
 import { Flag } from './Flag'
@@ -47,9 +48,9 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
   const [place, setPlaceState] = useState<Origin | null>(initial?.place ? { airport: initial.place, only: false } : null)
   const [date, setDate] = useState(initial?.date ?? '')
   const [kick, setKick] = useState(initial?.kick ?? '20:00')
-  const [outText, setOutText] = useStored<string>('match-from', 'PL')
+  const [outText, setOutText] = useStored<string>('match-from', HOME.cc)
   const [backText, setBackText] = useStored<string>('match-back', '{"kind":"same"}')
-  const out = parseSide(outText, { kind: 'country', cc: 'PL' })
+  const out = parseSide(outText, { kind: 'country', cc: HOME.cc })
   const back = parseSide(backText, { kind: 'same' })
   const setOut = (s: Side) => setOutText(JSON.stringify(s))
   const setBack = (s: Side) => setBackText(JSON.stringify(s))
@@ -224,7 +225,7 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
       )}
 
       <div className="search-row">
-        <PlacePicker label={backOnly ? tr('Fly back to', 'Powrót do') : tr('Fly out of', 'Wylot z')} value={out.kind === 'same' ? { kind: 'country', cc: 'PL' } : out} onChange={setOut}
+        <PlacePicker label={backOnly ? tr('Fly back to', 'Powrót do') : tr('Fly out of', 'Wylot z')} value={out.kind === 'same' ? { kind: 'country', cc: HOME.cc } : out} onChange={setOut}
           countries={homeCountries} home={origin.airport} />
         <label className="field"><span><Landing size={16} /> {tr('Trip', 'Podróż')}</span>
           <select value={tripText} onChange={e => setTrip(e.target.value)} aria-label={tr('Trip', 'Podróż')}>
@@ -460,13 +461,18 @@ function NearCard({ n, q }: { n: NearAirport; q: MatchQuery }) {
 /** One journey: airline, both airports and the full time of every flight (a flight number comes back every day, and two flights can leave one airport at the same minute). */
 const journeyKey = (j: Journey) => j.legs.map(l => `${l.airline}-${l.from.iata}-${l.to.iata}-${l.departure}`).join('|')
 
+/** A big match has 40 flights each way: the best ones first, the rest on demand. */
+const FIRST_ROWS = 8
+
 function JourneyList({ id, title, list, empty, watch }: { id: string; title: string; list: Journey[]; empty: string; watch: string }) {
+  const [all, setAll] = useState(false)
+  const some = list.length > FIRST_ROWS + 2 && !all   // a button for one or two more would be silly
   return (
     <section id={id} aria-label={title}>
       <h2 className="section-title">{title}</h2>
       {list.length === 0 ? <p className="muted">{empty}</p> : (
         <ul className="fare-lines journeys">
-          {list.map(j => (
+          {(some ? list.slice(0, FIRST_ROWS) : list).map(j => (
             <li key={journeyKey(j)} className="fare-line">
               <div><JourneyLegs j={j} /></div>
               <div className="fare-line-side"><b className="price">{pln(j.pln)}</b>{!j.direct && <small className="muted">{tr('2 tickets', '2 bilety')}</small>}<WatchStar fares={j.legs} title={watch} /></div>
@@ -474,6 +480,7 @@ function JourneyList({ id, title, list, empty, watch }: { id: string; title: str
           ))}
         </ul>
       )}
+      {some && <button type="button" className="btn more-rows" onClick={() => setAll(true)}>{tr(`Show all ${list.length} flights`, `Pokaż wszystkie loty (${list.length})`)} ↓</button>}
     </section>
   )
 }

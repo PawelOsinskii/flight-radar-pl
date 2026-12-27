@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AirportPicker, originText } from './AirportPicker'
 import { api } from './api'
+import { HOME } from './home'
 import { setToday } from './format'
 import { DayView } from './DayView'
 import { Back, Calendar, Chart, Globe, SoccerBall, Star, Suitcase } from './icons'
@@ -26,7 +27,7 @@ const TABS: { id: Tab; icon: React.ReactNode; title: string; text: string }[] = 
 ]
 
 const saved = (): { code: string; only: boolean } => {
-  try { return JSON.parse(localStorage.getItem('origin2') ?? '') } catch { return { code: localStorage.getItem('origin') ?? 'WAW', only: false } }
+  try { return JSON.parse(localStorage.getItem('origin2') ?? '') } catch { return { code: localStorage.getItem('origin') ?? HOME.airport, only: false } }
 }
 
 document.title = t('Fly to Match – cheap flights to a match, for a weekend, anywhere', 'Doleć na mecz – tanie loty na mecz, na weekend i dokąd chcesz')

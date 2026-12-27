@@ -736,7 +736,7 @@ test('fly to a match: two flights leaving one airport at the same minute stay tw
     const j = { ...data.there[0], legs: data.there[0].legs.map((l: object) => ({ ...l, flightNumber: null })) }
     const twin = { ...j, near: { ...j.near, iata: 'VRN', city: 'Verona' }, legs: j.legs.map((l: { to: object }) => ({ ...l, to: { ...l.to, iata: 'VRN', city: 'Verona' } })) }
     // each answer brings a cheaper flight, which goes before them
-    const cheaper = Array.from({ length: Math.min(asked, 4) - 1 }, (_, i) => ({ ...j, pln: j.pln - 1 - i, legs: j.legs.map((l: { departure: string }) => ({ ...l, departure: l.departure.replace(/T\d\d/, `T0${i + 1}`) })) }))
+    const cheaper = Array.from({ length: Math.min(asked, 4) * 3 - 3 }, (_, i) => ({ ...j, pln: j.pln - 1 - i, legs: j.legs.map((l: { departure: string }) => ({ ...l, departure: l.departure.replace(/T\d\d/, `T${String(i + 1).padStart(2, '0')}`) })) }))
     return route.fulfill({ response: res, json: { ...data, there: [...cheaper, j, twin], pending: Math.max(0, 4 - asked) } })
   })
   await page.goto('/')
@@ -747,5 +747,28 @@ test('fly to a match: two flights leaving one airport at the same minute stay tw
   await expect(page.getByRole('progressbar', { name: 'Timetables checked' })).toBeVisible()
   await expect(page.locator('.found')).not.toContainText('so far', { timeout: 30_000 })
   await expect(page.getByRole('progressbar', { name: 'Timetables checked' })).toHaveCount(0)
-  await expect(page.locator('#match-there li')).toHaveCount(5)   // three cheaper ones and the two
+  await expect(page.locator('#match-there li')).toHaveCount(8)   // the best eight, the rest on demand
+  await page.getByRole('button', { name: 'Show all 11 flights' }).click()
+  await expect(page.locator('#match-there li')).toHaveCount(11)   // nine cheaper ones and the two
 })
+
+for (const [timezoneId, locale, country, city] of [
+  ['Europe/Berlin', 'de-DE', 'Germany', 'Berlin'], ['Europe/Warsaw', 'en-GB', 'Poland', 'Warsaw'],
+  ['America/New_York', 'en-US', 'Poland', 'Warsaw'], ['UTC', 'it-IT', 'Italy', 'Rome'],   // nothing known – Poland; no time zone – the language
+]) {
+  test(`first visit from ${timezoneId} (${locale}): flights from ${country}, and a choice made is kept`, async ({ browser }) => {
+    const ctx = await browser.newContext({ timezoneId, locale })   // nothing remembered yet, no location asked
+    const page = await ctx.newPage()
+    await page.route(/tile\.openstreetmap\.org|flagcdn\.com/, r => r.abort())
+    await page.goto('/')
+    const from = page.getByLabel('Fly out of', { exact: true })
+    await expect(from.locator('option:checked')).toHaveText(country)
+    await page.getByRole('tab', { name: /Explore/ }).click()
+    await expect(page.getByRole('combobox', { name: 'Flying from' })).toHaveValue(new RegExp(city))
+    await page.getByRole('tab', { name: /Fly to a match/ }).click()
+    await from.selectOption({ label: 'Spain' })
+    await page.reload()
+    await expect(from.locator('option:checked')).toHaveText('Spain')
+    await ctx.close()
+  })
+}

@@ -72,13 +72,13 @@ export function TripView({ origin, onPrices, initial }: {
           <fieldset className="range">
             <legend><TakeOff size={16} /> {t('Outbound between', 'Wylot między')}</legend>
             <input type="date" value={w.outFrom} min={min} onChange={e => set('outFrom', e.target.value)} aria-label={t('Outbound from', 'Wylot od')} />
-            <span>and</span>
+            <span>{t('and', 'a')}</span>
             <input type="date" value={w.outTo} min={w.outFrom} onChange={e => set('outTo', e.target.value)} aria-label={t('Outbound to', 'Wylot do')} />
           </fieldset>
           <fieldset className="range">
             <legend><Landing size={16} /> {t('Return between', 'Powrót między')}</legend>
             <input type="date" value={w.backFrom} min={w.outFrom} onChange={e => set('backFrom', e.target.value)} aria-label={t('Return from', 'Powrót od')} />
-            <span>and</span>
+            <span>{t('and', 'a')}</span>
             <input type="date" value={w.backTo} min={w.backFrom} onChange={e => set('backTo', e.target.value)} aria-label={t('Return to', 'Powrót do')} />
           </fieldset>
           <label className="field"><span><Clock size={16} /> {t('Time there at least', 'Na miejscu co najmniej')}</span>
