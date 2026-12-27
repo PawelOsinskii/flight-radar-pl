@@ -74,6 +74,10 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
   const [retry, setRetry] = useState(0)
 
   const [teamsError, setTeamsError] = useState(false)
+  const [hot, setHot] = useState<Fixture[]>([])
+  useEffect(() => { api.hot(HOME.cc).then(setHot).catch(() => {}) }, [])
+  // a hot match just picked: its fixture is marked once the home club's list is there
+  const wanted = useRef<string | null>(null)
   // the club list; tried again a few times (e.g. the server was just restarting)
   useEffect(() => {
     let stop = false
@@ -100,6 +104,9 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
     api.fixtures(team.id).then(r => {
       if (stop) return
       setFixtures(r.fixtures)
+      const w = r.fixtures.find(f => f.kickoffUtc === wanted.current)
+      wanted.current = null
+      if (w) { pick(w); return }
       // a shared match: mark its fixture (same day, same stadium) in the list
       const v = sharedVenueRef.current
       if (v) setFixture(r.fixtures.find(f => f.kickoffLocal.slice(0, 10) === dateRef.current && f.homeTeam && Math.abs(f.homeTeam.lat - v.lat) < 0.01 && Math.abs(f.homeTeam.lon - v.lon) < 0.01) ?? null)
@@ -115,6 +122,13 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
     setFixture(f); setSharedVenue(null)
     setDate(f.kickoffLocal.slice(0, 10))
     setKick(f.kickoffKnown ? hm(f.kickoffLocal) : '20:00')
+  }
+
+  const pickHot = (f: Fixture) => {
+    const h = f.homeTeam!
+    if (team?.id === h.id) { pick(fixtures?.find(x => x.kickoffUtc === f.kickoffUtc) ?? f); return }
+    wanted.current = f.kickoffUtc
+    setTeamCc(h.country); setTeamId(h.id); setSharedVenue(null)
   }
 
   // the stadium: the home team's ground of the picked fixture, the picked club's ground, or any city
@@ -221,6 +235,25 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
           )}
           {fixture && !fixture.homeTeam && <p className="note">{tr(`We don't know where ${fixture.home} plays – switch to “Any city” and pick the city of the match.`, `Nie wiemy, gdzie gra ${fixture.home} – przełącz na „Dowolne miasto” i wybierz miasto meczu.`)}</p>}
           {fixture && !fixture.kickoffKnown && <p className="note">{tr("The kickoff time is not set yet – 20:00 is assumed, change it above when it's known.", 'Godzina meczu nie jest jeszcze ustalona – przyjmujemy 20:00, zmień ją powyżej, gdy będzie znana.')}</p>}
+        </section>
+      )}
+
+      {mode === 'team' && !date && hot.length > 0 && (
+        <section className="hot" aria-label={tr('Hot matches', 'Gorące mecze')}>
+          <h3>🔥 {tr('Hot matches – you could fly here', 'Gorące mecze – tu możesz polecieć')}</h3>
+          <ul>
+            {hot.map(f => (
+              <li key={f.kickoffUtc + f.home}>
+                <button type="button" className="hot-match" onClick={() => pickHot(f)}>
+                  <small><Flag code={flagCode(f.homeTeam!.country)} /> {f.competition}</small>
+                  <b>{f.homeTeam!.name} – {f.awayTeam?.name ?? f.away}</b>
+                  <span>{day(f.kickoffLocal)}, {hm(f.kickoffLocal)}</span>
+                  <span className="muted">{f.homeTeam!.venue ?? f.venue}{f.homeTeam!.city ? `, ${f.homeTeam!.city}` : ''}</span>
+                  <em>{tr('See flights', 'Zobacz loty')} →</em>
+                </button>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

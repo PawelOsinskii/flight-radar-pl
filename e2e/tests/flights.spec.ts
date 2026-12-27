@@ -772,3 +772,14 @@ for (const [timezoneId, locale, country, city] of [
     await ctx.close()
   })
 }
+
+test('fly to a match: hot matches before a club is picked, one tap leads to its flights', async ({ page }) => {
+  await page.goto('/')
+  const hot = page.getByRole('region', { name: 'Hot matches' })
+  await expect(hot.getByRole('heading')).toContainText('you could fly here')
+  expect(await hot.getByRole('button').count()).toBeLessThanOrEqual(3)
+  await hot.getByRole('button', { name: /Inter Milan – Juventus/ }).click()
+  await expect(page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { pressed: true })).toContainText('Juventus')
+  await expect(page.locator('.summary')).toContainText('20:45')
+  await expect(hot).toHaveCount(0)
+})
