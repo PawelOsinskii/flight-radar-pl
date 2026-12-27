@@ -55,3 +55,5 @@ with open(dest, 'w', encoding='utf-8', newline='\n') as f:
 print(len(out), 'teams')
 missing = set(MANUAL) - {t['name'] for t in out}
 if missing: print('manual aliases for unknown clubs:', sorted(missing))
+
+import teams_correct   # clubs that no longer play, moved stadiums, Polish names (it works on the file just written)

@@ -81,7 +81,7 @@ public sealed class TransitPlanner(CacheStore cache, IWeb web, ILogger<TransitPl
         try
         {
             var hit = await cache.GetOrLoad($"transit:{from.Iata}:{lat:F3}:{lon:F3}:{at:yyyyMMddHH}", TimeSpan.FromHours(24), () => web.Get(url));
-            return (TransitJson.Best(hit.Body, at), typical);
+            return (TransitJson.Best(hit.Body, at, Geo.Km(from.Lat, from.Lon, lat, lon)), typical);
         }
         catch (Exception e)
         {

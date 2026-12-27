@@ -1,4 +1,4 @@
-import { test as base } from '@playwright/test'
+import { test as base, type Page } from '@playwright/test'
 
 /** No internet: map tiles and flag pictures are blocked (the map draws arcs and pins without a background, flags fall back to the country code). */
 export const test = base.extend({
@@ -10,4 +10,9 @@ export const test = base.extend({
     await use(page)
   },
 })
+/** The page on Explore (it opens on "Fly to a match"). */
+export async function explore(page: Page) {
+  await page.goto('/')
+  await page.getByRole('tab', { name: /Explore|Odkrywaj/ }).click()
+}
 export { expect } from '@playwright/test'
