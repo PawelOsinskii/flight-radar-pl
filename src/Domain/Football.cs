@@ -39,7 +39,7 @@ public static class Competitions
 
 public static class FixtureJson
 {
-    /// <summary>Matches of one feed; a kickoff of exactly 00:00 UTC means "time not set yet".</summary>
+    /// <summary>Matches of one feed; a kickoff of exactly 00:00 (UTC or at the stadium) means "time not set yet".</summary>
     public static List<Fixture> Parse(string json, Competition c, TeamBook teams)
     {
         var list = new List<Fixture>();
@@ -53,8 +53,10 @@ public static class FixtureJson
             var away = m.GetProperty("AwayTeam").GetString() ?? "";
             var venue = (m.TryGetProperty("Location", out var l) ? l.GetString() : null)?.Trim() ?? "";
             if (home.Length == 0 || away.Length == 0) continue;
-            list.Add(new Fixture(c.Name, at, at.TimeOfDay != TimeSpan.Zero, home, away, venue,
-                teams.Match(home, venue, c.Country), teams.Match(away, null, c.Country)));
+            var (h, g) = (teams.Match(home, venue, c.Country), teams.Match(away, null, c.Country));
+            // some leagues mean midnight where the match is played (23:00 UTC in France)
+            var known = at.TimeOfDay != TimeSpan.Zero && ((c.Country ?? h?.Country) is not { } land || Zones.ToLocal(at, land).TimeOfDay != TimeSpan.Zero);
+            list.Add(new Fixture(c.Name, at, known, home, away, venue, h, g));
         }
         return list;
     }

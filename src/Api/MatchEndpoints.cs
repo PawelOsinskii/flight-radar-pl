@@ -54,6 +54,10 @@ public static partial class Endpoints
             return Results.Ok(new { fixtures = list.Select(Dto).ToList(), notes = notes.All });
         });
 
+        // a few big matches of the next weeks, for a visitor who has not picked a club
+        api.MapGet("/hot", async (string? from, Football football, TimeProvider clock) =>
+            Results.Ok(HotMatches.Pick(await football.Upcoming(), clock.GetUtcNow().UtcDateTime, from).Select(Dto).ToList()));
+
         api.MapGet("/flights", async (double? lat, double? lon, string? country, string? kickoff, string? from, string? fromCity, bool? fromOnly, double? fromKm,
             string? to, string? toCity, bool? toOnly, double? toKm, double? radius,
             string? changes, int? before, int? after, int? afterFrom, bool? oneWay, bool? backOnly, int? travellers, PartnerLinks partners, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp, FetchQueue queue, PriceLog log, Rates rates,

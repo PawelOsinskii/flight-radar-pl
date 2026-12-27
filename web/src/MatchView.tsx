@@ -74,6 +74,10 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
   const [retry, setRetry] = useState(0)
 
   const [teamsError, setTeamsError] = useState(false)
+  const [hot, setHot] = useState<Fixture[]>([])
+  useEffect(() => { api.hot(HOME.cc).then(setHot).catch(() => {}) }, [])
+  // a hot match just picked: its fixture is marked once the home club's list is there
+  const wanted = useRef<string | null>(null)
   // the club list; tried again a few times (e.g. the server was just restarting)
   useEffect(() => {
     let stop = false
@@ -100,6 +104,9 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
     api.fixtures(team.id).then(r => {
       if (stop) return
       setFixtures(r.fixtures)
+      const w = r.fixtures.find(f => f.kickoffUtc === wanted.current)
+      wanted.current = null
+      if (w) { pick(w); return }
       // a shared match: mark its fixture (same day, same stadium) in the list
       const v = sharedVenueRef.current
       if (v) setFixture(r.fixtures.find(f => f.kickoffLocal.slice(0, 10) === dateRef.current && f.homeTeam && Math.abs(f.homeTeam.lat - v.lat) < 0.01 && Math.abs(f.homeTeam.lon - v.lon) < 0.01) ?? null)
@@ -115,6 +122,15 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
     setFixture(f); setSharedVenue(null)
     setDate(f.kickoffLocal.slice(0, 10))
     setKick(f.kickoffKnown ? hm(f.kickoffLocal) : '20:00')
+  }
+
+  const pickHot = (f: Fixture) => {
+    const h = f.homeTeam!
+    // a two-day trip: there on match day, home the day after
+    setBefore('0'); setAfter('1'); setTrip('return'); setBack({ kind: 'same' })
+    if (team?.id === h.id) { pick(fixtures?.find(x => x.kickoffUtc === f.kickoffUtc) ?? f); return }
+    wanted.current = f.kickoffUtc
+    setTeamCc(h.country); setTeamId(h.id); setSharedVenue(null)
   }
 
   // the stadium: the home team's ground of the picked fixture, the picked club's ground, or any city
@@ -224,6 +240,26 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
         </section>
       )}
 
+      {mode === 'team' && !date && hot.length > 0 && (
+        <section className="hot" aria-label={tr('Hot matches', 'Gorące mecze')}>
+          <h3>🔥 {tr('Hot hits in 2 days', 'Gorące hity w 2 dni')}</h3>
+          <p className="small muted">{tr('Fly out on match day, home the day after – from', 'Wylot w dniu meczu, powrót dzień po – wylot:')} {sideText(out)}</p>
+          <ul>
+            {hot.map(f => (
+              <li key={f.kickoffUtc + f.home}>
+                <button type="button" className="hot-match" onClick={() => pickHot(f)}>
+                  <small><Flag code={flagCode(f.homeTeam!.country)} /> {f.competition}</small>
+                  <b>{f.homeTeam!.name} – {f.awayTeam?.name ?? f.away}</b>
+                  <span>{day(f.kickoffLocal)}, {hm(f.kickoffLocal)}</span>
+                  <span className="muted">{f.homeTeam!.venue ?? f.venue}{f.homeTeam!.city ? `, ${f.homeTeam!.city}` : ''}</span>
+                  <em>{tr('See flights', 'Zobacz loty')} →</em>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <div className="search-row">
         <PlacePicker label={backOnly ? tr('Fly back to', 'Powrót do') : tr('Fly out of', 'Wylot z')} value={out.kind === 'same' ? { kind: 'country', cc: HOME.cc } : out} onChange={setOut}
           countries={homeCountries} home={origin.airport} />
@@ -270,6 +306,9 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
             {tr('Kickoff', 'Początek')} <b>{longDay(data.kickoffLocal)} {data.kickoffLocal.slice(0, 4)}, {hm(data.kickoffLocal)}</b> {tr('local time', 'czasu lokalnego')} · {venue.name} · {backOnly ? tr('flying back to', 'powrót do:') : tr('flying from', 'wylot:')} {fromLabel}
           </p>
           {data.pending > 0 && <Checking left={data.pending} />}
+          {data.pending === 0 && !data.backOnly && data.there.length === 0 && before < 2 && (
+            <p className="note">{before === 0 ? tr('No flight on match day gets there in time.', 'Żaden lot w dniu meczu nie zdąży.') : tr('No flight in time on these days.', 'Żaden lot w te dni nie zdąży.')} <button type="button" className="btn" onClick={() => setBefore(String(before + 1))}>{tr('Leave a day earlier', 'Wyleć dzień wcześniej')}</button></p>
+          )}
           {cities.length > 1 && (
             <div className="field land-filter" role="group" aria-label={data.backOnly ? tr('Coming back to', 'Powrót do miasta') : tr('Leaving from', 'Wylot z miasta')}>
               <span>{data.backOnly ? <><Landing size={16} /> {tr('Coming back to', 'Powrót do miasta')}</> : <><TakeOff size={16} /> {tr('Leaving from', 'Wylot z miasta')}</>}</span>
