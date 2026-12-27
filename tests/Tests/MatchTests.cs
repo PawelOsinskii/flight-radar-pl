@@ -293,6 +293,18 @@ public class MatchTests
         Assert.Null(TransitJson.Best(plane, new DateTime(2026, 12, 19, 18, 0, 0, DateTimeKind.Utc)));
     }
 
+    [Theory]
+    [InlineData(323, 12, false)]   // Linate – San Siro in 5 h 23 min
+    [InlineData(85, 12, true)]
+    [InlineData(110, 45, true)]    // Bergamo – San Siro by coach and metro
+    [InlineData(200, 45, false)]
+    public void A_ride_far_longer_than_the_way_is_not_shown(int minutes, double km, bool shown)
+    {
+        Assert.Equal(shown, TransitJson.Sensible(minutes, km));
+        var json = $$"""{"itineraries":[{"duration":{{minutes * 60}},"startTime":"2026-12-19T10:00:00Z","endTime":"2026-12-19T16:00:00Z","transfers":2,"legs":[{"mode":"TRAM","routeShortName":"27"}]}]}""";
+        Assert.Equal(shown, TransitJson.Best(json, new DateTime(2026, 12, 19, 18, 0, 0, DateTimeKind.Utc), km) is not null);
+    }
+
     [Fact]
     public void Transit_for_a_far_match_asks_about_the_same_weekday_soon()
     {

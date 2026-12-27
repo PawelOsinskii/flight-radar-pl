@@ -42,7 +42,7 @@ public static class TransitJson
     /// The connection to take: by public transport only (never a flight), arriving in time, leaving the latest
     /// and then the quickest. Null – no connection found.
     /// </summary>
-    public static Transit? Best(string json, DateTime arriveByUtc)
+    public static Transit? Best(string json, DateTime arriveByUtc, double km = double.PositiveInfinity)
     {
         using var doc = JsonDocument.Parse(json);
         if (!doc.RootElement.TryGetProperty("itineraries", out var its)) return null;
@@ -65,8 +65,14 @@ public static class TransitJson
             }).ToList();
             list.Add(new Transit(start, end, (int)Math.Round(it.GetProperty("duration").GetDouble() / 60), Math.Max(0, rides.Count - 1), lines));
         }
-        return list.OrderByDescending(t => t.DepartUtc).ThenBy(t => t.Minutes).FirstOrDefault();
+        return list.Where(t => Sensible(t.Minutes, km)).OrderByDescending(t => t.DepartUtc).ThenBy(t => t.Minutes).FirstOrDefault();
     }
+
+    /// <summary>
+    /// A ride far longer than the way (5 h 23 min for 12 km, when the free timetables lack a line) is worse than none: over 90 minutes
+    /// and over 3 times the drive, counted as a minute a km. The page then sends to Google Maps.
+    /// </summary>
+    public static bool Sensible(int minutes, double km) => minutes <= Math.Max(90, 3 * km);
 
     static DateTime Utc(string? s) =>
         DateTime.Parse(s!, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);

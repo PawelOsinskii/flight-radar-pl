@@ -120,14 +120,16 @@ public static partial class Endpoints
             async Task<List<RouteLink>> FrRoutes(string a) => frFrom.TryGetValue(a, out var l) ? l : frFrom[a] = await ryanair.Routes(a);
 
             // direct flights: from home there, and back to where you return
+            // (the airports nearest the stadium are asked first: what most people want shows up first)
             var fares = new List<Fare>();
-            foreach (var h in ends)
-                foreach (var link in (await FrRoutes(h.Iata)).Where(x => nearMap.ContainsKey(x.To)))
-                {
-                    if (homeSet.Contains(h.Iata) && !homeward) fares.AddRange(await Route("FR", h.Iata, link.To));
-                    if (retSet.Contains(h.Iata)) fares.AddRange(await Route("FR", link.To, h.Iata));
-                }
-            foreach (var w in wizzRoutes.Where(x => endSet.Contains(x.From) && nearMap.ContainsKey(x.To)))
+            var frLinks = new List<(string Home, string Near)>();
+            foreach (var h in ends) frLinks.AddRange((await FrRoutes(h.Iata)).Where(x => nearMap.ContainsKey(x.To)).Select(x => (h.Iata, x.To)));
+            foreach (var (h, ground) in frLinks.OrderBy(x => nearMap[x.Near].Km))
+            {
+                if (homeSet.Contains(h) && !homeward) fares.AddRange(await Route("FR", h, ground));
+                if (retSet.Contains(h)) fares.AddRange(await Route("FR", ground, h));
+            }
+            foreach (var w in wizzRoutes.Where(x => endSet.Contains(x.From) && nearMap.ContainsKey(x.To)).OrderBy(x => nearMap[x.To].Km))
                 fares.AddRange(await Route("W6", w.From, w.To));   // Wizz Air months come both ways at once
             // other airlines (LOT, Lufthansa, Air Serbia…) from Aviasales: the routes seen from each home city, then a price per day
             // for each such route to an airport near the stadium (one request per route and month, kept 6 hours)

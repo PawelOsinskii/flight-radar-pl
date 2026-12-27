@@ -146,6 +146,7 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
   const sortJ = (l: Journey[]) => byKm ? [...l].sort((a, b) => a.km - b.km || a.pln - b.pln) : l
   const trips = data ? (byKm ? [...data.trips].sort((a, b) => a.out.km + a.back.km - b.out.km - b.back.km || a.totalPln - b.totalPln) : data.trips) : []
   const s = data?.straights[0]
+  const soFar = data ? soFarText(data) : ''
   const watchTitle = `${venue?.name ?? tr('Match', 'Mecz')}, ${date ? day(`${date}T12:00:00`) : ''}`
   // the straight trip is shown on its own – not again among the alternatives
   // landing airports to choose from (nearest the stadium first); none chosen = all; a new search shows all again
@@ -267,6 +268,7 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
           <p className="summary">
             {tr('Kickoff', 'Początek')} <b>{longDay(data.kickoffLocal)} {data.kickoffLocal.slice(0, 4)}, {hm(data.kickoffLocal)}</b> {tr('local time', 'czasu lokalnego')} · {venue.name} · {backOnly ? tr('flying back to', 'powrót do:') : tr('flying from', 'wylot:')} {fromLabel}
           </p>
+          {data.pending > 0 && <Checking left={data.pending} />}
           {cities.length > 1 && (
             <div className="field land-filter" role="group" aria-label={data.backOnly ? tr('Coming back to', 'Powrót do miasta') : tr('Leaving from', 'Wylot z miasta')}>
               <span>{data.backOnly ? <><Landing size={16} /> {tr('Coming back to', 'Powrót do miasta')}</> : <><TakeOff size={16} /> {tr('Leaving from', 'Wylot z miasta')}</>}</span>
@@ -290,7 +292,6 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
             </select>
           </label>}
           </div>
-          {data.pending > 0 && <p className="progress" role="status"><Hourglass size={16} /> {tr(`Checking Ryanair and Wizz Air timetables – ${data.pending} left. Results fill in as they arrive.`, `Sprawdzam rozkłady Ryanaira i Wizz Aira – zostało ${data.pending}. Wyniki pojawiają się na bieżąco.`)}</p>}
           {data.notes.map(n => <p key={n} className="note">⚠️ {n}</p>)}
 
 
@@ -305,7 +306,7 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
                     <JourneyLegs j={s.out} icon={<TakeOff size={16} />} />
                     {s.back && <JourneyLegs j={s.back} icon={<Landing size={16} />} />}
                     {!data.oneWay && !s.back && <p className="small muted">{tr('No flight back on these days.', 'Brak lotu powrotnego w te dni.')}</p>}
-                    {!data.oneWay && s.back && !s.backStraight && <p className="small muted">{tr(`Nothing flies straight back from ${s.out.near.city} on these days – this is the cheapest way back.`, `W te dni nic nie leci prosto z powrotem z miasta ${s.out.near.city} – to najtańszy powrót.`)}</p>}
+                    {!data.oneWay && s.back && !s.backStraight && data.pending === 0 && <p className="small muted">{tr(`Nothing flies straight back from ${s.out.near.city} on these days – this is the cheapest way back.`, `W te dni nic nie leci prosto z powrotem z miasta ${s.out.near.city} – to najtańszy powrót.`)}</p>}
                     {s.stay && <StayLine s={s.stay} back={s.back} travellers={travellers} />}
                   </>}
                   stub={<><small className="stub-k">{data.oneWay || !s.back ? tr('One way', 'W jedną stronę') : tr('Return, total', 'Tam i z powrotem, razem')}</small><b className="price-big">{pln(s.totalPln)}</b>
@@ -326,10 +327,10 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
 
           {alt.length > 0 && (
             <section aria-label={tr('Cheapest trips', 'Najtańsze wyjazdy')}>
-              <h2 className="section-title">{s ? tr('Other options – cheapest there and back', 'Inne opcje – najtaniej tam i z powrotem') : tr('Cheapest there and back', 'Najtaniej tam i z powrotem')}</h2>
+              <h2 className="section-title">{s ? tr(`Other options – cheapest${soFar} there and back`, `Inne opcje – najtaniej${soFar} tam i z powrotem`) : tr(`Cheapest${soFar} there and back`, `Najtaniej${soFar} tam i z powrotem`)}</h2>
               <ul className="cards">
                 {alt.map(t => (
-                  <Pass key={t.out.legs[0].from.iata + t.out.legs[0].departure} tone="trip" label={`${tr('From', 'Wylot:')} ${t.out.legs[0].from.city}`}
+                  <Pass key={`${journeyKey(t.out)}/${journeyKey(t.back)}`} tone="trip" label={`${tr('From', 'Wylot:')} ${t.out.legs[0].from.city}`}
                     main={<>
                       <div className="pass-head"><span>{tr('From', 'Wylot:')} {t.out.legs[0].from.city}</span><span className="muted">{tr('to', 'przylot:')} {t.out.near.city} · {tr('back from', 'powrót:')} {t.back.near.city}{t.back.legs.at(-1)!.to.city !== t.out.legs[0].from.city ? (pl ? ` → ${t.back.legs.at(-1)!.to.city}` : ` to ${t.back.legs.at(-1)!.to.city}`) : ''}</span></div>
                       <PassRoute from={t.out.legs[0].from} to={t.out.near} />
@@ -387,8 +388,27 @@ export function fromCities(d: MatchResult, cities: string[]): MatchResult {
   }
 }
 
+/** While Ryanair and Wizz Air are still being asked, "cheapest" is only the cheapest so far. */
+const soFarText = (d: MatchResult) => (d.pending > 0 ? tr(' so far', ' do tej pory') : '')
+
+/** How much is still to be asked; the longest queue seen in this search is the whole. */
+function Checking({ left }: { left: number }) {
+  const [all, setAll] = useState(left)
+  if (left > all) setAll(left)
+  return (
+    <div className="progress" role="status">
+      <Hourglass size={16} />
+      <div>
+        {tr(`Checking Ryanair and Wizz Air – ${left} left. Cheaper flights may still appear.`, `Sprawdzam Ryanaira i Wizz Aira – zostało ${left}. Mogą się jeszcze pojawić tańsze loty.`)}
+        <progress max={all} value={all - left} aria-label={tr('Timetables checked', 'Sprawdzone rozkłady')} />
+      </div>
+    </div>
+  )
+}
+
 /** What was found, in one place at the top: how many flights land in time, the cheapest, and a jump to them. */
 function Found({ data }: { data: MatchResult }) {
+  const soFar = soFarText(data)
   const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   const cheapest = (l: Journey[]) => l.reduce<Journey | null>((m, j) => (!m || j.pln < m.pln ? j : m), null)
   const there = cheapest(data.there), back = cheapest(data.back)
@@ -399,8 +419,8 @@ function Found({ data }: { data: MatchResult }) {
   return (
     <div className="found" role="status">
       <p>
-        {there && <>✈️ <b>{data.there.length}</b> {pl ? plural(data.there.length, 'lot ląduje', 'loty lądują', 'lotów ląduje') : `flight${data.there.length > 1 ? 's land' : ' lands'}`} {tr('in time', 'na czas')} · {tr('cheapest', 'najtańszy')} <b>{pln(there.pln)}</b> <span className="muted">({line(there)})</span></>}
-        {!data.oneWay && back && <>{there && <br />}↩️ <b>{data.back.length}</b> {pl ? plural(data.back.length, 'lot powrotny', 'loty powrotne', 'lotów powrotnych') : `flight${data.back.length > 1 ? 's' : ''} back`} · {tr('cheapest', 'najtańszy')} <b>{pln(back.pln)}</b> <span className="muted">({line(back)})</span></>}
+        {there && <>✈️ <b>{data.there.length}</b> {pl ? plural(data.there.length, 'lot ląduje', 'loty lądują', 'lotów ląduje') : `flight${data.there.length > 1 ? 's land' : ' lands'}`} {tr('in time', 'na czas')} · {tr(`cheapest${soFar}`, `najtańszy${soFar}`)} <b>{pln(there.pln)}</b> <span className="muted">({line(there)})</span></>}
+        {!data.oneWay && back && <>{there && <br />}↩️ <b>{data.back.length}</b> {pl ? plural(data.back.length, 'lot powrotny', 'loty powrotne', 'lotów powrotnych') : `flight${data.back.length > 1 ? 's' : ''} back`} · {tr(`cheapest${soFar}`, `najtańszy${soFar}`)} <b>{pln(back.pln)}</b> <span className="muted">({line(back)})</span></>}
       </p>
       <div className="found-go">
         {data.straights.length > 0 && <button type="button" className="btn primary" onClick={() => go('match-straight')}>{tr('Best option ↓', 'Najlepsza opcja ↓')}</button>}
@@ -437,6 +457,9 @@ function NearCard({ n, q }: { n: NearAirport; q: MatchQuery }) {
   )
 }
 
+/** One journey: airline, both airports and the full time of every flight (a flight number comes back every day, and two flights can leave one airport at the same minute). */
+const journeyKey = (j: Journey) => j.legs.map(l => `${l.airline}-${l.from.iata}-${l.to.iata}-${l.departure}`).join('|')
+
 function JourneyList({ id, title, list, empty, watch }: { id: string; title: string; list: Journey[]; empty: string; watch: string }) {
   return (
     <section id={id} aria-label={title}>
@@ -444,7 +467,7 @@ function JourneyList({ id, title, list, empty, watch }: { id: string; title: str
       {list.length === 0 ? <p className="muted">{empty}</p> : (
         <ul className="fare-lines journeys">
           {list.map(j => (
-            <li key={j.legs.map(l => l.flightNumber ?? l.from.iata + l.departure).join()} className="fare-line">
+            <li key={journeyKey(j)} className="fare-line">
               <div><JourneyLegs j={j} /></div>
               <div className="fare-line-side"><b className="price">{pln(j.pln)}</b>{!j.direct && <small className="muted">{tr('2 tickets', '2 bilety')}</small>}<WatchStar fares={j.legs} title={watch} /></div>
             </li>

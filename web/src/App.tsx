@@ -17,8 +17,8 @@ import { countPage, countTab } from './visits'
 
 type Tab = 'routes' | 'day' | 'trip' | 'route' | 'match' | 'watch'
 const TABS: { id: Tab; icon: React.ReactNode; title: string; text: string }[] = [
-  { id: 'routes', icon: <Globe size={20} />, title: t('Explore', 'Odkrywaj'), text: t('Where can I fly direct?', 'Dokąd polecę bezpośrednio?') },
   { id: 'match', icon: <SoccerBall size={22} />, title: t('Fly to a match', 'Doleć na mecz'), text: t('Land before kickoff', 'Wyląduj przed meczem') },
+  { id: 'routes', icon: <Globe size={20} />, title: t('Explore', 'Odkrywaj'), text: t('Where can I fly direct?', 'Dokąd polecę bezpośrednio?') },
   { id: 'day', icon: <Calendar size={20} />, title: t('One day', 'Jeden dzień'), text: t('Every flight on a date', 'Wszystkie loty danego dnia') },
   { id: 'trip', icon: <Suitcase size={20} />, title: t('Trip', 'Wyjazd'), text: t('There and back, any dates', 'Tam i z powrotem, dowolne daty') },
   { id: 'route', icon: <Chart size={20} />, title: t('Route prices', 'Ceny trasy'), text: t('A month of prices', 'Ceny na cały miesiąc') },
@@ -36,7 +36,7 @@ export default function App() {
   const [origin, setOriginState] = useState<Origin | null>(null)
   const [cityAirports, setCityAirports] = useState<Airport[]>([])
   const [dest, setDest] = useState<Airport | null>(null)
-  const [tab, setTab] = useState<Tab>('routes')
+  const [tab, setTab] = useState<Tab>('match')
   const [error, setError] = useState('')
   const [ready, setReady] = useState(false)
   const [demo, setDemo] = useState(false)
@@ -81,7 +81,7 @@ export default function App() {
 
   // "← Back": from Route prices to the view the destination was picked in, with its filters and scroll position
   const [cameFrom, setCameFrom] = useState<Tab | null>(null)
-  const [visited, setVisited] = useState<Tab[]>(['routes'])
+  const [visited, setVisited] = useState<Tab[]>(['match'])
   const scrolls = useRef<Partial<Record<Tab, number>>>({})
   const open = useCallback((t: Tab) => { setTab(t); setVisited(v => (v.includes(t) ? v : [...v, t])) }, [])
   // the visit counter: once when the page is ready, then each tab looked at
@@ -103,9 +103,9 @@ export default function App() {
     const y = scrolls.current[cameFrom] ?? 0
     requestAnimationFrame(() => window.scrollTo({ top: y }))
   }
-  // the name in the header: a fresh Explore, whatever was open
+  // the name in the header: a fresh page of matches, whatever was open
   const [home, setHome] = useState(0)
-  const goHome = () => { setShared(null); setCameFrom(null); setHome(h => h + 1); open('routes'); window.scrollTo({ top: 0 }) }
+  const goHome = () => { setShared(null); setCameFrom(null); setHome(h => h + 1); open('match'); window.scrollTo({ top: 0 }) }
   const cameFromTitle = TABS.find(t => t.id === cameFrom)?.title
   const airports = origin?.only ? [origin.airport] : cityAirports
 
@@ -125,10 +125,11 @@ export default function App() {
             <button type="button" aria-pressed={lang === 'en'} onClick={() => lang !== 'en' && setLang('en')} lang="en">EN</button>
             <button type="button" aria-pressed={lang === 'pl'} onClick={() => lang !== 'pl' && setLang('pl')} lang="pl">PL</button>
           </div>
-          <div className="origin">
+          {/* a match has its own "Flying from" (a country or a few cities) – one such field at a time */}
+          {tab !== 'match' && <div className="origin">
             <AirportPicker label={t('Flying from', 'Wylot z')} value={origin} text={originText(origin, cityAirports)} onChange={setOrigin} />
             {airports.length > 1 && <small>{t('Together', 'Razem')}: {airports.map(a => `${a.name} (${a.iata})`).join(' + ')}</small>}
-          </div>
+          </div>}
           <nav className="modes" role="tablist" aria-label={t('What to search', 'Czego szukasz')}>
             {TABS.map(m => (
               <button key={m.id} type="button" role="tab" aria-selected={tab === m.id} className="mode" onClick={() => { open(m.id); setCameFrom(null); setShared(null) }}>
@@ -148,7 +149,7 @@ export default function App() {
             {visited.includes('routes') && <div className="view" hidden={tab !== 'routes'}><RoutesView key={home} origin={origin} onPrices={showPrices} initial={initial('routes')} /></div>}
             {visited.includes('day') && <div className="view" hidden={tab !== 'day'}><DayView origin={origin} onPrices={showPrices} initial={initial('day')} /></div>}
             {visited.includes('trip') && <div className="view" hidden={tab !== 'trip'}><TripView origin={origin} onPrices={showPrices} initial={initial('trip')} /></div>}
-            {visited.includes('match') && <div className="view" hidden={tab !== 'match'}><MatchView origin={origin} initial={initial('match')?.match} /></div>}
+            {visited.includes('match') && <div className="view" hidden={tab !== 'match'}><MatchView key={home} origin={origin} initial={initial('match')?.match} /></div>}
             {tab === 'watch' && <div className="view"><WatchedView /></div>}
             {tab === 'route' && (
               <div className="view">

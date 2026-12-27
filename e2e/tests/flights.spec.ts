@@ -1,7 +1,7 @@
-import { expect, test } from './setup'
+import { expect, explore, test } from './setup'
 
 test('explore: destinations of both Warsaw airports A–Z, continent and country filters, map view, go to prices', async ({ page }) => {
-  await page.goto('/')
+  await explore(page)
   await expect(page.getByText('Demo mode')).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Flying from' })).toHaveValue(/Warsaw – all airports/)
   await expect(page.locator('.summary:visible')).toContainText('direct from WAW + WMI')
@@ -34,7 +34,7 @@ test('explore: destinations of both Warsaw airports A–Z, continent and country
 })
 
 test('airport picker: a city or one of its airports, typed search from 3 letters', async ({ page }) => {
-  await page.goto('/')
+  await explore(page)
   const from = page.getByRole('combobox', { name: 'Flying from' })
   await from.click()
   await expect(page.getByRole('option').first()).toBeVisible()            // the list is there before typing
@@ -127,7 +127,7 @@ test('route prices: month calendar both ways, flights on a picked day, and the n
 })
 
 test('explore – cheapest to a country: Canada lists its cities with tickets with changes, linked to a live search', async ({ page }) => {
-  await page.goto('/')
+  await explore(page)
   await page.getByRole('button', { name: 'Cheapest to a country' }).click()
   const pick = page.getByLabel('Country', { exact: true })
   await expect(pick.locator('option', { hasText: 'Canada' })).toHaveCount(1)
@@ -143,13 +143,14 @@ test('explore – cheapest to a country: Canada lists its cities with tickets wi
   await expect(places.nth(1)).toContainText('No recent one-way price.')
   // the choice is remembered; back to direct flights
   await page.reload()
+  await page.getByRole('tab', { name: /Explore/ }).click()
   await expect(page.getByRole('list', { name: 'Canada' }).locator('> li')).toHaveCount(2)
   await page.getByRole('button', { name: 'Direct flights' }).click()
   await expect(page.getByRole('list', { name: 'Destinations' })).toBeVisible()
 })
 
 test('explore in a month: only places with a flight then, cheapest price, other airlines not seen that month apart', async ({ page }) => {
-  await page.goto('/')
+  await explore(page)
   await page.getByLabel('When').selectOption('2027-01')
   await expect(page.getByRole('status')).toHaveCount(0, { timeout: 30_000 })
   await expect(page.locator('.summary:visible')).toContainText('in January 2027')
@@ -387,7 +388,7 @@ test('fly to a match: the club list is fetched again when the server did not ans
 })
 
 test('back from route prices to Explore keeps the filters and the list', async ({ page }) => {
-  await page.goto('/')
+  await explore(page)
   await page.getByRole('group', { name: 'Continents' }).getByRole('button', { name: /Europe/ }).click()
   const tiles = page.getByRole('list', { name: 'Destinations' }).locator('li')
   await tiles.filter({ hasText: 'Barcelona' }).getByRole('button', { name: 'Barcelona – prices' }).click()
@@ -444,7 +445,7 @@ test('share: a match search becomes a link that opens the same search for a frie
   await friend.close()
 })
 
-test('share: links to one day, a trip and route prices open those searches; a broken link opens Explore', async ({ page }) => {
+test('share: links to one day, a trip and route prices open those searches; a broken link opens the matches', async ({ page }) => {
   await page.goto('/#/day?from=WAW&date=2027-01-16&max=100')
   await expect(page.getByRole('tab', { name: /One day/ })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByLabel('Departure date')).toHaveValue('2027-01-16')
@@ -466,7 +467,8 @@ test('share: links to one day, a trip and route prices open those searches; a br
 
   await page.goto('about:blank')
   await page.goto('/#/route?from=WAW&to=QQQ')
-  await expect(page.getByRole('tab', { name: /Explore/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tab', { name: /Fly to a match/ })).toHaveAttribute('aria-selected', 'true')
+  await page.getByRole('tab', { name: /Explore/ }).click()
   await expect(page.getByRole('combobox', { name: 'Flying from' })).toHaveValue(/Warsaw/)
 })
 
@@ -549,10 +551,10 @@ test('visit counter: opening the page and a tab is counted; the numbers need the
   const visits: string[] = []
   page.on('request', r => { if (r.url().endsWith('/api/visit')) visits.push(r.postData() ?? '') })
   await page.goto('/')
-  await page.getByRole('tab', { name: /Fly to a match/ }).click()
+  await page.getByRole('tab', { name: /Explore/ }).click()
   await expect.poll(() => visits.length).toBe(2)
-  expect(JSON.parse(visits[0])).toMatchObject({ tab: 'routes', page: true, firstToday: true, device: 'desktop', lang: 'en' })
-  expect(JSON.parse(visits[1])).toEqual({ tab: 'match' })
+  expect(JSON.parse(visits[0])).toMatchObject({ tab: 'match', page: true, firstToday: true, device: 'desktop', lang: 'en' })
+  expect(JSON.parse(visits[1])).toEqual({ tab: 'routes' })
 
   await page.goto('/#/stats')
   await page.getByLabel('Key').fill('wrong')
@@ -620,7 +622,7 @@ test('polish: a Polish browser gets the Polish page, the switch goes back to Eng
   await page.addInitScript(() => {
     if (!localStorage.getItem('origin2')) localStorage.setItem('origin2', JSON.stringify({ code: 'WAW', only: false }))
   })
-  await page.goto('/')
+  await explore(page)
   await expect(page.getByText('Tryb pokazowy')).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Wylot z' })).toHaveValue(/Warszawa – wszystkie lotniska/)
   await expect(page.getByRole('tab', { name: /Odkrywaj/ })).toBeVisible()
@@ -643,10 +645,16 @@ test('polish: a Polish browser gets the Polish page, the switch goes back to Eng
 test('header: the name in both languages leads to a fresh home page, the tabs fit without scrolling', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveTitle(/^Fly to Match/)
+  // it opens on the matches, which have the only "Flying from"; the other tabs have the one in the header
+  await expect(page.getByRole('tab', { name: /Fly to a match/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('.hero .origin')).toHaveCount(0)
+  await page.getByRole('tab', { name: /Explore/ }).click()
+  await expect(page.locator('.hero .origin')).toBeVisible()
   await page.getByRole('group', { name: 'Continents' }).getByRole('button', { name: /Europe/ }).click()
   await page.getByRole('tab', { name: /One day/ }).click()
   await page.getByRole('link', { name: 'Fly to Match – home page' }).click()
-  await expect(page.getByRole('tab', { name: /Explore/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tab', { name: /Fly to a match/ })).toHaveAttribute('aria-selected', 'true')
+  await page.getByRole('tab', { name: /Explore/ }).click()
   await expect(page.getByRole('group', { name: 'Continents' }).getByRole('button', { name: /Europe/ })).toHaveAttribute('aria-pressed', 'false')
 
   // from the Polish address: Polish, and the switch still works
@@ -716,4 +724,28 @@ test('fly to a match: only the way back, 2 to 5 days after, kept in a shared lin
   await expect(page.getByLabel('Trip', { exact: true })).toHaveValue('back')
   await page.getByLabel('Trip', { exact: true }).selectOption('return')
   await page.getByLabel('Coming back').selectOption('1')
+})
+
+test('fly to a match: two flights leaving one airport at the same minute stay two lines while results refresh; "cheapest" waits for all', async ({ page }) => {
+  // the server's answer, with the first flight doubled to another airport and twice "still checking"
+  let asked = 0
+  await page.route(/\/api\/match\/flights\?/, async route => {
+    const res = await route.fetch(), data = await res.json()
+    if (!data.there?.length) return route.fulfill({ response: res })
+    asked++
+    const j = { ...data.there[0], legs: data.there[0].legs.map((l: object) => ({ ...l, flightNumber: null })) }
+    const twin = { ...j, near: { ...j.near, iata: 'VRN', city: 'Verona' }, legs: j.legs.map((l: { to: object }) => ({ ...l, to: { ...l.to, iata: 'VRN', city: 'Verona' } })) }
+    // each answer brings a cheaper flight, which goes before them
+    const cheaper = Array.from({ length: Math.min(asked, 4) - 1 }, (_, i) => ({ ...j, pln: j.pln - 1 - i, legs: j.legs.map((l: { departure: string }) => ({ ...l, departure: l.departure.replace(/T\d\d/, `T0${i + 1}`) })) }))
+    return route.fulfill({ response: res, json: { ...data, there: [...cheaper, j, twin], pending: Math.max(0, 4 - asked) } })
+  })
+  await page.goto('/')
+  await page.getByLabel('Team country').selectOption({ label: 'Italy' })
+  await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
+  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Internazionale – Juventus/ }).click()
+  await expect(page.locator('.found')).toContainText('cheapest so far')
+  await expect(page.getByRole('progressbar', { name: 'Timetables checked' })).toBeVisible()
+  await expect(page.locator('.found')).not.toContainText('so far', { timeout: 30_000 })
+  await expect(page.getByRole('progressbar', { name: 'Timetables checked' })).toHaveCount(0)
+  await expect(page.locator('#match-there li')).toHaveCount(5)   // three cheaper ones and the two
 })
