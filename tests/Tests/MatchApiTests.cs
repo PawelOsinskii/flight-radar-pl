@@ -25,7 +25,7 @@ public class MatchApiTests
         Assert.True(juve.GetProperty("kickoffKnown").GetBoolean());
         Assert.Equal(inter.GetProperty("id").GetString(), juve.GetProperty("homeTeam").GetProperty("id").GetString());
         // "Parma – Internazionale" on 17 Jan has no time yet
-        Assert.False(list.Single(x => x.GetProperty("home").GetString() == "Parma").GetProperty("kickoffKnown").GetBoolean());
+        Assert.False(list.Single(x => x.GetProperty("home").GetString()!.StartsWith("Parma")).GetProperty("kickoffKnown").GetBoolean());
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public class MatchApiTests
         await Json(c, $"/api/match/fixtures?team={Id("Inter Milan")}");
         var feeds = f.Web.Calls.Count;
         Assert.True(feeds > 0);
-        var juve = await Json(c, $"/api/match/fixtures?team={Id("Juventus FC")}");
+        var juve = await Json(c, $"/api/match/fixtures?team={Id("Juventus")}");
         Assert.NotEmpty(juve.GetProperty("fixtures").EnumerateArray());
         Assert.Equal(feeds, f.Web.Calls.Count);   // nothing fetched again for the second club
         // and nothing read from the database either: the parsed lists are kept in memory

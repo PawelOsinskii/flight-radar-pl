@@ -1,4 +1,4 @@
-import { expect, explore, test } from './setup'
+import { direct, expect, explore, options, test } from './setup'
 
 test('explore: destinations of both Warsaw airports A–Z, continent and country filters, map view, go to prices', async ({ page }) => {
   await explore(page)
@@ -52,7 +52,7 @@ test('airport picker: a city or one of its airports, typed search from 3 letters
 
 test('one day: Ryanair at once, Wizz Air arrives in the background, deal rating and link to the airline site', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('tab', { name: /One day/ }).click()
+  await page.getByRole('tab', { name: /Flights on a day/ }).click()
   await page.getByLabel('Departure date').fill('2027-01-16')
   await expect(page.locator('.summary:visible')).toContainText('Saturday 16 January')
   await expect(page.getByRole('status')).toHaveCount(0, { timeout: 30_000 })   // background queue finished
@@ -75,7 +75,7 @@ test('one day: Ryanair at once, Wizz Air arrives in the background, deal rating 
 
 test('trip: a suggested weekend fills the dates, own dates can be typed, total price and a return link', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('tab', { name: /Trip/ }).click()
+  await page.getByRole('tab', { name: /Weekend & trip/ }).click()
   await page.getByRole('group', { name: 'Suggested weekends' }).getByRole('button', { name: /15 Jan/ }).click()
   await expect(page.getByLabel('Outbound from')).toHaveValue('2027-01-15')
   await expect(page.getByLabel('Return to')).toHaveValue('2027-01-18')
@@ -171,7 +171,7 @@ test('explore in a month: only places with a flight then, cheapest price, other 
 
 test('trip: other airlines from return tickets seen on Aviasales, and a helpful empty result', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('tab', { name: /Trip/ }).click()
+  await page.getByRole('tab', { name: /Weekend & trip/ }).click()
   await page.getByRole('group', { name: 'Suggested weekends' }).getByRole('button', { name: /15 Jan/ }).click()
   await expect(page.getByRole('status')).toHaveCount(0, { timeout: 30_000 })
   const lot = page.getByRole('list', { name: 'Trips' }).locator('li').filter({ hasText: 'LOT' }).first()
@@ -196,7 +196,7 @@ test('fly to a match: a club, one of its fixtures, airports near the stadium, bu
   await page.getByLabel('Team country').selectOption({ label: 'Italy' })
   await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
   const fixtures = page.getByRole('region', { name: 'Fixtures' })
-  await fixtures.getByRole('button', { name: /Internazionale – Juventus/ }).click()
+  await fixtures.getByRole('button', { name: /Inter Milan – Juventus/ }).click()
   await expect(page.getByLabel('Match day')).toHaveValue('2027-01-10')
   await expect(page.getByLabel('Kickoff')).toHaveValue('20:45')
   await expect(page.getByLabel('Fly out of', { exact: true })).toHaveValue('PL')
@@ -211,13 +211,14 @@ test('fly to a match: a club, one of its fixtures, airports near the stadium, bu
   await expect(there).toContainText('Warsaw (WMI) → Bergamo (BGY)')
   await expect(there).not.toContainText('Mon 11 Jan')
   await expect(page.getByRole('region', { name: /Getting back/ })).toContainText('Mon 11 Jan 15:05')
-  await expect(page.getByRole('region', { name: 'Straight to the city' })).toContainText('From Warsaw')
+  await expect(page.getByRole('region', { name: 'Best option' })).toContainText('From Warsaw')
 
   // what was found is said on top, with a jump to the flights – the list of airports comes after them
   const found = page.locator('.found')
-  await expect(found).toContainText(/\d+ flights? lands? in time · cheapest PLN \d+/)
-  await expect(found).toContainText(/flights? back · cheapest PLN \d+ \(Bergamo\s\(BGY\) → Warsaw\s\(WMI\), Mon 11 Jan 15:05\)/)
-  await found.getByRole('button', { name: 'All flights there ↓' }).click()
+  await expect(found).toContainText(/Cheapest: Warsaw, PLN \d+ there and back/)
+  await expect(page.getByRole('heading', { level: 2, name: 'Inter Milan – Juventus' })).toBeVisible()
+  await expect(found.getByRole('button', { name: /Flights back \(\d+\)/ })).toBeVisible()
+  await found.getByRole('button', { name: /Flights there \(\d+\)/ }).click()
   await expect(there).toBeInViewport()
   const order = await page.locator('section[aria-label]').evaluateAll(l => l.map(e => e.getAttribute('aria-label')))
   expect(order.indexOf('Airports near the stadium')).toBeGreaterThan(order.findIndex(x => x?.startsWith('Getting there')))
@@ -240,8 +241,8 @@ test('fly to a match: picking a match goes down to the flights; the flights ther
   await page.getByRole('tab', { name: /Fly to a match/ }).click()
   await page.getByLabel('Team country').selectOption({ label: 'Italy' })
   await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
-  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Internazionale – Juventus/ }).click()
-  await expect(page.locator('p.summary', { hasText: 'Kickoff' })).toBeInViewport()
+  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Inter Milan – Juventus/ }).click()
+  await expect(page.locator('.match-title')).toBeInViewport()
 
   const filter = page.getByRole('group', { name: 'Landing at' })
   const there = page.getByRole('region', { name: /Getting there/ })
@@ -253,7 +254,7 @@ test('fly to a match: picking a match goes down to the flights; the flights ther
   await expect(filter.getByRole('button', { name: 'All airports' })).toHaveAttribute('aria-pressed', 'false')
   await expect(there).not.toContainText('→ Milan (MXP)')
   await expect(there).toContainText('→ Bergamo (BGY)')
-  await expect(page.getByRole('region', { name: 'Straight to the city' })).toBeVisible()   // the best option stays on top
+  await expect(page.getByRole('region', { name: 'Best option' })).toBeVisible()   // the best option stays on top
 
   await filter.getByRole('button', { name: 'Milan (MXP)' }).click()                     // several airports at once
   await expect(there).toContainText('→ Milan (MXP)')
@@ -270,6 +271,7 @@ test('fly to a match: the results can be narrowed to the city you leave from, re
     if (j.there.length > 0) {
       const extra = structuredClone(j.there[0])
       extra.legs[0].from = { ...extra.legs[0].from, iata: 'KRK', name: 'Krakow', city: 'Krakow', cityKey: 'KRK' }; extra.pln = 999
+      j.cities = [...(j.cities ?? []), { key: 'KRK', city: 'Krakow', pln: 1234 }]
       j.there.push(extra); j.straights.push({ out: extra, back: null, backStraight: false, totalPln: 999, stay: null })
     }
     await route.fulfill({ response: r, json: j })
@@ -279,18 +281,19 @@ test('fly to a match: the results can be narrowed to the city you leave from, re
     await page.getByRole('tab', { name: /Fly to a match/ }).click()
     await page.getByLabel('Team country').selectOption({ label: 'Italy' })
     await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
-    await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Internazionale – Juventus/ }).click()
+    await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Inter Milan – Juventus/ }).click()
   }
   await search()
   const from = page.getByRole('group', { name: 'Leaving from' })
   const there = page.getByRole('region', { name: /Getting there/ })
-  const straight = page.getByRole('region', { name: 'Straight to the city' })
-  await expect(from.getByRole('button')).toHaveText([/All cities/, /^Warsaw from/, /^Krakow from .*999/])   // the cheapest city first
+  const straight = page.getByRole('region', { name: 'Best option' })
+  await expect(from.getByRole('button')).toHaveText([/All cities/, /^Warsaw from/, /^Krakow from .*1,234/])   // the cheapest city first
   await expect(straight).toContainText('From Warsaw')
   await from.getByRole('button', { name: /Krakow/ }).click()
   await expect(straight).toContainText('From Krakow')
   await expect(there).not.toContainText('Warsaw')
-  await expect(page.locator('.found')).toContainText('1 flight lands')
+  await expect(page.locator('.found')).toContainText('Cheapest: Krakow, PLN 1,234')
+  await expect(page.locator('.found').getByRole('button', { name: /Flights there \(1\)/ })).toBeVisible()
   if (process.env.SHOT) { await from.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.SHOT}/leave.png` }) }
   await search()   // the same choice at the next match
   await expect(from.getByRole('button', { name: /Krakow/ })).toHaveAttribute('aria-pressed', 'true')
@@ -305,6 +308,7 @@ test('fly to a match: with many cities a phone shows the three cheapest and the 
       [['KRK', 'Krakow'], ['GDN', 'Gdansk'], ['WRO', 'Wroclaw'], ['POZ', 'Poznan'], ['KTW', 'Katowice'], ['RZE', 'Rzeszow'], ['LUZ', 'Lublin']].forEach(([iata, city], i) => {
         const x = structuredClone(j.there[0])
         x.legs[0].from = { ...x.legs[0].from, iata, name: city, city, cityKey: iata }; x.pln = 900 + i
+        j.cities = [...(j.cities ?? []), { key: iata, city, pln: 900 + i }]
         j.there.push(x)
       })
     await route.fulfill({ response: r, json: j })
@@ -314,7 +318,7 @@ test('fly to a match: with many cities a phone shows the three cheapest and the 
   await page.getByRole('tab', { name: /Fly to a match/ }).click()
   await page.getByLabel('Team country').selectOption({ label: 'Italy' })
   await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
-  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Internazionale – Juventus/ }).click()
+  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Inter Milan – Juventus/ }).click()
   const from = page.getByRole('group', { name: 'Leaving from' })
   await expect(from.getByRole('button', { name: /5 more/ })).toBeVisible()
   await expect(from.getByRole('button', { name: /Lublin/ })).toBeHidden()
@@ -333,7 +337,7 @@ test('fly to a match: a trip card says where to sleep and opens Booking.com for 
   await page.getByRole('tab', { name: /Fly to a match/ }).click()
   await page.getByLabel('Team country').selectOption({ label: 'Italy' })
   await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
-  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Internazionale – Juventus/ }).click()
+  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Inter Milan – Juventus/ }).click()
   await page.getByLabel('Hotel for').selectOption('2')
   const hotel = page.getByRole('group', { name: 'Hotel' }).first()
   await expect(hotel).toContainText(/night.? in /)
@@ -347,7 +351,8 @@ test('fly to a match: one way hides the way back; sort by distance', async ({ pa
   await page.getByRole('tab', { name: /Fly to a match/ }).click()
   await page.getByLabel('Team country').selectOption({ label: 'Italy' })
   await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
-  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Internazionale – Juventus/ }).click()
+  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Inter Milan – Juventus/ }).click()
+  await options(page)
   await expect(page.getByRole('region', { name: /Getting back/ })).toBeVisible()
   await page.getByLabel('Trip', { exact: true }).selectOption('oneway')
   await expect(page.getByLabel('Fly back to', { exact: true })).toHaveCount(0)
@@ -365,8 +370,8 @@ test('fly to a match: out of one city ± km, back to a typed city', async ({ pag
   await page.getByRole('tab', { name: /Fly to a match/ }).click()
   await page.getByLabel('Team country').selectOption({ label: 'Italy' })
   await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
-  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Internazionale – Juventus/ }).click()
-
+  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Inter Milan – Juventus/ }).click()
+  await options(page)
   await page.getByLabel('Fly out of', { exact: true }).selectOption('city')
   await expect(page.getByRole('combobox', { name: 'Fly out of: city or airport' })).toHaveValue(/Warsaw/)
   await page.getByLabel('Fly out of: around it').selectOption('200')
@@ -405,10 +410,10 @@ test('back from route prices to Explore keeps the filters and the list', async (
 test('explore map: still zoomed to the destinations after being hidden behind another tab', async ({ page }) => {
   const zooms: number[] = []
   page.on('request', r => { const m = r.url().match(/tile\.openstreetmap\.org\/(\d+)\//); if (m) zooms.push(Number(m[1])) })
-  await page.addInitScript(() => localStorage.setItem('explore-view', 'map'))
+  await page.addInitScript(() => { localStorage.setItem('explore-view', 'map'); localStorage.setItem('explore-mode', 'direct') })
   await page.route('**/api/routes/**', async r => { await new Promise(f => setTimeout(f, 1000)); await r.continue() })   // a slow answer
   await page.goto('/')
-  await page.getByRole('tab', { name: /One day/ }).click()          // results arrive while the map is hidden
+  await page.getByRole('tab', { name: /Flights on a day/ }).click()          // results arrive while the map is hidden
   await page.waitForTimeout(2500)
   zooms.length = 0
   await page.getByRole('tab', { name: /Explore/ }).click()
@@ -422,7 +427,8 @@ test('share: a match search becomes a link that opens the same search for a frie
   await page.getByRole('tab', { name: /Fly to a match/ }).click()
   await page.getByLabel('Team country').selectOption({ label: 'Italy' })
   await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
-  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Internazionale – Juventus/ }).click()
+  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Inter Milan – Juventus/ }).click()
+  await options(page)
   await page.getByLabel('Trip', { exact: true }).selectOption('oneway')
   await page.getByRole('button', { name: 'Share this search' }).click()
   await expect(page.getByText('Link copied')).toBeVisible()
@@ -438,16 +444,25 @@ test('share: a match search becomes a link that opens the same search for a frie
   await expect(p.getByLabel('Match day')).toHaveValue('2027-01-10')
   await expect(p.getByLabel('Kickoff')).toHaveValue('20:45')
   await expect(p.getByLabel('Trip', { exact: true })).toHaveValue('oneway')
-  await expect(p.getByRole('region', { name: 'Fixtures' }).getByRole('button', { pressed: true })).toContainText('Internazionale – Juventus')
+  await expect(p.getByRole('region', { name: 'Fixtures' }).getByRole('button', { pressed: true })).toContainText('Inter Milan – Juventus')
   await expect(p.getByRole('region', { name: /Getting there/ })).toContainText('Warsaw (WMI) → Bergamo (BGY)')
   await expect(p.getByRole('region', { name: /Getting back/ })).toHaveCount(0)
-  await expect(p).toHaveURL(/localhost:\d+\/$/)   // the address is cleaned – changing the search doesn't keep an old link
+  // the address follows the search, so a reload opens it again
+  await options(p)
+  await p.getByLabel('Trip', { exact: true }).selectOption('return')
+  await expect(p).toHaveURL(/#\/match\?.*date=2027-01-10/)
+  await expect(p).not.toHaveURL(/oneway/)
+  await p.reload()
+  await expect(p.getByRole('heading', { level: 2, name: 'Inter Milan – Juventus' })).toBeVisible()
+  // another search typed into the address of the open page
+  await p.evaluate(() => { location.hash = '#/day?from=WAW&date=2027-01-16&max=100' })
+  await expect(p.getByLabel('Departure date')).toHaveValue('2027-01-16')
   await friend.close()
 })
 
 test('share: links to one day, a trip and route prices open those searches; a broken link opens the matches', async ({ page }) => {
   await page.goto('/#/day?from=WAW&date=2027-01-16&max=100')
-  await expect(page.getByRole('tab', { name: /One day/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tab', { name: /Flights on a day/ })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByLabel('Departure date')).toHaveValue('2027-01-16')
   await expect(page.getByLabel('Max price (PLN)')).toHaveValue('100')
   const fares = page.getByRole('list', { name: 'Flights' }).locator('li')
@@ -534,7 +549,7 @@ test('the page: scripts are kept by the browser for a year, the page itself is c
   const scripts: string[] = []
   page.on('request', r => { if (r.url().includes('/assets/') && r.url().endsWith('.js')) scripts.push(r.url()) })
   await page.goto('/')
-  await page.getByRole('tab', { name: /One day/ }).click()
+  await page.getByRole('tab', { name: /Flights on a day/ }).click()
   await page.getByLabel('Departure date').fill('2027-01-16')
   await expect(page.getByRole('list', { name: 'Flights' })).toBeVisible()
   expect(scripts.some(u => u.includes('MapView'))).toBe(false)
@@ -567,14 +582,14 @@ test('visit counter: opening the page and a tab is counted; the numbers need the
 
   visits.length = 0
   await page.goto('/')                                   // the owner's browser is not counted any more
-  await page.getByRole('tab', { name: /One day/ }).click()
+  await page.getByRole('tab', { name: /Flights on a day/ }).click()
   await page.waitForTimeout(500)
   expect(visits).toEqual([])
 })
 
 test('watched prices: a star on a flight, the Watched tab with today\'s price, kept after reload, removed again', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('tab', { name: /One day/ }).click()
+  await page.getByRole('tab', { name: /Flights on a day/ }).click()
   await page.getByLabel('Departure date').fill('2027-01-16')
   const bcn = page.getByRole('list', { name: 'Flights' }).locator('li').filter({ hasText: 'Wizz Air' }).filter({ hasText: 'Barcelona' })
   await bcn.getByRole('button', { name: 'Watch price' }).click()
@@ -603,8 +618,8 @@ test('watched prices: a whole match trip (out and back) is one watch with a tota
   await page.getByRole('tab', { name: /Fly to a match/ }).click()
   await page.getByLabel('Team country').selectOption({ label: 'Italy' })
   await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
-  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Internazionale – Juventus/ }).click()
-  const straight = page.getByRole('region', { name: 'Straight to the city' })
+  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Inter Milan – Juventus/ }).click()
+  const straight = page.getByRole('region', { name: 'Best option' })
   await expect(straight).toContainText('Bergamo (BGY) → Warsaw (WMI)')   // the way back arrives in the background
   await straight.getByRole('button', { name: 'Watch price' }).click()
   await page.getByRole('tab', { name: /Watched/ }).click()
@@ -612,7 +627,7 @@ test('watched prices: a whole match trip (out and back) is one watch with a tota
   await expect(card).toHaveCount(1)
   await expect(card).toContainText('Total now')
   await expect(card.locator('.pass-leg')).toHaveCount(2)
-  await expect(card).toContainText('Giuseppe Meazza Stadium, Sun 10 Jan')
+  await expect(card).toContainText('Inter Milan – Juventus, Sun 10 Jan')
 })
 
 test('polish: a Polish browser gets the Polish page, the switch goes back to English and is remembered', async ({ browser }) => {
@@ -630,7 +645,7 @@ test('polish: a Polish browser gets the Polish page, the switch goes back to Eng
   await expect(page.getByRole('list', { name: 'Kierunki' }).locator('li').filter({ hasText: 'Mediolan' }).first()).toBeVisible()
 
   // prices in złoty, dates in Polish
-  await page.getByRole('tab', { name: /Jeden dzień/ }).click()
+  await page.getByRole('tab', { name: /Loty w wybrany dzień/ }).click()
   await page.getByLabel('Data wylotu').fill('2027-01-16')
   await expect(page.locator('.summary:visible')).toContainText('sobota, 16 stycznia')
   await expect(page.getByRole('list', { name: 'Loty' }).getByText(/^\d+ zł$/).first()).toBeVisible()
@@ -638,7 +653,7 @@ test('polish: a Polish browser gets the Polish page, the switch goes back to Eng
   await page.getByRole('group', { name: 'Język' }).getByRole('button', { name: 'EN' }).click()
   await expect(page.getByRole('tab', { name: /Explore/ })).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('tab', { name: /One day/ })).toBeVisible()
+  await expect(page.getByRole('tab', { name: /Flights on a day/ })).toBeVisible()
   await ctx.close()
 })
 
@@ -650,8 +665,9 @@ test('header: the name in both languages leads to a fresh home page, the tabs fi
   await expect(page.locator('.hero .origin')).toHaveCount(0)
   await page.getByRole('tab', { name: /Explore/ }).click()
   await expect(page.locator('.hero .origin')).toBeVisible()
+  await direct(page)
   await page.getByRole('group', { name: 'Continents' }).getByRole('button', { name: /Europe/ }).click()
-  await page.getByRole('tab', { name: /One day/ }).click()
+  await page.getByRole('tab', { name: /Flights on a day/ }).click()
   await page.getByRole('link', { name: 'Fly to Match – home page' }).click()
   await expect(page.getByRole('tab', { name: /Fly to a match/ })).toHaveAttribute('aria-selected', 'true')
   await page.getByRole('tab', { name: /Explore/ }).click()
@@ -674,7 +690,7 @@ test('header: the name in both languages leads to a fresh home page, the tabs fi
 
 test('a club page for search engines leads to the search with the match filled in, in its language', async ({ page }) => {
   await page.goto('/pl/mecze')
-  await page.getByRole('link', { name: 'Inter Mediolan' }).click()
+  await page.getByRole('link', { name: /^Inter Mediolan/ }).click()
   await expect(page.getByRole('heading', { name: 'Jak dolecieć na mecz Interu Mediolan', level: 1 })).toBeVisible()
   await expect(page).toHaveURL(/\/pl\/mecz\/inter-mediolan$/)
   await page.getByRole('link', { name: /Sprawdź loty i ceny/ }).click()
@@ -693,6 +709,11 @@ test('support: the coffee link in both languages, on the site and on the club pa
     for (const path of [home, list]) {
       await page.goto(path)
       const coffee = page.getByRole('link', { name })
+      if (path === home) {   // asked for only under results
+        await expect(page.getByRole('region', { name: /Hot matches|Gorące mecze/ })).toBeVisible()
+        await expect(coffee).toHaveCount(0)
+        await page.locator('.hot-match').first().click()
+      }
       await expect(coffee).toHaveAttribute('href', 'https://buycoffee.to/flytomatch')
       await coffee.scrollIntoViewIfNeeded()
       if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/coffee${path.replaceAll('/', '-')}.png` })
@@ -706,20 +727,23 @@ test('fly to a match: only the way back, 2 to 5 days after, kept in a shared lin
   await page.getByRole('tab', { name: /Fly to a match/ }).click()
   await page.getByLabel('Team country').selectOption({ label: 'Italy' })
   await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
-  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Internazionale – Juventus/ }).click()
+  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Inter Milan – Juventus/ }).click()
+  await options(page)
   await page.getByLabel('Trip', { exact: true }).selectOption('back')
   await page.getByLabel('Coming back').selectOption('2')
   await expect(page.getByLabel('Leaving home')).toHaveCount(0)
   await expect(page.getByText(/flying back to/)).toBeVisible()
   await expect(page.getByRole('region', { name: /Getting back/ })).toContainText('→ Warsaw (WMI)')
   await expect(page.getByRole('region', { name: /Getting there/ })).toHaveCount(0)
-  await expect(page.locator('.found')).toContainText(/flights? back/)
+  await expect(page.locator('.found')).toContainText(/for the way back.*Flights back/)
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/only-back.png`, fullPage: true })
   const asked = page.waitForRequest(r => r.url().includes('/api/match/flights') && r.url().includes('after=5&afterFrom=2') && r.url().includes('backOnly=true'))
   await page.getByLabel('Coming back').selectOption('2-5')
   await asked
-  await page.reload()   // kept for the next visit
+  await page.goto('about:blank')
+  await page.goto('/')   // kept for the next visit
   await page.getByRole('tab', { name: /Fly to a match/ }).click()
+  await options(page)
   await expect(page.getByLabel('Coming back')).toHaveValue('2-5')
   await expect(page.getByLabel('Trip', { exact: true })).toHaveValue('back')
   await page.getByLabel('Trip', { exact: true }).selectOption('return')
@@ -742,8 +766,8 @@ test('fly to a match: two flights leaving one airport at the same minute stay tw
   await page.goto('/')
   await page.getByLabel('Team country').selectOption({ label: 'Italy' })
   await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
-  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Internazionale – Juventus/ }).click()
-  await expect(page.locator('.found')).toContainText('cheapest so far')
+  await page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { name: /Inter Milan – Juventus/ }).click()
+  await expect(page.locator('.found')).toContainText(/Cheapest.*so far/)
   await expect(page.getByRole('progressbar', { name: 'Timetables checked' })).toBeVisible()
   await expect(page.locator('.found')).not.toContainText('so far', { timeout: 30_000 })
   await expect(page.getByRole('progressbar', { name: 'Timetables checked' })).toHaveCount(0)
@@ -778,6 +802,7 @@ test('fly to a match: hot matches before a club is picked, one tap leads to its 
   const hot = page.getByRole('region', { name: 'Hot matches' })
   await expect(hot.getByRole('heading')).toContainText('Hot hits in 2 days')
   expect(await hot.getByRole('button').count()).toBeLessThanOrEqual(3)
+  await expect(hot.locator('.hot-price').first()).toContainText(/from PLN|no two-day trip/, { timeout: 30_000 })
   await hot.getByRole('button', { name: /Inter Milan – Juventus/ }).click()
   await expect(page.getByRole('region', { name: 'Fixtures' }).getByRole('button', { pressed: true })).toContainText('Juventus')
   await expect(page.locator('.summary')).toContainText('20:45')
@@ -785,4 +810,20 @@ test('fly to a match: hot matches before a club is picked, one tap leads to its 
   // a two-day trip: there on match day, home the day after
   await expect(page.getByLabel('Leaving home')).toHaveValue('0')
   await expect(page.getByLabel('Coming back')).toHaveValue('1')
+  // only for that match: the usual settings stay as they were
+  expect(await page.evaluate(() => [localStorage.getItem('match-before'), localStorage.getItem('match-after')])).toEqual([null, null])
+})
+
+test('empty screens lead somewhere: watched prices to the matches, route prices to three popular routes', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('tab', { name: /Route prices/ }).click()
+  await page.getByLabel('Month', { exact: true }).selectOption('2027-01')
+  const popular = page.getByRole('list', { name: 'Popular routes' }).getByRole('button')
+  await expect(popular).toHaveCount(3)
+  await expect(popular.first()).toContainText('from PLN')
+  await popular.first().click()
+  await expect(page.getByRole('grid').first()).toBeVisible()
+  await page.getByRole('tab', { name: /Watched/ }).click()
+  await page.getByRole('button', { name: 'Find a flight to a match' }).click()
+  await expect(page.getByRole('tab', { name: /Fly to a match/ })).toHaveAttribute('aria-selected', 'true')
 })

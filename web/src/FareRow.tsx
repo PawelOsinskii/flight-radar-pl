@@ -1,11 +1,11 @@
-import { ago, dealPercent, pln, time, verdictLabel } from './format'
+import { ago, pln, time, verdictLabel } from './format'
 import { FlightFields, Pass, PassRoute } from './Pass'
 import { Arrow, Calendar, External } from './icons'
 import type { Airport, Fare, LinkItem } from './types'
 import { WatchStar } from './Watched'
 import { t } from './i18n'
 
-const isWizz = (a: string) => ['W6', 'W4', 'W9'].includes(a)
+export const isWizz = (a: string) => ['W6', 'W4', 'W9'].includes(a)
 const isRyanair = (a: string) => ['FR', 'RK', 'AL', 'OE'].includes(a)
 /** Where the button leads: the airline's own site for Ryanair and Wizz Air, Google Flights for the others. */
 export const siteOf = (f: Fare) => (isWizz(f.airline) ? 'wizzair.com' : isRyanair(f.airline) ? 'ryanair.com' : 'Google Flights')
@@ -32,16 +32,19 @@ export function Source({ f }: { f: Fare }) {
     : <span className="muted">{t('live price', 'cena na żywo')}, {ago(f.fetchedAtUtc)}</span>
 }
 
-/** "−32% vs typical" – the deal badge, coloured by the verdict. */
-export function DealBadge({ price, rating }: { price: number | null; rating: Fare['rating'] }) {
-  const pct = dealPercent(price, rating.median)
+/** "great price" – the deal badge, coloured by the verdict; a tap shows what is usual on the route. */
+export function DealBadge({ rating }: { rating: Fare['rating'] }) {
   const hint = rating.verdict === 'Unknown'
     ? t(`Not enough prices in this route's history yet (${rating.count}) – the rating appears after more searches.`, `Za mało cen w historii tej trasy (${rating.count}) – ocena pojawi się po kolejnych wyszukiwaniach.`)
     : t(`Cheaper than ${rating.cheaperThan}% of ${rating.count} prices on this route (±30 days). Typically ${pln(rating.median)}, usually ${pln(rating.p25)}–${pln(rating.p75)}.`,
         `Taniej niż ${rating.cheaperThan}% z ${rating.count} cen na tej trasie (±30 dni). Zwykle ${pln(rating.median)}, przeważnie ${pln(rating.p25)}–${pln(rating.p75)}.`)
-  const text = rating.verdict === 'Unknown' ? verdictLabel.Unknown
-    : pct != null && Math.abs(pct) >= 5 ? `${pct > 0 ? '−' : '+'}${Math.abs(pct)}% ${t('vs typical', 'wobec typowej')} · ${verdictLabel[rating.verdict]}` : verdictLabel[rating.verdict]
-  return <span className={`deal ${rating.verdict.toLowerCase()}`} title={hint}>{text}</span>
+  // just the word; the numbers behind it after a tap (a percentage against the median could say the opposite of the word)
+  return (
+    <details className="deal-more">
+      <summary className={`deal ${rating.verdict.toLowerCase()}`}>{verdictLabel[rating.verdict]}</summary>
+      <small className="muted">{hint}</small>
+    </details>
+  )
 }
 
 /** One flight as a boarding pass: route codes, date and times; the stub has the price, the deal badge and where to book. */
@@ -57,7 +60,7 @@ export function DealCard({ f, onPrices }: { f: Fare; onPrices?: () => void }) {
       stub={<>
         <small className="stub-k">{t('Price', 'Cena')}{f.currency !== 'PLN' ? ` · ${f.price} ${f.currency}` : ''}</small>
         <b className="price-big">{pln(f.pln)}</b>
-        <DealBadge price={f.pln} rating={f.rating} />
+        <DealBadge rating={f.rating} />
         <a className="btn primary" href={f.link} target="_blank" rel="noreferrer">{linkLabel(f)} <External size={15} /></a>
         <WatchStar fares={[f]} title={`${f.from.city || f.from.iata} → ${f.to.city || f.to.iata}`} />
         {onPrices && <button type="button" className="btn" onClick={onPrices}><Calendar size={15} /> {t('Price calendar', 'Kalendarz cen')}</button>}
@@ -75,7 +78,7 @@ export function FareLine({ f, pick }: { f: Fare; pick?: React.ReactNode }) {
       </div>
       <div className="fare-line-side">
         <b className="price">{pln(f.pln)}</b>
-        <DealBadge price={f.pln} rating={f.rating} />
+        <DealBadge rating={f.rating} />
         <a href={f.link} target="_blank" rel="noreferrer">{linkLabel(f)} <Arrow size={14} /></a>
         <WatchStar fares={[f]} title={`${f.from.city || f.from.iata} → ${f.to.city || f.to.iata}`} />
         {pick}

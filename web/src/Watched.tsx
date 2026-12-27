@@ -34,14 +34,14 @@ export function checkAll(): Promise<void> {
 export const cheaperCount = (list: Watch[]) => list.filter(w => { const p = watches.price(w); return p != null && p < w.addedPln - 0.5 }).length
 
 /** "☆ Watch price" – adds the flights (one, or the legs of a trip) to the watched list; pressed again removes them. */
-export function WatchStar({ fares, title }: { fares: Fare[]; title: string }) {
+export function WatchStar({ fares, title, small }: { fares: Fare[]; title: string; small?: boolean }) {
   useWatches()
   const [error, setError] = useState('')
   const id = watchId(fares.map(legOf))
   const on = watches.has(id)
   return (
     <>
-      <button type="button" className="btn watch" aria-pressed={on}
+      <button type="button" className={small ? 'link-btn watch' : 'btn watch'} aria-pressed={on}
         onClick={() => { if (on) watches.remove(id); else setError(watches.add(title, fares) ?? '') }}>
         <Star size={15} /> {on ? t('Watching', 'Obserwujesz') : t('Watch price', 'Obserwuj cenę')}
       </button>
@@ -51,7 +51,7 @@ export function WatchStar({ fares, title }: { fares: Fare[]; title: string }) {
 }
 
 /** The watched list: today's price against the price when added, the lowest seen and a small history line. */
-export function WatchedView() {
+export function WatchedView({ onMatches }: { onMatches: () => void }) {
   const list = useWatches()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -63,8 +63,9 @@ export function WatchedView() {
     <section className="card">
       <h2 className="with-icon"><Star /> {t('No watched flights yet', 'Nie obserwujesz jeszcze lotów')}</h2>
       <p className="muted">{pl
-        ? <>Kliknij <b>☆ Obserwuj cenę</b> przy dowolnym locie lub wyjeździe – w zakładkach Jeden dzień, Wyjazd, Ceny trasy albo Doleć na mecz. Cena jest sprawdzana co kilka godzin, gdy ta strona jest otwarta, a tutaj widzisz, czy potaniało.</>
-        : <>Press <b>☆ Watch price</b> on any flight or trip – in One day, Trip, Route prices or Fly to a match. Its price is checked again every few hours while this page is open, and you see here whether it got cheaper.</>}</p>
+        ? <>Kliknij <b>☆ Obserwuj cenę</b> przy dowolnym locie lub wyjeździe – w zakładkach Doleć na mecz, Weekend i wyjazd, Loty w wybrany dzień albo Ceny trasy. Cena jest sprawdzana co kilka godzin, gdy ta strona jest otwarta, a tutaj widzisz, czy potaniało.</>
+        : <>Press <b>☆ Watch price</b> on any flight or trip – in Fly to a match, Weekend & trip, Flights on a day or Route prices. Its price is checked again every few hours while this page is open, and you see here whether it got cheaper.</>}</p>
+      <p><button type="button" className="btn primary" onClick={onMatches}>{t('Find a flight to a match', 'Znajdź lot na mecz')}</button></p>
       <p className="small muted">{t('The list is kept only in this browser – no account, nothing sent anywhere except the flights to price.', 'Lista jest zapisana tylko w tej przeglądarce – bez konta, nic nie jest wysyłane poza lotami do wyceny.')}</p>
     </section>
   )
@@ -111,7 +112,7 @@ function WatchCard({ w }: { w: Watch }) {
         {diff != null && diff !== 0 && <span className={`deal ${diff < 0 ? 'great' : 'expensive'}`}>{diff < 0 ? '↓' : '↑'} {pln(Math.abs(diff))} {diff < 0 ? t('cheaper than when added', 'taniej niż przy dodaniu') : t('dearer than when added', 'drożej niż przy dodaniu')}</span>}
         {diff === 0 && w.checkedAt && <span className="deal typical">{t('Same as when added', 'Tak samo jak przy dodaniu')}</span>}
         {w.history.length > 1 && <small className="muted">{t('Lowest seen', 'Najniższa widziana')} {pln(low)}</small>}
-        {w.legs.length === 1 && w.now?.[0]?.fare && <DealBadge price={w.now[0].fare.pln} rating={w.now[0].fare.rating} />}
+        {w.legs.length === 1 && w.now?.[0]?.fare && <DealBadge rating={w.now[0].fare.rating} />}
         {fares.map((f, i) => (
           <a key={i} className="btn primary" href={f.link} target="_blank" rel="noreferrer">
             {w.legs.length > 1 ? `${f.from.iata}→${f.to.iata}: ` : ''}{w.legs.length > 1 ? siteOf(f) : linkLabel(f)} <External size={15} />

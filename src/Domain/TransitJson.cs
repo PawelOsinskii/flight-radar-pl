@@ -60,8 +60,10 @@ public static class TransitJson
             var lines = rides.Select(l =>
             {
                 var kind = Names[l.GetProperty("mode").GetString()!];
+                // only names with a number help at the stop ("X3", "M4"); "EMR" or "Circle" say little to a visitor
                 var name = l.TryGetProperty("routeShortName", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
-                return string.IsNullOrWhiteSpace(name) ? kind : name.Contains(kind, StringComparison.OrdinalIgnoreCase) || name.Contains(' ') ? name : $"{kind} {name}";
+                if (name is null || !name.Any(char.IsDigit)) return kind;
+                return name.Contains(kind, StringComparison.OrdinalIgnoreCase) || name.Contains(' ') ? name : $"{kind} {name}";   // "FlixBus 480" says it all
             }).ToList();
             list.Add(new Transit(start, end, (int)Math.Round(it.GetProperty("duration").GetDouble() / 60), Math.Max(0, rides.Count - 1), lines));
         }
@@ -73,6 +75,15 @@ public static class TransitJson
     /// and over 3 times the drive, counted as a minute a km. The page then sends to Google Maps.
     /// </summary>
     public static bool Sensible(int minutes, double km) => minutes <= Math.Max(90, 3 * km);
+
+    static readonly Dictionary<string, string> InPolish = new()
+    {
+        ["bus"] = "autobus", ["coach"] = "autokar", ["tram"] = "tramwaj", ["metro"] = "metro", ["ferry"] = "prom", ["train"] = "pociąg", ["funicular"] = "kolejka", ["cable car"] = "kolejka linowa",
+    };
+
+    /// <summary>"bus X3" → "autobus X3".</summary>
+    public static string Polish(string line) =>
+        InPolish.Where(x => line == x.Key || line.StartsWith(x.Key + " ", StringComparison.Ordinal)).OrderByDescending(x => x.Key.Length).Select(x => x.Value + line[x.Key.Length..]).FirstOrDefault() ?? line;
 
     static DateTime Utc(string? s) =>
         DateTime.Parse(s!, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);

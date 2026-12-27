@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AirportPicker } from './AirportPicker'
 import { api } from './api'
-import { day, longDay, monthName, months, place, pln } from './format'
+import { day, longDay, monthName, months, monthVerdict, openingMonth, place, pln, shortTrip } from './format'
 import { Airline, FareLine, linkLabel, siteOf, Times } from './FareRow'
 import { Arrow, Back, Calendar as CalIcon, External, Landing, Plane, Swap, TakeOff } from './icons'
 import type { Airport, Fare, Origin, Stats } from './types'
@@ -17,8 +17,8 @@ export function RouteView({ origin: from, dest, setDest, setOrigin, initialMonth
   origin: Origin; dest: Airport | null; setDest: (a: Airport) => void; setOrigin: (o: Origin) => void; initialMonth?: string
 }) {
   const origin = from.airport
-  const [outMonth, setOutMonth] = useState(initialMonth || months()[0])
-  const [backMonth, setBackMonth] = useState(initialMonth || months()[0])
+  const [outMonth, setOutMonth] = useState(initialMonth || openingMonth())
+  const [backMonth, setBackMonth] = useState(initialMonth || openingMonth())
   const [trip, setTrip] = useStored<'return' | 'oneway'>('route-trip', 'return')
   const oneWay = trip === 'oneway'
   const [out, setOut] = useState<Fare | null>(null)
@@ -36,6 +36,7 @@ export function RouteView({ origin: from, dest, setDest, setOrigin, initialMonth
     if (f && backMonth < f.departure.slice(0, 7)) setBackMonth(f.departure.slice(0, 7))
   }
   const data = outQ.data
+  const short = !oneWay && data && outMonth === backMonth ? shortTrip(data.outbound.filter(f => f.departure.startsWith(outMonth)), data.inbound) : null
   const error = outQ.error || backQ.error
 
   return (
@@ -55,6 +56,7 @@ export function RouteView({ origin: from, dest, setDest, setOrigin, initialMonth
         {dest && <ShareButton title={`${origin.city} – ${dest.city}: ${t('prices', 'ceny')}`} url={() => shareUrl(from, { tab: 'route', to: dest, month: outMonth })} />}
       </div>
       {!dest && <p className="muted">{t('Pick where you want to fly – or click a destination in Explore.', 'Wybierz, dokąd chcesz lecieć – albo kliknij kierunek w zakładce Odkrywaj.')}</p>}
+      {!dest && <Popular origin={from} month={outMonth} onPick={setDest} />}
       {error && <p className="error">{error}</p>}
       {outQ.loading && <p className="loading">{t('Checking prices for', 'Sprawdzam ceny:')} {monthName(outMonth)}…</p>}
       {data && dest && (
@@ -66,6 +68,10 @@ export function RouteView({ origin: from, dest, setDest, setOrigin, initialMonth
               {!out && (oneWay || !back) && <p className="small muted">{oneWay
                 ? t('Tip: click a day and pick a flight – or use the booking link next to it.', 'Podpowiedź: kliknij dzień i wybierz lot – albo od razu użyj linku do rezerwacji obok niego.')
                 : t('Tip: pick a flight there and a flight back – each calendar has its own month.', 'Podpowiedź: wybierz lot tam i lot powrotny – każdy kalendarz ma własny miesiąc.')}</p>}
+              {short && !out && !back && <p className="short-trip">💡 {t('Cheapest for 2–4 days this month:', 'Najtaniej na 2–4 dni w tym miesiącu:')} <b>{day(short.out.departure)} – {day(short.back.departure)}, {pln(short.pln)}</b>
+                <button type="button" className="btn" onClick={() => { setOut(short.out); setBack(short.back) }}>{t('Pick these flights', 'Wybierz te loty')}</button></p>}
+              <p className="legend small" aria-label={t('Colours', 'Kolory')}><span className="muted">{t('Against the other days of the month:', 'Na tle innych dni miesiąca:')}</span>
+                {([['great', t('great', 'świetna')], ['good', t('good', 'dobra')], ['typical', t('usual', 'zwykła')], ['expensive', t('dear', 'droga')]] as const).map(([c, n]) => <span key={c}><i className={`cell-colour ${c}`} /> {n}</span>)}</p>
               <Calendar icon={<TakeOff />} title={`${place(origin)} → ${place(dest)}`} month={outMonth} fares={data.outbound} stats={data.outboundStats}
                 next={data.nextOutbound} onMonth={setOutMonth} chosen={out} onChoose={pickOut} kind="out" oneWay={oneWay} />
               {oneWay ? null : backData
@@ -83,6 +89,29 @@ export function RouteView({ origin: from, dest, setDest, setOrigin, initialMonth
         </>
       )}
     </>
+  )
+}
+
+// the airports of cities most people fly to for a weekend
+const LIKED = ['BCN', 'FCO', 'CIA', 'STN', 'LTN', 'LGW', 'CDG', 'BVA', 'BGY', 'MXP', 'LIS', 'OPO', 'ATH', 'AMS', 'EIN', 'MLA', 'AGP', 'MAD', 'VLC', 'NAP', 'CPH', 'BUD', 'PRG', 'VIE']
+
+/** Nothing picked yet: three liked places with a direct flight and its cheapest price that month. */
+function Popular({ origin, month, onPick }: { origin: Origin; month: string; onPick: (a: Airport) => void }) {
+  const { data } = usePolling(`popular:${origin.airport.iata}:${origin.only}:${month}`, () => api.routes(origin, month))
+  const priced = (data?.destinations ?? []).filter(d => d.fromPln != null).sort((a, b) => a.fromPln! - b.fromPln!)
+  const liked = priced.filter(d => LIKED.includes(d.airport.iata))
+  const three = [...liked, ...priced.filter(d => !liked.includes(d))].filter((d, i, l) => l.findIndex(x => x.airport.city === d.airport.city) === i).slice(0, 3)
+  if (three.length === 0) return null
+  return (
+    <ul className="tiles" aria-label={t('Popular routes', 'Popularne trasy')}>
+      {three.map(d => (
+        <li key={d.airport.iata}><button type="button" className="tile" onClick={() => onPick(d.airport)}>
+          <span className="tile-code" aria-hidden="true">{d.airport.iata}</span>
+          <span className="tile-text"><b>{d.airport.city || d.airport.name}</b><span className="from-price">{t('from', 'od')} <b>{pln(d.fromPln)}</b> {t('one way', 'w jedną stronę')}</span></span>
+          <Arrow size={18} />
+        </button></li>
+      ))}
+    </ul>
   )
 }
 
@@ -140,6 +169,7 @@ function Calendar({ icon, title, month, fares, stats, next, onMonth, chosen, onC
     }
     return m
   }, [fares])
+  const verdict = useMemo(() => monthVerdict([...byDay.values()].flatMap(l => (l[0].pln == null ? [] : [l[0].pln]))), [byDay])
   const first = new Date(`${month}-01T12:00:00`)
   const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
   const lead = (first.getDay() + 6) % 7
@@ -171,7 +201,7 @@ function Calendar({ icon, title, month, fares, stats, next, onMonth, chosen, onC
           const isChosen = chosen?.departure.slice(0, 10) === d
           return (
             <button key={d} type="button" role="gridcell" disabled={!best || early}
-              className={`cell ${best && !early ? best.rating.verdict.toLowerCase() : 'none'} ${picked === d ? 'picked' : ''} ${isChosen ? 'chosen' : ''}`}
+              className={`cell ${best && !early ? (best.pln == null ? 'typical' : verdict(best.pln).toLowerCase()) : 'none'} ${picked === d ? 'picked' : ''} ${isChosen ? 'chosen' : ''}`}
               onClick={() => setPicked(picked === d ? null : d)} aria-label={`${longDay(d)}${best ? `, ${t('from', 'od')} ${pln(best.pln)}` : `, ${t('no flights', 'brak lotów')}`}${isChosen ? `, ${t('picked', 'wybrany')}` : ''}`}>
               <span className="n">{Number(d.slice(8))}{isChosen && ' ✓'}</span>
               {best && <b>{pln(best.pln)}</b>}

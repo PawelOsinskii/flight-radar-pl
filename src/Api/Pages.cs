@@ -38,7 +38,25 @@ public static class Pages
 
         foreach (var pl in new[] { true, false })
         {
-            app.MapMethods(ClubPages.ListPath(pl), read, (HttpContext ctx, TeamBook teams) => Page(ctx, ListPage(teams, Base(ctx), pl)));
+            app.MapMethods(ClubPages.ListPath(pl), read, async (HttpContext ctx, TeamBook teams, Football football, CacheStore cache, AirportBook book, TimeProvider clock) =>
+            {
+                var now = clock.GetUtcNow().UtcDateTime;
+                var key = Base(ctx) + ClubPages.ListPath(pl);
+                if (Ready.TryGetValue(key, out var kept) && kept.Until > now) return Page(ctx, kept.Html);
+                // the next home match of every club, with a price when somebody has looked it up in the last day
+                var next = new Dictionary<string, NextMatch>();
+                var upcoming = await football.Upcoming();
+                foreach (var c in ClubPages.All)
+                    if (teams.Find(c.TeamId) is { } t && ClubPages.Home(upcoming, t, now).FirstOrDefault() is { } f)
+                    {
+                        var hit = await cache.Peek(Endpoints.TripKey(pl ? "PL" : "GB", t, f.KickoffUtc), TimeSpan.FromHours(24));
+                        var price = hit is null ? null : JsonSerializer.Deserialize<Endpoints.HotPrice>(hit.Body);
+                        next[c.TeamId] = new(f, price?.Pln, book.Find(price?.Iata) is { } a ? pl ? PlaceNames.Pl(a.CityPl ?? a.City) : a.City : null);
+                    }
+                var html = ListPage(teams, Base(ctx), pl, next);
+                Ready[key] = (now.AddMinutes(30), html);
+                return Page(ctx, html);
+            });
             app.MapMethods(pl ? "/pl/mecz/{slug}" : "/en/match/{slug}", read,
                 async (HttpContext ctx, string slug, TeamBook teams, AirportBook book, Ryanair ryanair, Wizz wizz, Football football, Notes notes, TimeProvider clock) =>
                 {
@@ -218,13 +236,24 @@ public static class Pages
         return Layout(site, pl, title, description, ClubPages.Path(club, true), ClubPages.Path(club, false), sb.ToString(), $"<script type=\"application/ld+json\">{crumbs}</script>");
     }
 
-    public static string ListPage(TeamBook teams, string site, bool pl)
+    public record NextMatch(Fixture Match, decimal? Pln, string? From);
+
+    public static string ListPage(TeamBook teams, string site, bool pl, IReadOnlyDictionary<string, NextMatch>? next = null)
     {
         var title = pl ? "Jak dolecieć na mecz – kluby, lotniska i loty z Polski" : "How to fly to a football match – clubs, airports and direct flights";
         var sb = new StringBuilder($"<nav class=\"crumbs\"><a href=\"{ClubPages.HomePath(pl)}\">{(pl ? "Doleć na mecz" : "Fly to Match")}</a> › {(pl ? "Kluby" : "Clubs")}</nav>");
         sb.Append($"<h1>{(pl ? "Jak dolecieć na mecz?" : "How to fly to a match")}</h1><p class=\"lead\">{(pl ? "Wybierz klub i zobacz, które lotnisko jest najbliżej stadionu, skąd z Polski dolecisz bez przesiadki i kiedy są najbliższe mecze. W wyszukiwarce znajdziesz też ponad 800 innych klubów z Europy." : "Pick a club to see the airports nearest to the stadium, direct flights and the next home matches. The search has more than 800 other European clubs.")}</p>");
         foreach (var g in ClubPages.All.Select(c => (Club: c, Team: teams.Find(c.TeamId))).Where(x => x.Team is not null).GroupBy(x => Zones.Country(x.Team!.Country)))
-            sb.Append($"<h2>{E(Country(g.Key, pl))}</h2><ul class=\"links\">{string.Concat(g.Select(x => $"<li><a href=\"{ClubPages.Path(x.Club, pl)}\">{E(pl ? x.Club.Pl : x.Club.En)}</a> <small>{E(x.Club.Stadium ?? x.Team!.Venue)}</small></li>"))}</ul>");
+            sb.Append($"<h2>{E(Country(g.Key, pl))}</h2><ul class=\"clubs\">{string.Concat(g.Select(x => $"<li><a href=\"{ClubPages.Path(x.Club, pl)}\"><b>{E(pl ? x.Club.Pl : x.Club.En)}</b><small>{E(x.Club.Stadium ?? x.Team!.Venue)}</small>{Next(x.Club.TeamId, x.Team!)}</a></li>"))}</ul>");
+
+        string Next(string id, Team team)
+        {
+            if (next?.GetValueOrDefault(id) is not { } n) return "";
+            var local = Zones.ToLocal(n.Match.KickoffUtc, team.Country);
+            var away = n.Match.AwayTeam is { } a ? PlaceNames.Club(pl ? a.NamePl ?? a.Name : a.Name) : n.Match.Away;
+            var price = n.Pln is { } p ? pl ? $"<em>od {p:0} zł{(n.From is null ? "" : $" · {E(n.From)}")}</em>" : $"<em>from PLN {p:0}{(n.From is null ? "" : $" · {E(n.From)}")}</em>" : "";
+            return $"<span>{E(local.ToString("d MMM", pl ? Pl : En))} · {E(away)}</span>{price}";
+        }
         sb.Append($"<p><a class=\"cta\" href=\"{ClubPages.HomePath(pl)}\">{(pl ? "Szukaj lotów" : "Search flights")}</a></p>");
         return Layout(site, pl, title, pl ? "Real Madryt, Barcelona, Inter, Liverpool, Bayern i inne: które lotnisko jest najbliżej stadionu, skąd z Polski dolecisz bez przesiadki i kiedy są najbliższe mecze." : "Real Madrid, Barcelona, Inter, Liverpool, Bayern and more: the airport nearest to the stadium, direct flights and the next home matches.",
             ClubPages.ListPath(true), ClubPages.ListPath(false), sb.ToString());
@@ -287,6 +316,8 @@ public static class Pages
         .cta{display:inline-block;background:var(--cta);color:#fff;font-weight:700;text-decoration:none;padding:12px 18px;border-radius:6px}
         .list,.links{list-style:none;padding:0;margin:0;display:grid;gap:8px}.list li{display:flex;gap:12px;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px 14px}
         .list span{display:block;color:var(--muted);font-size:.92rem}.list a{white-space:nowrap;font-weight:600}.links{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+        .clubs{list-style:none;padding:0;margin:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}.clubs a{display:grid;gap:2px;height:100%;align-content:start;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px 14px;color:var(--text);text-decoration:none}
+        .clubs a:hover{border-color:var(--cta)}.clubs span{font-size:.92rem}.clubs em{font-style:normal;font-weight:700;color:var(--link)}
         .airports{display:grid;gap:10px}.airports section{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px 16px}.airports p{margin:.3em 0}.airports ul{margin:.2em 0;padding-left:1.2em}
         .coffee{display:inline-block;padding:.55rem 1rem;border-radius:6px;background:#ffdd57;color:#2b2100;font-weight:700;text-decoration:none}
         footer{margin-top:2.5em;border-top:1px solid var(--line);color:var(--muted);font-size:.92rem}@media (max-width:560px){.list li{flex-direction:column;align-items:flex-start;gap:6px}}

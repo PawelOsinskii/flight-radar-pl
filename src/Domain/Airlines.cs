@@ -33,6 +33,44 @@ public static class Airlines
         new AirlineInfo("DE", "Condor", "#FDB913"), new AirlineInfo("EK", "Emirates", "#D71921"),
         new AirlineInfo("FZ", "flydubai", "#1B3E6F"), new AirlineInfo("J2", "Azerbaijan Airlines", "#00B5E2"),
         new AirlineInfo("3Z", "Smartwings Poland", "#0067B1"), new AirlineInfo("QS", "Smartwings", "#0067B1"),
+        new AirlineInfo("BQ", "SkyAlps", "#1D3C6E"),
+        new AirlineInfo("BJ", "Nouvelair", "#C8102E"),
+        new AirlineInfo("NO", "Neos", "#00529B"),
+        new AirlineInfo("SN", "Brussels Airlines", "#00235F"),
+        new AirlineInfo("UX", "Air Europa", "#0B4DA2"),
+        new AirlineInfo("LG", "Luxair", "#009FE3"),
+        new AirlineInfo("LY", "El Al", "#00338D"),
+        new AirlineInfo("IZ", "Arkia", "#F58220"),
+        new AirlineInfo("6H", "Israir", "#0072CE"),
+        new AirlineInfo("A9", "Georgian Airways", "#8C1D40"),
+        new AirlineInfo("VF", "AJet", "#0A5EB0"),
+        new AirlineInfo("SM", "Air Cairo", "#00539B"),
+        new AirlineInfo("MS", "EgyptAir", "#00205B"),
+        new AirlineInfo("TU", "Tunisair", "#D71920"),
+        new AirlineInfo("AT", "Royal Air Maroc", "#C20E1A"),
+        new AirlineInfo("SV", "Saudia", "#006C35"),
+        new AirlineInfo("XY", "flynas", "#00A9A5"),
+        new AirlineInfo("RJ", "Royal Jordanian", "#6D1F2E"),
+        new AirlineInfo("KC", "Air Astana", "#00558C"),
+        new AirlineInfo("HY", "Uzbekistan Airways", "#0072BC"),
+        new AirlineInfo("KE", "Korean Air", "#00256C"),
+        new AirlineInfo("5F", "FlyOne", "#EE7203"),
+        new AirlineInfo("H4", "HiSky", "#1B3F8B"),
+        new AirlineInfo("WF", "Widerøe", "#00693C"),
+        new AirlineInfo("DS", "easyJet Switzerland", "#FF6600"),
+        new AirlineInfo("EC", "easyJet Europe", "#FF6600"),
+        new AirlineInfo("4Y", "Discover Airlines", "#05164D"),
+        new AirlineInfo("I2", "Iberia Express", "#D7192D"),
+        new AirlineInfo("AZ", "ITA Airways", "#0057B8"),
+        new AirlineInfo("TB", "TUI fly Belgium", "#D40E14"),
+        new AirlineInfo("OR", "TUI fly Netherlands", "#D40E14"),
+        new AirlineInfo("BY", "TUI Airways", "#D40E14"),
+        new AirlineInfo("UA", "United", "#002244"),
+        new AirlineInfo("AA", "American Airlines", "#0078D2"),
+        new AirlineInfo("DL", "Delta", "#C01933"),
+        new AirlineInfo("AC", "Air Canada", "#D8292F"),
+        new AirlineInfo("OA", "Olympic Air", "#00529B"),
+        new AirlineInfo("GQ", "SKY express", "#0B2D71"),
     }.ToDictionary(a => a.Code, StringComparer.OrdinalIgnoreCase);
 
     public static AirlineInfo Info(string code) => Known.GetValueOrDefault(code) ?? new AirlineInfo(code.ToUpperInvariant(), code.ToUpperInvariant(), "#6B7280");
@@ -57,6 +95,16 @@ public static class Airlines
         var q = back is null ? $"Flights from {from} to {to} on {d} one way" : $"Flights from {from} to {to} on {d} returning {b}";
         return "https://www.google.com/travel/flights?hl=en&curr=PLN&q=" + Uri.EscapeDataString(q);
     }
+
+    /// <summary>
+    /// A route that starts only later. The airline's start date is often just the next flight of an old route, so a date within 30 days says nothing.
+    /// </summary>
+    public static bool IsNew(DateOnly? since, DateOnly today) => since >= today.AddDays(30);
+
+    /// <summary>The same page of the airline (or of the search) in Polish.</summary>
+    public static string InPolish(string url) => url
+        .Replace("www.ryanair.com/gb/en/", "www.ryanair.com/pl/pl/").Replace("wizzair.com/en-gb/", "wizzair.com/pl-pl/")
+        .Replace("travel/flights?hl=en", "travel/flights?hl=pl").Replace("locale=en-GB", "locale=pl-PL");
 
     /// <summary>
     /// One return search for an outbound and a return flight picked separately – when the airline sells them together
