@@ -88,7 +88,7 @@ public static class ClubPages
             .Select(r => (Airport: book.Find(r.Other), r.Airline, r.Since)).Where(r => r.Airport is not null)
             .GroupBy(r => r.Airport!.Iata)
             .Select(g => new DirectFrom(g.First().Airport!, g.Select(r => Airlines.Info(Airlines.IsRyanair(r.Airline) ? "FR" : Airlines.IsWizz(r.Airline) ? "W6" : r.Airline).Name).Distinct().Order().ToList(),
-                g.Any(r => r.Since is null || r.Since <= today) ? null : g.Min(r => r.Since)))
+                g.Any(r => !Airlines.IsNew(r.Since, today)) ? null : g.Min(r => r.Since)))
             .OrderBy(d => d.Airport.City, StringComparer.OrdinalIgnoreCase).ThenBy(d => d.Airport.Name).ToList();
         var countries = from.GroupBy(d => d.Airport.Country).Select(g => (g.Key, (IReadOnlyList<DirectFrom>)g.ToList()))
             .OrderByDescending(c => c.Item2.Count).ThenBy(c => c.Key, StringComparer.Ordinal).ToList();

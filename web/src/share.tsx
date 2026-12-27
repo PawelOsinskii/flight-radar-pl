@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { api } from './api'
 import { Share as ShareIcon } from './icons'
 import type { Side } from './Places'
@@ -108,9 +108,20 @@ export async function readShared(hash: string, find: Lookup = lookup): Promise<{
   }
 }
 
+/** Which tab is open, and who to tell that a search was made on it. */
+export const SearchContext = createContext<{ active: string; made: (tab: string) => void }>({ active: '', made: () => {} })
+
 /** "Share": the phone's share sheet, otherwise the link is copied. */
 export function ShareButton({ url, title }: { url: () => string | null; title: string }) {
   const [done, setDone] = useState('')
+  const { active, made } = useContext(SearchContext)
+  const hash = new URL(url() ?? location.href).hash
+  // the search of the open tab is also the address of the page (replaced, so "back" still leaves the page)
+  useEffect(() => {
+    if (!hash.startsWith(`#/${active}?`)) return
+    if (location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash)
+    made(active)
+  }, [hash, active, made])
   const click = async () => {
     const u = url()
     if (!u) return

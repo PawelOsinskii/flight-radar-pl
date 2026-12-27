@@ -7,20 +7,23 @@ public record TeamDto(string Id, string Name, string Country, string League, str
 
 /// <param name="KickoffLocal">Kickoff in the stadium's local time; KickoffKnown false – only the day is set yet.</param>
 public record FixtureDto(string Competition, DateTime KickoffUtc, DateTime KickoffLocal, bool KickoffKnown, string Home, string Away,
-    string Venue, TeamDto? HomeTeam, TeamDto? AwayTeam);
+    string Venue, TeamDto? HomeTeam, TeamDto? AwayTeam, decimal? FromPln = null, string? FromCity = null, DateTime? CheckedAtUtc = null);
+
+/// <summary>A city to leave from (or to come back to, when only the way home is asked for) and its cheapest price – there and back unless one way.</summary>
+public record CityPriceDto(string Key, string City, decimal Pln);
 
 /// <param name="LandBy">The latest landing (the airport's local time) to make the kickoff; LeaveFrom – the earliest flight home.</param>
-public record NearDto(AirportDto Airport, double Km, int MarginMinutes, DateTime LandBy, DateTime LeaveFrom, string Directions);
+public record NearDto(AirportDto Airport, double Km, int MarginMinutes, DateTime LandBy, DateTime LeaveFrom, string Directions, string? Link = null);
 
 public record JourneyDto(IReadOnlyList<FareDto> Legs, AirportDto Near, double Km, decimal Pln, bool Direct);
 public record MatchTripDto(JourneyDto Out, JourneyDto Back, decimal TotalPln, StayDto? Stay);
-public record StayDto(DateOnly CheckIn, DateOnly CheckOut, int Nights, string City, bool ByTheAirport, bool EarlyFlight, string Booking, string Map);
+public record StayDto(DateOnly CheckIn, DateOnly CheckOut, int Nights, string City, bool ByTheAirport, bool EarlyFlight, string Booking, string Map, StayDto? Last = null);
 public record PartnerLinks(string? Booking);
 
 public record MatchResult(DateTime KickoffLocal, DateTime KickoffUtc, IReadOnlyList<AirportDto> Home, IReadOnlyList<AirportDto> ReturnTo, bool SameCity,
     IReadOnlyList<NearDto> Near,
     IReadOnlyList<JourneyDto> There, IReadOnlyList<JourneyDto> Back, IReadOnlyList<MatchTripDto> Trips, IReadOnlyList<StraightDto> Straights, bool OneWay, bool Changes, int Pending,
-    IReadOnlyList<string> Notes, bool BackOnly = false);
+    IReadOnlyList<string> Notes, bool BackOnly = false, IReadOnlyList<CityPriceDto>? Cities = null);
 
 public record StraightDto(JourneyDto Out, JourneyDto? Back, bool BackStraight, decimal TotalPln, StayDto? Stay);
 
@@ -28,14 +31,24 @@ public record TransitDto(int Minutes, int Changes, IReadOnlyList<string> Lines, 
 
 public static partial class Endpoints
 {
-    static TeamDto Dto(Team t) => new(t.Id, Lang.T(t.Name, t.NamePl ?? t.Name), t.Country, t.League, t.Venue, t.City, t.Lat, t.Lon);
+    static TeamDto Dto(Team t) => new(t.Id, PlaceNames.Club(Lang.T(t.Name, t.NamePl ?? t.Name)), t.Country, t.League, t.Venue, PlaceNames.City(t, Lang.Pl), t.Lat, t.Lon);
 
     static FixtureDto Dto(Fixture f)
     {
         var country = f.HomeTeam?.Country ?? f.AwayTeam?.Country ?? "PL";
-        return new(f.Competition, f.KickoffUtc, Zones.ToLocal(f.KickoffUtc, country), f.KickoffKnown, f.Home, f.Away, f.Venue,
+        return new(f.Competition, f.KickoffUtc, Zones.ToLocal(f.KickoffUtc, country), f.KickoffKnown, Name(f.HomeTeam, f.Home), Name(f.AwayTeam, f.Away), f.Venue,
             f.HomeTeam is { } h ? Dto(h) : null, f.AwayTeam is { } a ? Dto(a) : null);
+
+        // the same name as in the list of clubs, not the feed's own ("Internazionale", "Nott'm Forest")
+        static string Name(Team? t, string feed) => t is null ? feed : Dto(t).Name;
     }
+
+    /// <summary>The cheapest two-day trip to a match found lately; no price – looked up and there is none.</summary>
+    internal record HotPrice(decimal? Pln, string? Iata);
+    static readonly TimeSpan HotKeep = TimeSpan.FromHours(24);
+    internal static string TripKey(string from, Team t, DateTime kickoffUtc) => HotKey(from, t.Lat, t.Lon, kickoffUtc).Replace("hot:", "trip:");
+    static string HotKey(string from, double lat, double lon, DateTime kickoffUtc) =>
+        string.Create(CultureInfo.InvariantCulture, $"hot:{from}:{lat:F3}:{lon:F3}:{kickoffUtc:yyyyMMddHHmm}");
 
     /// <summary>Radius choices for airports near the stadium.</summary>
     static readonly double[] Radii = [100, 250, 500];
@@ -55,12 +68,31 @@ public static partial class Endpoints
         });
 
         // a few big matches of the next weeks, for a visitor who has not picked a club
-        api.MapGet("/hot", async (string? from, Football football, TimeProvider clock) =>
-            Results.Ok(HotMatches.Pick(await football.Upcoming(), clock.GetUtcNow().UtcDateTime, from).Select(Dto).ToList()));
+        api.MapGet("/hot", async (string? from, Football football, TimeProvider clock, CacheStore cache, AirportBook book) =>
+        {
+            var all = (await football.Upcoming()).ToList();
+            var land = (from ?? "PL").ToUpperInvariant();
+            var picked = new List<FixtureDto>();
+            for (var round = 0; round < 5; round++)
+            {
+                picked.Clear();
+                var none = new List<Fixture>();   // looked up today and no two-day trip: another match takes its place
+                foreach (var f in HotMatches.Pick(all, clock.GetUtcNow().UtcDateTime, from))
+                {
+                    var hit = await cache.Peek(HotKey(land, f.HomeTeam!.Lat, f.HomeTeam.Lon, f.KickoffUtc), HotKeep);
+                    var price = hit is null ? null : System.Text.Json.JsonSerializer.Deserialize<HotPrice>(hit.Body);
+                    if (price is { Pln: null }) none.Add(f);
+                    picked.Add(price?.Pln is { } pln ? Dto(f) with { FromPln = pln, FromCity = book.Find(price.Iata) is { } a ? Dto(a).City : price.Iata, CheckedAtUtc = hit!.FetchedAtUtc } : Dto(f));
+                }
+                if (none.Count == 0) break;
+                all = all.Except(none).ToList();
+            }
+            return Results.Ok(picked);
+        });
 
         api.MapGet("/flights", async (double? lat, double? lon, string? country, string? kickoff, string? from, string? fromCity, bool? fromOnly, double? fromKm,
             string? to, string? toCity, bool? toOnly, double? toKm, double? radius,
-            string? changes, int? before, int? after, int? afterFrom, bool? oneWay, bool? backOnly, int? travellers, PartnerLinks partners, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp, FetchQueue queue, PriceLog log, Rates rates,
+            string? changes, int? before, int? after, int? afterFrom, bool? oneWay, bool? backOnly, int? travellers, PartnerLinks partners, CacheStore cache, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp, FetchQueue queue, PriceLog log, Rates rates,
             Notes notes, TimeProvider clock) =>
         {
             if (lat is null || lon is null || string.IsNullOrWhiteSpace(country)) return Error(Lang.T("Pick the stadium.", "Wybierz stadion."));
@@ -236,22 +268,52 @@ public static partial class Endpoints
             JourneyDto J(Journey j) => new(j.Legs.Select(map.Fare).ToList(), Dto(j.Near), Math.Round(j.Km), j.Pln, j.Direct);
             var nearDtos = near.Select(x => new NearDto(Dto(x.Airport), Math.Round(x.Km), (int)MatchTravel.Margin(x.Km).TotalMinutes,
                 Zones.ToLocal(MatchTravel.LandBy(m, x.Km), x.Airport.Country), Zones.ToLocal(MatchTravel.LeaveFrom(m, x.Km), x.Airport.Country),
-                MatchTravel.DirectionsLink(x.Airport, m.Lat, m.Lon))).ToList();
+                MatchTravel.DirectionsLink(x.Airport, m.Lat, m.Lon), AirportLinks.To(x.Airport.Iata, Lang.Pl))).ToList();
             var trips = one ? [] : MatchTravel.Trips(there, back, sameCity);
             var straights = MatchTravel.Straights(there, back, near, sameCity);
             var stadiumCity = near.Count > 0 ? near.MinBy(x => x.Km).Airport.City : null;
             var people = Math.Clamp(travellers ?? 1, 1, 9);
             StayDto? StayOf(Journey o, Journey? b) =>
-                stadiumCity is null || Stay.For(o, b, m, stadiumCity) is not { } s ? null
-                    : new(s.CheckIn, s.CheckOut, s.Nights, Lang.Pl ? book.All.FirstOrDefault(a => a.City == s.City && a.CityPl != null)?.CityPl ?? s.City : s.City, s.ByTheAirport, s.EarlyFlight,
-                        Stay.Partner(Stay.BookingLink(s, people), partners.Booking), Stay.MapLink(s));
+                stadiumCity is null || Stay.For(o, b, m, stadiumCity) is not { } s ? null : Night(s);
+            StayDto Night(StayPlan s) =>
+                new(s.CheckIn, s.CheckOut, s.Nights, Lang.Pl ? PlaceNames.Pl(book.All.FirstOrDefault(a => a.City == s.City && a.CityPl != null)?.CityPl ?? s.City) : s.City, s.ByTheAirport, s.EarlyFlight,
+                    Stay.Partner(Stay.BookingLink(s, people), partners.Booking), Stay.MapLink(s), s.Last is { } last ? Night(last) : null);
             StraightDto SDto(StraightTrip straight) =>
                 one ? new StraightDto(J(straight.Out), null, false, straight.Out.Pln, StayOf(straight.Out, null))
                 : new StraightDto(J(straight.Out), straight.Back is null ? null : J(straight.Back), straight.BackStraight, straight.TotalPln,
                     straight.Back is null ? null : StayOf(straight.Out, straight.Back));
+            // the cheapest price from every city: what the whole trip costs, so the cities can be compared
+            string City1(Airport a) => Dto(a).City;
+            var cities = (one ? there.Select(j => (End: j.First.From, j.Pln)) : homeward ? back.Select(j => (End: j.Last.To, j.Pln)) : trips.Select(t => (End: t.Out.First.From, Pln: t.TotalPln)))
+                .GroupBy(x => Metro.Key(x.End)).Select(g => (g.Key, Best: g.MinBy(x => x.Pln)))
+                .Select(x => new CityPriceDto(x.Key, book.Find(x.Best.End) is { } a ? City1(a) : x.Key, x.Best.Pln)).OrderBy(x => x.Pln).ToList();
+            // home again to a city nothing leaves from in time: such a flight back is no use
+            var leaving = there.Select(j => Metro.Key(j.First.From)).ToHashSet();
+            var useful = sameCity && !one && !homeward && there.Count > 0 ? back.Where(j => leaving.Contains(Metro.Key(j.Last.To))).ToList() : back;
+            // the price on the cards of the hot matches: a two-day trip from a whole country
+            if (pending == 0 && leave == 0 && stay == 1 && stayFrom == 0 && sameCity && !one && !homeward && string.IsNullOrEmpty(fromCity) && r == 250 && near.Count > 0)
+            {
+                var key = HotKey((from ?? "PL").ToUpperInvariant(), m.Lat, m.Lon, m.KickoffUtc);
+                if (await cache.Peek(key, TimeSpan.FromHours(1)) is null)
+                {
+                    var best = trips.Count > 0 ? trips.MinBy(t => t.TotalPln) : null;
+                    await cache.GetOrLoad(key, TimeSpan.Zero, () => Task.FromResult(System.Text.Json.JsonSerializer.Serialize(new HotPrice(best?.TotalPln, best?.Out.First.From))));
+                }
+            }
+            // and the cheapest usual trip, for the list of clubs
+            if (pending == 0 && sameCity && !one && !homeward && string.IsNullOrEmpty(fromCity) && r == 250 && stay <= 2 && stayFrom == 0 && trips.Count > 0)
+            {
+                var key = HotKey((from ?? "PL").ToUpperInvariant(), m.Lat, m.Lon, m.KickoffUtc).Replace("hot:", "trip:");
+                if (await cache.Peek(key, TimeSpan.FromHours(1)) is null)
+                {
+                    var best = trips.MinBy(t => t.TotalPln)!;
+                    await cache.GetOrLoad(key, TimeSpan.Zero, () => Task.FromResult(System.Text.Json.JsonSerializer.Serialize(new HotPrice(best.TotalPln, best.Out.First.From))));
+                }
+            }
+            var shown = trips.Take(60).Concat(trips.GroupBy(t => Metro.Key(t.Out.First.From)).SelectMany(g => g.Take(6))).Distinct().OrderBy(t => t.TotalPln).ToList();
             return Results.Ok(new MatchResult(local, m.KickoffUtc, home.Select(Dto).ToList(), ret.Select(Dto).ToList(), sameCity, nearDtos,
-                MatchTravel.PerCity(there, j => j.First.From).Select(J).ToList(), MatchTravel.PerCity(back, j => j.Last.To).Select(J).ToList(),
-                trips.Take(60).Select(t => new MatchTripDto(J(t.Out), J(t.Back), t.TotalPln, StayOf(t.Out, t.Back))).ToList(), straights.Select(SDto).ToList(), one, withChanges, pending, notes.All, homeward));
+                MatchTravel.PerCity(there, j => j.First.From).Select(J).ToList(), MatchTravel.PerCity(useful, j => j.Last.To).Select(J).ToList(),
+                shown.Select(t => new MatchTripDto(J(t.Out), J(t.Back), t.TotalPln, StayOf(t.Out, t.Back))).ToList(), straights.Select(SDto).ToList(), one, withChanges, pending, notes.All, homeward, cities));
         });
 
         api.MapGet("/transit", async (string? airport, double? lat, double? lon, string? kickoff, string? country, AirportBook book, TransitPlanner transit) =>
@@ -262,7 +324,7 @@ public static partial class Endpoints
             // be at the stadium an hour before kickoff
             var (best, typical) = await transit.Plan(a, lat.Value, lon.Value, Zones.ToUtc(local, country).AddHours(-1));
             return best is null ? Results.NoContent()
-                : Results.Ok(new TransitDto(best.Minutes, best.Changes, best.Lines,
+                : Results.Ok(new TransitDto(best.Minutes, best.Changes, Lang.Pl ? best.Lines.Select(TransitJson.Polish).ToList() : best.Lines,
                     Zones.ToLocal(best.DepartUtc, a.Country), Zones.ToLocal(best.ArriveUtc, country), typical));
         });
     }

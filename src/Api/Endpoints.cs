@@ -7,10 +7,10 @@ public static partial class Endpoints
 {
     /// <summary>The airport for the page – with Polish city and airport names on a Polish page ("Mediolan", "Rzym").</summary>
     public static AirportDto Dto(Airport a) => Lang.Pl
-        ? new(a.Iata, a.NamePl ?? a.Name, a.CityPl ?? a.City, a.Country, a.Lat, a.Lon, Metro.Key(a.Iata))
+        ? new(a.Iata, a.NamePl ?? a.Name, PlaceNames.Pl(a.CityPl ?? a.City), a.Country, a.Lat, a.Lon, Metro.Key(a.Iata))
         : new(a.Iata, a.Name, a.City, a.Country, a.Lat, a.Lon, Metro.Key(a.Iata));
 
-    static IReadOnlyList<LinkDto>? Links(IReadOnlyList<(string Name, string Url)> l) => l.Count == 0 ? null : l.Select(x => new LinkDto(x.Name, x.Url)).ToList();
+    static IReadOnlyList<LinkDto>? Links(IReadOnlyList<(string Name, string Url)> l) => l.Count == 0 ? null : l.Select(x => new LinkDto(x.Name, Lang.Url(x.Url)!)).ToList();
 
     static AirportDto Dto(AirportBook book, string iata) =>
         book.Find(iata) is { } a ? Dto(a) : new AirportDto(iata, iata, iata, "", 0, 0, iata);
@@ -79,7 +79,7 @@ public static partial class Endpoints
                     var to = book.Find(g.Key)!;
                     var km = city.Min(a => Geo.Km(a, to));
                     var airlines = g.DistinctBy(x => (x.Airline, x.From))
-                        .Select(x => { var i = Airlines.Info(x.Airline); return new AirlineDto(i.Code, i.Name, i.Color, x.From, x.Since > today ? x.Since : null); })
+                        .Select(x => { var i = Airlines.Info(x.Airline); return new AirlineDto(i.Code, i.Name, i.Color, x.From, Airlines.IsNew(x.Since, today) ? x.Since : null); })
                         .OrderBy(x => x.Name).ThenBy(x => x.From).ToList();
                     return new DestinationDto(Dto(to), (int)Math.Round(km), airlines);
                 })
@@ -157,6 +157,7 @@ public static partial class Endpoints
                     }).ToList();
                     var day = DateOnly.FromDateTime(c.Departure);
                     var search = Airlines.CompareLinks("", city[0].Iata, to.Iata, day).First(x => x.Name == "Google Flights").Url;
+                    search = Lang.Url(search)!;
                     places.Add(new FarPlaceDto(Dto(to), (int)Math.Round(city.Min(a => Geo.Km(a, to))), c.Price, c.Changes, c.Departure, c.Return, fares, search));
                 }
             }
@@ -201,7 +202,7 @@ public static partial class Endpoints
                                     string? backAirline, string? backFrom, string? backTo, DateOnly? backDay) =>
             outAirline is null || outFrom is null || outTo is null || outDay is null || backAirline is null || backFrom is null || backTo is null || backDay is null
                 ? Error(Lang.T("Pick a flight there and a flight back.", "Wybierz lot tam i lot powrotny."))
-                : Results.Ok(new { link = Airlines.ReturnLink(outAirline, outFrom, outTo, outDay.Value, backAirline, backFrom, backTo, backDay.Value) }));
+                : Results.Ok(new { link = Lang.Url(Airlines.ReturnLink(outAirline, outFrom, outTo, outDay.Value, backAirline, backFrom, backTo, backDay.Value)) }));
 
         api.MapGet("/month", async (string? from, string? to, string? month, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp,
             PriceLog log, Rates rates, Notes notes, TimeProvider clock) =>
@@ -295,7 +296,7 @@ public static partial class Endpoints
             var dtos = trips.Select(t => new TripDto(map.Fare(t.Out), map.Fare(t.Back), t.TotalPln, t.HoursThere,
                 t.PricedTogether || (t.Out.Airline == t.Back.Airline && t.Back.From == t.Out.To && t.Back.To == t.Out.From
                     && (Airlines.IsRyanair(t.Out.Airline) || Airlines.IsWizz(t.Out.Airline)))
-                    ? Airlines.BookingLink(t.Out.Airline, t.Out.From, t.Out.To, t.Out.Day, t.Back.Day) : "", t.PricedTogether,
+                    ? Lang.Url(Airlines.BookingLink(t.Out.Airline, t.Out.From, t.Out.To, t.Out.Day, t.Back.Day))! : "", t.PricedTogether,
                 t.PricedTogether ? Links(Airlines.CompareLinks(t.Out.Airline, t.Out.From, t.Out.To, t.Out.Day, t.Back.Day)) : null)).ToList();
             return Results.Ok(new TripResult(new WindowDto(w.OutFrom, w.OutTo, w.BackFrom, w.BackTo),
                 city.Select(Dto).ToList(), dtos, pending, notes.All));
@@ -351,7 +352,7 @@ public static partial class Endpoints
             return new FareDto(info.Code, info.Name, info.Color, Dto(book, f.From), Dto(book, f.To), f.Departure, f.Arrival,
                 f.Times?.Select(t => t.ToString("HH:mm", CultureInfo.InvariantCulture)).ToList(), f.FlightNumber, f.Price, f.Currency, pln,
                 new RatingDto(rating.Verdict.ToString(), rating.CheaperThan, rating.Stats?.Median, rating.Stats?.P25, rating.Stats?.P75, rating.Stats?.Count ?? 0),
-                Airlines.BookingLink(f.Airline, f.From, f.To, f.Day), f.Source.ToString(), f.FetchedAt.UtcDateTime,
+                Lang.Url(Airlines.BookingLink(f.Airline, f.From, f.To, f.Day))!, f.Source.ToString(), f.FetchedAt.UtcDateTime,
                 Links(Airlines.CompareLinks(f.Airline, f.From, f.To, f.Day)));
         }
     }

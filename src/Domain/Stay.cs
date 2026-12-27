@@ -7,6 +7,9 @@ namespace Domain;
 public record StayPlan(DateOnly CheckIn, DateOnly CheckOut, string City, double Lat, double Lon, bool ByTheAirport, bool EarlyFlight)
 {
     public int Nights => CheckOut.DayNumber - CheckIn.DayNumber;
+
+    /// <summary>The last night when it is spent somewhere else: the nights up to the match in the stadium's city, then one by the airport.</summary>
+    public StayPlan? Last { get; init; }
 }
 
 public static class Stay
@@ -32,9 +35,12 @@ public static class Stay
         if (checkOut <= checkIn) return null;   // in and out the same day – no night
         var time = TimeOnly.FromDateTime(leaves);
         var byAirport = time < Morning && back.Km > FarKm && checkOut == kickoffDay.AddDays(1);
-        return byAirport
-            ? new StayPlan(checkIn, checkOut, back.Near.City, back.Near.Lat, back.Near.Lon, true, time < VeryEarly)
-            : new StayPlan(checkIn, checkOut, stadiumCity, m.Lat, m.Lon, false, time < VeryEarly && checkOut == kickoffDay.AddDays(1));
+        if (byAirport)
+        {
+            var last = new StayPlan(checkIn < kickoffDay ? kickoffDay : checkIn, checkOut, back.Near.City, back.Near.Lat, back.Near.Lon, true, time < VeryEarly);
+            return checkIn < kickoffDay ? new StayPlan(checkIn, kickoffDay, stadiumCity, m.Lat, m.Lon, false, false) { Last = last } : last;
+        }
+        return new StayPlan(checkIn, checkOut, stadiumCity, m.Lat, m.Lon, false, time < VeryEarly && checkOut == kickoffDay.AddDays(1));
     }
 
     /// <summary>Booking.com search: the city, the dates, the number of travellers, one room.</summary>

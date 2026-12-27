@@ -1,5 +1,5 @@
 import { locale, pl, t } from './i18n'
-import type { Airport, Verdict } from './types'
+import type { Airport, Fare, Verdict } from './types'
 
 const plnFmt = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 })
 /** Prices are kept in Polish złoty (PLN), converted at the NBP rate. */
@@ -49,6 +49,30 @@ export const ago = (utc: string) => {
   if (pl) return h < 1 ? 'przed chwilą' : h < 24 ? `${h} h temu` : d === 1 ? 'wczoraj' : `${d} dni temu`
   return h < 1 ? 'just now' : h < 24 ? `${h} h ago` : d === 1 ? 'a day ago' : `${d} days ago`
 }
+
+/** The colours of a price calendar: every day against the other days of the month shown (the cheapest fifth, half, most, the dearest fifth). */
+export function monthVerdict(prices: number[]): (price: number) => Verdict {
+  const s = [...prices].sort((a, b) => a - b)
+  if (s.length < 4 || s[s.length - 1] <= s[0] * 1.05) return () => 'Typical'
+  const at = (q: number) => s[Math.floor((s.length - 1) * q)]
+  const [low, mid, high] = [at(0.2), at(0.5), at(0.8)]
+  return p => (p <= low ? 'Great' : p <= mid ? 'Good' : p <= high ? 'Typical' : 'Expensive')
+}
+
+/** The cheapest there-and-back pair of days, 2 to 4 days apart; null – none. */
+export function shortTrip(out: Fare[], back: Fare[]): { out: Fare; back: Fare; pln: number } | null {
+  const best = (l: Fare[]) => l.reduce((m, f) => { const d = f.departure.slice(0, 10), x = m.get(d); if (f.pln != null && (!x || f.pln < x.pln!)) m.set(d, f); return m }, new Map<string, Fare>())
+  const backs = best(back)
+  let top: { out: Fare; back: Fare; pln: number } | null = null
+  for (const [d, o] of best(out)) for (const n of [2, 3, 4]) {
+    const b = backs.get(addDays(d, n))
+    if (b && (!top || o.pln! + b.pln! < top.pln)) top = { out: o, back: b, pln: o.pln! + b.pln! }
+  }
+  return top
+}
+
+/** The month a price search opens on: the last week of a month is nearly over, so the next one. */
+export const openingMonth = () => { const d = today(); return months()[new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate() < 7 ? 1 : 0] }
 
 /** How much cheaper than the route's typical price (positive = a deal), or null without enough history. */
 export const dealPercent = (price: number | null, median: number | null) =>

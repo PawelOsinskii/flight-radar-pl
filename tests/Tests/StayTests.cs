@@ -37,6 +37,16 @@ public class StayTests
     }
 
     [Fact]
+    public void Nights_before_the_match_stay_in_its_city_and_only_the_last_one_moves_to_the_airport()
+    {
+        var early = J(Vlc, 11, F("WAW", "VLC", "2027-01-07T06:10", "2027-01-07T09:45"));
+        var s = Stay.For(early, J(Alc, 134, F("ALC", "TSF", "2027-01-10T07:30")), Mestalla, "Valencia")!;
+        Assert.Equal(("Valencia", new DateOnly(2027, 1, 7), new DateOnly(2027, 1, 9), false), (s.City, s.CheckIn, s.CheckOut, s.ByTheAirport));
+        Assert.Equal(("Alicante", new DateOnly(2027, 1, 9), new DateOnly(2027, 1, 10), true), (s.Last!.City, s.Last.CheckIn, s.Last.CheckOut, s.Last.ByTheAirport));
+        Assert.Null(Stay.For(ThereVlc, J(Alc, 134, F("ALC", "TSF", "2027-01-10T07:30")), Mestalla, "Valencia")!.Last);
+    }
+
+    [Fact]
     public void No_night_when_flying_back_the_same_day_and_the_match_night_for_one_way()
     {
         Assert.Null(Stay.For(ThereVlc, J(Vlc, 11, F("VLC", "WAW", "2027-01-09T23:30")), Mestalla, "Valencia"));

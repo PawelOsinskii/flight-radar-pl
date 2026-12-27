@@ -3,7 +3,7 @@ import { api } from './api'
 import { country, day, monthName, pln, time } from './format'
 import { Flag } from './Flag'
 import { useStored } from './Filters'
-import { External } from './icons'
+import { Arrow, Back, External } from './icons'
 import { placeText } from './FareRow'
 import type { FarFare, FarPlace, Origin } from './types'
 import { usePolling } from './usePolling'
@@ -22,6 +22,7 @@ export function FarView({ origin, month }: { origin: Origin; month: string }) {
   const list = usePolling(`far:${origin.airport.iata}:${month}`, () => api.far(origin, month, ''))
   const picked = usePolling(code ? `far:${origin.airport.iata}:${month}:${code}` : null, () => api.far(origin, month, code))
   const countries = useMemo(() => [...(list.data?.countries ?? [])].sort((a, b) => country(a.code).localeCompare(country(b.code), lang)), [list.data])
+  const cheapest = useMemo(() => [...countries].sort((a, b) => a.fromPln - b.fromPln), [countries])
   const known = countries.some(c => c.code === code)
 
   if (list.error) return <p className="error">{list.error}</p>
@@ -40,7 +41,18 @@ export function FarView({ origin, month }: { origin: Origin; month: string }) {
       </div>
       <p className="small muted">{t(`Flights with changes too, from ${origin.airport.city}${month ? ` in ${monthName(month)}` : ''}. Prices are what Aviasales users found in the last days – check the live price before booking.`,
         `Także loty z przesiadkami, z miasta ${origin.airport.city}${month ? ` w miesiącu: ${monthName(month)}` : ''}. Ceny to te, które w ostatnich dniach znaleźli użytkownicy Aviasales – przed rezerwacją sprawdź aktualną cenę.`)}</p>
-      {!known && countries.length > 0 && <p className="muted">{t(`${countries.length} countries – pick one to see its cities and tickets.`, `${countries.length} krajów – wybierz jeden, żeby zobaczyć miasta i bilety.`)}</p>}
+      {!known && (
+        <ul className="tiles" aria-label={t('Countries', 'Kraje')}>
+          {cheapest.map(c => (
+            <li key={c.code}><button type="button" className="tile country-tile" onClick={() => { setCode(c.code); window.scrollTo({ top: 0 }) }}>
+              <Flag code={c.code} />
+              <span className="tile-text"><b>{country(c.code)}</b><small>{t('there and back from', 'tam i z powrotem od')} <b className="great-text">{pln(c.fromPln)}</b></small></span>
+              <Arrow size={18} />
+            </button></li>
+          ))}
+        </ul>
+      )}
+      {known && <button type="button" className="btn back" onClick={() => setCode('')}><Back size={16} /> {t('All countries', 'Wszystkie kraje')}</button>}
       {known && picked.error && <p className="error">{picked.error}</p>}
       {known && !picked.data && !picked.error && <p className="loading">{t('Checking the cities of', 'Sprawdzam miasta:')} {country(code)}…</p>}
       {known && picked.data && (

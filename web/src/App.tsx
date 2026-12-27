@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AirportPicker, originText } from './AirportPicker'
 import { api } from './api'
 import { HOME } from './home'
@@ -8,7 +8,7 @@ import { Back, Calendar, Chart, Globe, SoccerBall, Star, Suitcase } from './icon
 import { MatchView } from './MatchView'
 import { RoutesView } from './RoutesView'
 import { RouteView } from './RouteView'
-import { readShared, type Shared } from './share'
+import { readShared, SearchContext, type Shared } from './share'
 import { useWatches, watches } from './watch'
 import { cheaperCount, checkAll, WatchedView } from './Watched'
 import { TripView } from './TripView'
@@ -20,8 +20,8 @@ type Tab = 'routes' | 'day' | 'trip' | 'route' | 'match' | 'watch'
 const TABS: { id: Tab; icon: React.ReactNode; title: string; text: string }[] = [
   { id: 'match', icon: <SoccerBall size={22} />, title: t('Fly to a match', 'Doleć na mecz'), text: t('Land before kickoff', 'Wyląduj przed meczem') },
   { id: 'routes', icon: <Globe size={20} />, title: t('Explore', 'Odkrywaj'), text: t('Where can I fly direct?', 'Dokąd polecę bezpośrednio?') },
-  { id: 'day', icon: <Calendar size={20} />, title: t('One day', 'Jeden dzień'), text: t('Every flight on a date', 'Wszystkie loty danego dnia') },
-  { id: 'trip', icon: <Suitcase size={20} />, title: t('Trip', 'Wyjazd'), text: t('There and back, any dates', 'Tam i z powrotem, dowolne daty') },
+  { id: 'day', icon: <Calendar size={20} />, title: t('Flights on a day', 'Loty w wybrany dzień'), text: t('Every flight on a date', 'Wszystkie loty danego dnia') },
+  { id: 'trip', icon: <Suitcase size={20} />, title: t('Weekend & trip', 'Weekend i wyjazd'), text: t('There and back, any dates', 'Tam i z powrotem, dowolne daty') },
   { id: 'route', icon: <Chart size={20} />, title: t('Route prices', 'Ceny trasy'), text: t('A month of prices', 'Ceny na cały miesiąc') },
   { id: 'watch', icon: <Star size={20} />, title: t('Watched', 'Obserwowane'), text: t('Prices you follow', 'Ceny, które śledzisz') },
 ]
@@ -51,23 +51,35 @@ export default function App() {
     api.airport(o.airport.iata).then(i => setCityAirports(i.cityAirports)).catch(() => setCityAirports([o.airport]))
   }, [])
 
-  // a shared search (#/tab?...): its airport, tab and settings; the address is cleaned afterwards
+  // a shared search (#/tab?...): its airport, tab and settings; the address keeps the search, so a reload or a bookmark opens it again
   const [shared, setShared] = useState<Shared | null>(null)
+  const [home, setHome] = useState(0)
+  const show = useCallback((sh: Shared) => {
+    setShared(sh)
+    if (sh.tab === 'route') setDest(sh.to)
+    setTab(sh.tab); setVisited(v => (v.includes(sh.tab) ? v : [...v, sh.tab]))
+  }, [])
   useEffect(() => {
     const health = api.health().then(h => { setToday(h.today); setDemo(h.demo) }).catch(() => {})
     const link = readShared(location.hash).catch(() => ({ shared: null, from: undefined }))
     link.then(({ from, shared: sh }) => {
-      if (location.hash) history.replaceState(null, '', location.pathname + location.search)
+      if (location.hash && !sh) history.replaceState(null, '', location.pathname + location.search)
       const s = from ?? saved()
       load(s.code, s.only).catch(() => load('WAW', false)).catch(e => setError(e.message))
-      if (sh) {
-        setShared(sh)
-        if (sh.tab === 'route') setDest(sh.to)
-        setTab(sh.tab); setVisited(v => (v.includes(sh.tab) ? v : [...v, sh.tab]))
-      }
+      if (sh) show(sh)
     })
     Promise.all([health, link]).finally(() => setReady(true))
-  }, [load])
+    // another search put into the address of the open page
+    const changed = () => {
+      readShared(location.hash).then(({ from, shared: sh }) => {
+        if (!sh) return
+        if (from) load(from.code, from.only).catch(() => {})
+        setHome(h => h + 1); setCameFrom(null); show(sh)
+      }).catch(() => {})
+    }
+    window.addEventListener('hashchange', changed)
+    return () => window.removeEventListener('hashchange', changed)
+  }, [load, show])
   // watched prices: checked when the page opens and every 3 hours while it stays open (quietly – errors show in the Watched tab)
   const watched = useWatches()
   const cheaper = cheaperCount(watched)
@@ -84,7 +96,16 @@ export default function App() {
   const [cameFrom, setCameFrom] = useState<Tab | null>(null)
   const [visited, setVisited] = useState<Tab[]>(['match'])
   const scrolls = useRef<Partial<Record<Tab, number>>>({})
-  const open = useCallback((t: Tab) => { setTab(t); setVisited(v => (v.includes(t) ? v : [...v, t])) }, [])
+  const open = useCallback((t: Tab) => { if (location.hash) history.replaceState(null, '', location.pathname + location.search); setTab(t); setVisited(v => (v.includes(t) ? v : [...v, t])) }, [])
+  // a search on the open tab writes itself into the address; the request for support waits for one too
+  const [searched, setSearched] = useState<string[]>(['routes', 'day'])
+  const search = useMemo(() => ({ active: tab as string, made: (t: string) => setSearched(l => (l.includes(t) ? l : [...l, t])) }), [tab])
+  // on a phone the tabs scroll sideways: the open one is brought into view
+  const tabs = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const el = tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (el && tabs.current) tabs.current.scrollLeft = el.offsetLeft - (tabs.current.clientWidth - el.offsetWidth) / 2
+  }, [tab, ready])
   // the visit counter: once when the page is ready, then each tab looked at
   const counted = useRef(false)
   useEffect(() => {
@@ -105,12 +126,12 @@ export default function App() {
     requestAnimationFrame(() => window.scrollTo({ top: y }))
   }
   // the name in the header: a fresh page of matches, whatever was open
-  const [home, setHome] = useState(0)
   const goHome = () => { setShared(null); setCameFrom(null); setHome(h => h + 1); open('match'); window.scrollTo({ top: 0 }) }
   const cameFromTitle = TABS.find(t => t.id === cameFrom)?.title
   const airports = origin?.only ? [origin.airport] : cityAirports
 
   return (
+    <SearchContext.Provider value={search}>
     <div className="page">
       <header className={`hero ${tab === 'match' ? 'pitch' : ''}`}>
         <div className="hero-inner">
@@ -131,7 +152,7 @@ export default function App() {
             <AirportPicker label={t('Flying from', 'Wylot z')} value={origin} text={originText(origin, cityAirports)} onChange={setOrigin} />
             {airports.length > 1 && <small>{t('Together', 'Razem')}: {airports.map(a => `${a.name} (${a.iata})`).join(' + ')}</small>}
           </div>}
-          <nav className="modes" role="tablist" aria-label={t('What to search', 'Czego szukasz')}>
+          <nav ref={tabs} className="modes" role="tablist" aria-label={t('What to search', 'Czego szukasz')}>
             {TABS.map(m => (
               <button key={m.id} type="button" role="tab" aria-selected={tab === m.id} className="mode" onClick={() => { open(m.id); setCameFrom(null); setShared(null) }}>
                 {m.icon}
@@ -148,29 +169,30 @@ export default function App() {
           <>
             {/* views stay in the page once opened (hidden), so going back keeps their filters and results */}
             {visited.includes('routes') && <div className="view" hidden={tab !== 'routes'}><RoutesView key={home} origin={origin} onPrices={showPrices} initial={initial('routes')} /></div>}
-            {visited.includes('day') && <div className="view" hidden={tab !== 'day'}><DayView origin={origin} onPrices={showPrices} initial={initial('day')} /></div>}
-            {visited.includes('trip') && <div className="view" hidden={tab !== 'trip'}><TripView origin={origin} onPrices={showPrices} initial={initial('trip')} /></div>}
+            {visited.includes('day') && <div className="view" hidden={tab !== 'day'}><DayView key={home} origin={origin} onPrices={showPrices} initial={initial('day')} /></div>}
+            {visited.includes('trip') && <div className="view" hidden={tab !== 'trip'}><TripView key={home} origin={origin} onPrices={showPrices} initial={initial('trip')} /></div>}
             {visited.includes('match') && <div className="view" hidden={tab !== 'match'}><MatchView key={home} origin={origin} initial={initial('match')?.match} /></div>}
-            {tab === 'watch' && <div className="view"><WatchedView /></div>}
+            {tab === 'watch' && <div className="view"><WatchedView onMatches={() => open('match')} /></div>}
             {tab === 'route' && (
               <div className="view">
                 {cameFrom && <button type="button" className="btn back" onClick={back}><Back size={16} /> {t('Back to', 'Wróć do')} {cameFromTitle}</button>}
-                <RouteView origin={origin} dest={dest} setDest={setDest} setOrigin={setOrigin} initialMonth={initial('route')?.month} />
+                <RouteView key={home} origin={origin} dest={dest} setDest={setDest} setOrigin={setOrigin} initialMonth={initial('route')?.month} />
               </div>
             )}
           </>
         )}
       </main>
       <footer>
-        <p className="support">
+        {searched.includes(tab) && <p className="support">
           {t('This site is free. If it helped you get to a match, you can support it:', 'Strona jest darmowa. Jeśli pomogła Ci dolecieć na mecz, możesz ją wesprzeć:')}{' '}
           <a className="coffee" href="https://buycoffee.to/flytomatch" target="_blank" rel="noopener">☕ {t('Buy me a coffee', 'Postaw mi kawę')}</a>
-        </p>
+        </p>}
         {t("Live prices from Ryanair and Wizz Air, other airlines from recent Aviasales searches (Travelpayouts) – you always book on the airline's site. Price ratings come from the history of prices seen here.", 'Ceny na żywo z Ryanaira i Wizz Aira, inne linie z ostatnich wyszukiwań na Aviasales (Travelpayouts) – zawsze rezerwujesz na stronie linii. Oceny cen pochodzą z historii cen widzianych tutaj.')}
         {' · '}<a href={t('/en/matches', '/pl/mecze')}>{t('How to fly to a match: clubs', 'Jak dolecieć na mecz: kluby')}</a>
         {' · '}<a href={'mailto:' + ['kontakt', 'dolecnamecz.pl'].join('@')}>{t('Contact', 'Kontakt')}</a>
         {' · '}<a href="https://github.com/PawelOsinskii/flight-radar-pl">{t('Source on GitHub', 'Kod na GitHubie')}</a>
       </footer>
     </div>
+    </SearchContext.Provider>
   )
 }

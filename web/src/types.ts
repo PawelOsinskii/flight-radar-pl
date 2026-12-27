@@ -34,16 +34,20 @@ export type Team = { id: string; name: string; country: string; league: string; 
 export type Fixture = {
   competition: string; kickoffUtc: string; kickoffLocal: string; kickoffKnown: boolean; home: string; away: string; venue: string
   homeTeam: Team | null; awayTeam: Team | null
+  /** hot matches: the cheapest two-day trip found in the last day */
+  fromPln?: number | null; fromCity?: string | null; checkedAtUtc?: string | null
 }
-export type NearAirport = { airport: Airport; km: number; marginMinutes: number; landBy: string; leaveFrom: string; directions: string }
+export type NearAirport = { airport: Airport; km: number; marginMinutes: number; landBy: string; leaveFrom: string; directions: string; link: string | null }
 export type Journey = { legs: Fare[]; near: Airport; km: number; pln: number; direct: boolean }
-export type StayInfo = { checkIn: string; checkOut: string; nights: number; city: string; byTheAirport: boolean; earlyFlight: boolean; booking: string; map: string }
+export type StayInfo = { checkIn: string; checkOut: string; nights: number; city: string; byTheAirport: boolean; earlyFlight: boolean; booking: string; map: string; last: StayInfo | null }
 export type MatchTrip = { out: Journey; back: Journey; totalPln: number; stay: StayInfo | null }
 export type StraightTrip = { out: Journey; back: Journey | null; backStraight: boolean; totalPln: number; stay: StayInfo | null }
 export type MatchResult = {
   kickoffLocal: string; kickoffUtc: string; home: Airport[]; returnTo: Airport[]; sameCity: boolean; near: NearAirport[]; there: Journey[]; back: Journey[]; trips: MatchTrip[]; straights: StraightTrip[]; backOnly: boolean; oneWay: boolean
-  changes: boolean; pending: number; notes: string[]
+  changes: boolean; pending: number; notes: string[]; cities: CityPrice[] | null
 }
+/** The cheapest price from a city: there and back, unless the search is one way. */
+export type CityPrice = { key: string; city: string; pln: number }
 export type TransitInfo = { minutes: number; changes: number; lines: string[]; departLocal: string; arriveLocal: string; typical: boolean }
 /** Where the match is and when: the stadium (a club's ground or any city) and the local kickoff "yyyy-mm-ddThh:mm". */
 export type MatchQuery = { lat: number; lon: number; country: string; kickoff: string; out: import('./Places').Side; back: import('./Places').Side; radius: number; changes: boolean; before: number; after: string; oneWay: boolean; backOnly: boolean; travellers: number }

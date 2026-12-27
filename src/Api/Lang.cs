@@ -9,6 +9,8 @@ public static class Lang
     static readonly AsyncLocal<bool> polish = new();
     public static bool Pl => polish.Value;
     public static string T(string en, string pl) => Pl ? pl : en;
+    /// <summary>An airline's page in the reader's language.</summary>
+    public static string? Url(string? url) => Pl && url is not null ? Domain.Airlines.InPolish(url) : url;
 
     public static void UseLanguage(this WebApplication app) => app.Use(async (ctx, next) =>
     {
