@@ -703,6 +703,30 @@ test('a club page for search engines leads to the search with the match filled i
   await expect(page.locator('main')).toContainText('Giuseppe Meazza')
 })
 
+test('fly to a match: a link to a match opens on its flights, with the other fixtures folded away', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 860 })
+  await page.goto('/')
+  await page.getByRole('tab', { name: /Fly to a match/ }).click()
+  await page.getByLabel('Team country').selectOption({ label: 'Italy' })
+  await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Inter Milan' })
+  const fixtures = page.getByRole('region', { name: 'Fixtures' })
+  await fixtures.getByRole('button', { name: /Inter Milan – Juventus/ }).click()
+  await expect(page.getByRole('heading', { level: 2, name: 'Inter Milan – Juventus' })).toBeInViewport()
+  await expect(page).toHaveURL(/date=2027-01-10/)
+  const link = page.url()   // the address follows the search
+
+  const friend = await page.context().browser()!.newPage({ viewport: { width: 412, height: 860 } })
+  await friend.goto(link)
+  const title = friend.locator('.match-title')
+  await expect(title).toHaveText('Inter Milan – Juventus')
+  await expect(title).toBeInViewport()
+  const list = friend.getByRole('region', { name: 'Fixtures' })
+  await expect(list.locator('.fixture')).toHaveCount(1)
+  await list.getByRole('button', { name: /Other matches \(\d+\)/ }).click()
+  expect(await list.locator('.fixture').count()).toBeGreaterThan(1)
+  await friend.close()
+})
+
 test('support: the coffee link in both languages, on the site and on the club pages', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   for (const [home, list, name] of [['/', '/en/matches', 'Buy me a coffee'], ['/pl/', '/pl/mecze', 'Postaw mi kawę']]) {

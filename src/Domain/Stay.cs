@@ -18,7 +18,7 @@ public static class Stay
     public static readonly TimeOnly Morning = new(10, 0);
     /// <summary>A flight back before this hour – a hotel may hardly be worth it (say so).</summary>
     public static readonly TimeOnly VeryEarly = new(7, 0);
-    const double FarKm = 50;
+    const double FarKm = 80;
 
     /// <param name="stadiumCity">the city of the stadium (that of the airport nearest to it)</param>
     /// <param name="back">null for a one-way trip: then the night of the match</param>
@@ -37,11 +37,14 @@ public static class Stay
         var byAirport = time < Morning && back.Km > FarKm && checkOut == kickoffDay.AddDays(1);
         if (byAirport)
         {
-            var last = new StayPlan(checkIn < kickoffDay ? kickoffDay : checkIn, checkOut, back.Near.City, back.Near.Lat, back.Near.Lon, true, time < VeryEarly);
+            var last = new StayPlan(checkIn < kickoffDay ? kickoffDay : checkIn, checkOut, Place(back.Near), back.Near.Lat, back.Near.Lon, true, time < VeryEarly);
             return checkIn < kickoffDay ? new StayPlan(checkIn, kickoffDay, stadiumCity, m.Lat, m.Lon, false, false) { Last = last } : last;
         }
         return new StayPlan(checkIn, checkOut, stadiumCity, m.Lat, m.Lon, false, time < VeryEarly && checkOut == kickoffDay.AddDays(1));
     }
+
+    /// <summary>Where to look for a bed by the airport: its city, or the airport itself in a city with several ("London Stansted" – not all of London).</summary>
+    static string Place(Airport a) => Metro.Airports(a.Iata).Count > 1 && a.Name.StartsWith(a.City + " ") ? a.Name : a.City;
 
     /// <summary>Booking.com search: the city, the dates, the number of travellers, one room.</summary>
     public static string BookingLink(StayPlan s, int travellers) =>

@@ -19,7 +19,7 @@ import { countPage, countTab } from './visits'
 type Tab = 'routes' | 'day' | 'trip' | 'route' | 'match' | 'watch'
 const TABS: { id: Tab; icon: React.ReactNode; title: string; text: string }[] = [
   { id: 'match', icon: <SoccerBall size={22} />, title: t('Fly to a match', 'Doleć na mecz'), text: t('Land before kickoff', 'Wyląduj przed meczem') },
-  { id: 'routes', icon: <Globe size={20} />, title: t('Explore', 'Odkrywaj'), text: t('Where can I fly direct?', 'Dokąd polecę bezpośrednio?') },
+  { id: 'routes', icon: <Globe size={20} />, title: t('Explore', 'Odkrywaj'), text: t('Where can I fly, direct or with changes?', 'Dokąd polecę, także z przesiadką?') },
   { id: 'day', icon: <Calendar size={20} />, title: t('Flights on a day', 'Loty w wybrany dzień'), text: t('Every flight on a date', 'Wszystkie loty danego dnia') },
   { id: 'trip', icon: <Suitcase size={20} />, title: t('Weekend & trip', 'Weekend i wyjazd'), text: t('There and back, any dates', 'Tam i z powrotem, dowolne daty') },
   { id: 'route', icon: <Chart size={20} />, title: t('Route prices', 'Ceny trasy'), text: t('A month of prices', 'Ceny na cały miesiąc') },

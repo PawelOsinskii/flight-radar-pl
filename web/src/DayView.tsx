@@ -9,7 +9,7 @@ import { MapView } from './LazyMap'
 import type { Airport, Fare, Origin } from './types'
 import { usePolling } from './usePolling'
 import { ShareButton, shareUrl } from './share'
-import { lang, t } from './i18n'
+import { lang, plural, t } from './i18n'
 
 type Sort = 'cheap' | 'deal' | 'az' | 'time'
 const city = (f: Fare) => f.to.city || f.to.name
@@ -60,7 +60,7 @@ export function DayView({ origin, onPrices, initial }: { origin: Origin; onPrice
           <PlaceFilter value={place} onChange={setPlace} countryCodes={priced.map(f => f.to.country)} />
           <Toolbar sort={sort} onSort={setSort} view={view} onView={setView}
             sorts={[['cheap', t('Cheapest first', 'Najtańsze najpierw')], ['deal', t('Best deal first', 'Największa okazja najpierw')], ['az', t('City A–Z', 'Miasto A–Z')], ['time', t('Departure time', 'Godzina wylotu')]]}>
-            <p className="summary"><b>{shown.length}</b> {t(`flights on ${longDay(data.date)} from`, `lotów, ${longDay(data.date)}, z`)} {data.airports.map(a => a.iata).join(' + ')}</p>
+            <p className="summary"><b>{shown.length}</b> {t(`${shown.length === 1 ? 'flight' : 'flights'} on ${longDay(data.date)} from`, `${plural(shown.length, 'lot', 'loty', 'lotów')}, ${longDay(data.date)}, z`)} {data.airports.map(a => a.iata).join(' + ')}</p>
           </Toolbar>
           {data.pending > 0 && <p className="progress" role="status"><Hourglass size={16} /> {t(`Fetching live Wizz Air prices and price calendars for the ratings – ${data.pending} left. Until then Wizz Air shows prices seen on Aviasales.`, `Pobieram aktualne ceny Wizz Air i kalendarze cen do ocen – zostało ${data.pending}. Do tego czasu Wizz Air pokazuje ceny widziane na Aviasales.`)}</p>}
           {data.notes.map(n => <p key={n} className="note">⚠️ {n}</p>)}

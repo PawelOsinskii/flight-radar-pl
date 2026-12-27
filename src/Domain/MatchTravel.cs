@@ -83,6 +83,12 @@ public static class MatchTravel
     /// <summary>The time between landing and kickoff: 1 hour plus 1 minute per km to the stadium (120 km → 3 h).</summary>
     public static TimeSpan Margin(double km) => TimeSpan.FromMinutes(60 + Math.Round(km));
 
+    /// <summary>Time at the airport before the flight home: bags, security, the gate.</summary>
+    public static readonly TimeSpan AtAirport = TimeSpan.FromMinutes(90);
+
+    /// <summary>From the stadium to the airport: 20 minutes to get going and 1.2 minutes per km in a straight line (55 km → about 1 h 25 min).</summary>
+    public static TimeSpan Ride(double km) => TimeSpan.FromMinutes(20 + Math.Round(km * 1.2));
+
     /// <summary>Airports with airline flights within the radius of the stadium, nearest first – whatever country they are in.</summary>
     public static List<(Airport Airport, double Km)> Nearby(AirportBook book, double lat, double lon, double radiusKm, bool anyLarge = false) =>
         book.All.Where(a => a.Listed || (anyLarge && a.Size == "large"))
@@ -122,7 +128,7 @@ public static class MatchTravel
     public static DateTime LandBy(MatchPlace m, double km) => m.KickoffUtc - Margin(km);
 
     /// <summary>Earliest take-off (UTC) after the match from an airport this far from the stadium.</summary>
-    public static DateTime LeaveFrom(MatchPlace m, double km) => m.KickoffUtc + MatchLength + Margin(km);
+    public static DateTime LeaveFrom(MatchPlace m, double km) => m.KickoffUtc + MatchLength + Ride(km) + AtAirport;
 
     /// <summary>Days with flights that can matter: from 2 days before the match to 2 days after, or to the last day asked for.</summary>
     public static IEnumerable<DateOnly> Days(MatchPlace m, int daysAfter = DaysAfter)
@@ -209,7 +215,8 @@ public static class MatchTravel
 
     /// <summary>The flight straight to the stadium's city for every city you can leave from, the cheapest first.</summary>
     public static List<StraightTrip> Straights(IReadOnlyList<Journey> there, IReadOnlyList<Journey> back, IReadOnlyList<(Airport Airport, double Km)> near, bool sameCity = true) =>
-        there.GroupBy(j => Metro.Key(j.First.From)).Select(g => Straight(g, back, near, sameCity)).OfType<StraightTrip>().OrderBy(s => s.Out.Pln).ToList();
+        there.GroupBy(j => Metro.Key(j.First.From)).Select(g => Straight(g, back, near, sameCity)).OfType<StraightTrip>()
+            .OrderBy(s => s.Back is null).ThenBy(s => s.TotalPln).ToList();
 
     static List<Journey> Cheapest(List<Journey> list) =>
         list.GroupBy(j => string.Join('|', j.Legs.Select(l => $"{l.Airline}{l.From}{l.To}{l.Departure:yyyyMMddHHmm}")))
@@ -243,10 +250,14 @@ public static class MatchTravel
             .OrderBy(t => t.TotalPln).ToList();
     }
 
+    /// <summary>What a nearer airport, the same both ways, is worth.</summary>
+    public const decimal WorthPln = 30;
+
     /// <summary>
     /// The cheapest flight without a change to the stadium's own city (the airports of the city of the nearest airport),
     /// shown first even when a flight to an airport further away is cheaper. The way back: straight from that city if there is
     /// such a flight (to the city you left from, unless you fly back elsewhere), otherwise the cheapest way back. Null when no flight goes straight there.
+    /// A city with several airports (Milan, London): for up to <see cref="WorthPln"/> more the same airport both ways wins, then the one nearer the stadium.
     /// </summary>
     public static StraightTrip? Straight(IEnumerable<Journey> there, IEnumerable<Journey> back,
         IReadOnlyList<(Airport Airport, double Km)> near, bool sameCity = true)
@@ -254,12 +265,22 @@ public static class MatchTravel
         if (near.Count == 0) return null;
         var city = Metro.Key(near.MinBy(x => x.Km).Airport.Iata);
         bool InCity(Journey j) => Metro.Key(j.Near.Iata) == city;
-        var out1 = there.Where(j => j.Legs.Count == 1 && InCity(j)).MinBy(j => j.Pln);
-        if (out1 is null) return null;
-        var ways = back.Where(j => !sameCity || Metro.Key(j.Last.To) == Metro.Key(out1.First.From)).ToList();
-        var straight = ways.Where(j => j.Legs.Count == 1 && InCity(j)).MinBy(j => j.Pln);
-        var b = straight ?? ways.MinBy(j => j.Pln);
-        return new StraightTrip(out1, b, straight is not null, out1.Pln + (b?.Pln ?? 0));
+        // the cheapest direct flight at every airport of the city, for every city left from
+        var outs = there.Where(j => j.Legs.Count == 1 && InCity(j)).GroupBy(j => (j.Near.Iata, Metro.Key(j.First.From))).Select(g => g.MinBy(j => j.Pln)!).ToList();
+        if (outs.Count == 0) return null;
+        var ways = back.ToList();
+        var ins = ways.Where(j => j.Legs.Count == 1 && InCity(j)).GroupBy(j => (j.Near.Iata, Metro.Key(j.Last.To))).Select(g => g.MinBy(j => j.Pln)!).ToList();
+        bool Home(Journey o, Journey b) => !sameCity || Metro.Key(b.Last.To) == Metro.Key(o.First.From);
+        var pairs = outs.SelectMany(o => ins.Where(b => Home(o, b)).Select(b => new StraightTrip(o, b, true, o.Pln + b.Pln))).ToList();
+        if (pairs.Count > 0)
+        {
+            var least = pairs.Min(p => p.TotalPln);
+            return pairs.Where(p => p.TotalPln <= least + WorthPln).OrderBy(p => p.Out.Near.Iata != p.Back!.Near.Iata).ThenBy(p => p.Out.Km + p.Back!.Km).ThenBy(p => p.TotalPln).First();
+        }
+        var low = outs.Min(o => o.Pln);
+        var out1 = outs.Where(o => o.Pln <= low + WorthPln).OrderBy(o => o.Km).ThenBy(o => o.Pln).First();
+        var b1 = ways.Where(b => Home(out1, b)).MinBy(b => b.Pln);
+        return new StraightTrip(out1, b1, false, out1.Pln + (b1?.Pln ?? 0));
     }
 
     /// <summary>

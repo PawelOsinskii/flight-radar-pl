@@ -81,6 +81,8 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
   const travellers = Number(peopleText) || 1
   const [homeCountries, setHomeCountries] = useState<string[]>([])
   const [moreOpen, setMoreOpen] = useState(false)
+  // once a match is picked the others fold away, so its flights are close
+  const [allFixtures, setAllFixtures] = useState(false)
   const [retry, setRetry] = useState(0)
 
   const [teamsError, setTeamsError] = useState(false)
@@ -127,7 +129,7 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
   }, [team?.id])
 
   // after a match is picked, the page goes down to the flights (the fixture list can be long, above all on a phone)
-  const toResults = useRef<'no' | 'search' | 'found'>('no')
+  const toResults = useRef<'no' | 'search' | 'found'>(initial?.venue && initial.date ? 'search' : 'no')   // a shared match opens on its flights
   const pick = (f: Fixture) => {
     toResults.current = 'search'
     setFixture(f); setSharedVenue(null)
@@ -174,6 +176,8 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
   const sortJ = (l: Journey[]) => byKm ? [...l].sort((a, b) => a.km - b.km || a.pln - b.pln) : l
   const trips = data ? (byKm ? [...data.trips].sort((a, b) => a.out.km + a.back.km - b.out.km - b.back.km || a.totalPln - b.totalPln) : data.trips) : []
   const s = data?.straights[0]
+  // said only when it is true: no nearer airport on the list, there or back
+  const nearest = !!s && !!data && [s.out, ...(s.back ? [s.back] : [])].every(j => j.near.iata === data.near[0]?.airport.iata)
   // the match by name on top of the results; a stadium alone when no fixture is known
   const matchName = fixture ? `${fixture.home} – ${fixture.away}` : team && mode === 'team' && !sharedVenue ? tr(`${team.name} – home match`, `${team.name} – mecz u siebie`) : venue ? tr(`Match in ${venue.name}`, `Mecz: ${venue.name}`) : ''
   const matchCity = fixture?.homeTeam?.city ?? (mode === 'team' ? team?.city : null)
@@ -274,9 +278,9 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
           {fixtures?.length === 0 && <p className="muted">{tr(`No fixture list for this league – type the match day and kickoff below (the stadium is ${team.venue ?? `${team.name}'s ground`}).`, `Brak terminarza tej ligi – wpisz poniżej dzień i godzinę meczu (stadion: ${team.venue ?? team.name}).`)}</p>}
           {fixtures && fixtures.length > 0 && (
             <ul className="fixtures">
-              {fixtures.slice(0, 12).map(f => (
+              {fixtures.slice(0, 12).filter(f => !fixture || allFixtures || f === fixture).map(f => (
                 <li key={f.kickoffUtc + f.home}>
-                  <button type="button" className="fixture" aria-pressed={fixture === f} onClick={() => { setOnce({}); pick(f) }}>
+                  <button type="button" className="fixture" aria-pressed={fixture === f} onClick={() => { setOnce({}); setAllFixtures(false); pick(f) }}>
                     <b>{day(f.kickoffLocal)}{f.kickoffKnown ? `, ${hm(f.kickoffLocal)}` : ''}</b>
                     <span>{f.home} – {f.away}</span>
                     <small className="muted">{f.competition}{f.venue ? ` · ${f.venue}` : ''}{f.kickoffKnown ? '' : tr(' · time not set yet', ' · godzina jeszcze nieustalona')}</small>
@@ -285,6 +289,7 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
               ))}
             </ul>
           )}
+          {fixture && !allFixtures && fixtures && fixtures.length > 1 && <button type="button" className="btn more-rows" onClick={() => setAllFixtures(true)}>{tr('Other matches', 'Inne mecze')} ({Math.min(fixtures.length, 12) - 1}) ↓</button>}
           {fixture && !fixture.homeTeam && <p className="note">{tr(`We don't know where ${fixture.home} plays – switch to “Any city” and pick the city of the match.`, `Nie wiemy, gdzie gra ${fixture.home} – przełącz na „Dowolne miasto” i wybierz miasto meczu.`)}</p>}
           {fixture && !fixture.kickoffKnown && <p className="note">{tr("The kickoff time is not set yet – 20:00 is assumed, change it below when it's known.", 'Godzina meczu nie jest jeszcze ustalona – przyjmujemy 20:00, zmień ją poniżej, gdy będzie znana.')}</p>}
         </section>
@@ -326,7 +331,7 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
           <div className={s && cities.length > 1 ? 'best-grid' : ''}>
           {s && (
             <section id="match-straight" aria-label={tr('Best option', 'Najlepsza opcja')}>
-              <h2 className="section-title">{tr('Best option', 'Najlepsza opcja')} <small className="muted">· {tr('closest to the stadium', 'najbliżej stadionu')}</small></h2>
+              <h2 className="section-title">{tr('Best option', 'Najlepsza opcja')} <small className="muted">· {nearest ? tr('the airport nearest the stadium', 'lotnisko najbliżej stadionu') : tr('direct, near the stadium', 'bez przesiadki, blisko stadionu')}</small></h2>
               <ul className="cards">
                 <Pass tone="good best" label={tr('Best option', 'Najlepsza opcja')}
                   main={<>
@@ -406,7 +411,7 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
           {!data.oneWay && <JourneyList id="match-back" watch={`${watchTitle} – back`} title={tr('Getting back – after the match', 'Powrót – po meczu')} list={sortJ(data.backOnly ? data.back.filter(j => shown(j.near.iata)) : data.back)} empty={data.pending > 0 ? tr('Still checking…', 'Jeszcze sprawdzam…') : tr('No flight back on the days you picked.', 'Brak lotu powrotnego w wybrane dni.')} />}
           <section aria-label={tr('Airports near the stadium', 'Lotniska blisko stadionu')}>
             <h2 className="section-title">{tr('Airports near the stadium', 'Lotniska blisko stadionu')}</h2>
-            <p className="small muted">{data.backOnly ? tr('After the match count 2 hours, then 1 hour + 1 minute per km to the airport.', 'Po meczu liczymy 2 godziny, a potem 1 godzinę + 1 minutę na każdy km do lotniska.') : tr('Bus or train from each airport to the stadium. Land at least 1 hour + 1 minute per km before kickoff – the time to get to the stadium.', 'Wyląduj co najmniej 1 godzinę + 1 minutę na każdy km przed meczem – to czas na dojazd na stadion.')}</p>
+            <p className="small muted">{data.backOnly ? tr('After kickoff count 2 hours, then the way to the airport and 90 minutes there before the flight.', 'Od początku meczu liczymy 2 godziny, potem dojazd na lotnisko i 90 minut na miejscu przed lotem.') : tr('Bus or train from each airport to the stadium. Land at least 1 hour + 1 minute per km before kickoff – the time to get to the stadium.', 'Wyląduj co najmniej 1 godzinę + 1 minutę na każdy km przed meczem – to czas na dojazd na stadion.')}</p>
             <ul className="near-list">
               {mainNear.map(n => <NearCard key={n.airport.iata} n={n} q={q} />)}
             </ul>

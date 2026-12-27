@@ -37,6 +37,18 @@ public class StayTests
     }
 
     [Fact]
+    public void In_a_city_with_several_airports_the_bed_is_looked_for_at_the_right_one_and_only_when_it_is_far()
+    {
+        var chelsea = new MatchPlace(51.4817, -0.191, "GB", Zones.ToUtc(new DateTime(2027, 1, 9, 15, 0, 0), "GB"));
+        var stn = new Airport("STN", "London Stansted", "London", "GB", 51.885, 0.235, "large", Listed: true);
+        var there = J(stn, 54, F("KRK", "STN", "2027-01-09T06:10", "2027-01-09T07:45"));
+        Assert.Equal("London", Stay.For(there, J(stn, 54, F("STN", "KRK", "2027-01-10T07:30")), chelsea, "London")!.City);   // near enough: no second hotel
+        var s = Stay.For(there, J(stn, 90, F("STN", "KRK", "2027-01-10T07:30")), chelsea, "London")!;
+        Assert.Equal("London Stansted", s.City);
+        Assert.Contains("ss=London%20Stansted&", Stay.BookingLink(s, 1));
+    }
+
+    [Fact]
     public void Nights_before_the_match_stay_in_its_city_and_only_the_last_one_moves_to_the_airport()
     {
         var early = J(Vlc, 11, F("WAW", "VLC", "2027-01-07T06:10", "2027-01-07T09:45"));

@@ -1,0 +1,44 @@
+name: Prices of the hot matches
+
+# The three matches on the home page show a price at once: every four hours it is looked up here, before anybody comes.
+# The app sleeps when nobody visits it, so it cannot do this on its own; asking keeps it awake until the prices are in.
+on:
+  schedule:
+    - cron: '17 3,7,11,15,19 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    if: github.repository_owner == 'PawelOsinskii'
+    timeout-minutes: 20
+    steps:
+      - name: Look the prices up
+        run: |
+          python3 - <<'PY'
+          import json, time, urllib.parse, urllib.request
+          SITE = 'https://flytomatch.com/api/match/'
+          def get(path, **q):
+              r = urllib.request.Request(SITE + path + '?' + urllib.parse.urlencode(q), headers={'User-Agent': 'flight-radar-warm-up'})
+              return json.load(urllib.request.urlopen(r, timeout=90))
+          for land in ('PL', 'GB', 'DE'):
+              seen = set()
+              # a match without a two-day trip is replaced by another one – a few rounds until the list stays the same
+              for _ in range(3):
+                  new = [f for f in get('hot', **{'from': land}) if (f['kickoffUtc'], f['home']) not in seen]
+                  if not new: break
+                  for f in new:
+                      seen.add((f['kickoffUtc'], f['home']))
+                      h, left = f['homeTeam'], 1
+                      for _ in range(40):
+                          try:
+                              left = get('flights', lat=h['lat'], lon=h['lon'], country=h['country'].split('-')[0], kickoff=f['kickoffLocal'][:16],
+                                         radius=250, changes='no', before=0, after=1, **{'from': land})['pending']
+                          except OSError as e:
+                              print('again:', e)
+                          if left == 0: break
+                          time.sleep(4)
+                      print(land, f['home'], '-', f['away'], 'done' if left == 0 else f'{left} left')
+          PY
