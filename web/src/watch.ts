@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { Fare } from './types'
-import { t } from './i18n'
+import { lang, t } from './i18n'
 
 /**
  * Watched flights – kept only in this browser (localStorage), no account needed.
@@ -21,6 +21,8 @@ export type Watch = {
   history: WatchPoint[]
   checkedAt: string | null
   now: LegNow[] | null
+  /** the language the names came in */
+  lang?: string
 }
 
 const KEY = 'watches-v1'
@@ -61,7 +63,7 @@ export const watches = {
     if (list.length >= MAX_WATCHES) return t(`You can watch up to ${MAX_WATCHES} flights – remove one first.`, `Możesz obserwować najwyżej ${MAX_WATCHES} lotów – najpierw usuń jeden.`)
     const pln = fares.reduce((s, f) => s + (f.pln ?? 0), 0)
     const at = new Date().toISOString()
-    save([{ id, title, legs, fares, addedAt: at, addedPln: pln, history: [{ at, pln }], checkedAt: null, now: null }, ...list])
+    save([{ id, title, legs, fares, addedAt: at, addedPln: pln, history: [{ at, pln }], checkedAt: null, now: null, lang }, ...list])
     return null
   },
   remove: (id: string) => save(list.filter(w => w.id !== id)),
@@ -70,7 +72,7 @@ export const watches = {
     !w.now ? w.addedPln : w.now.every(n => n.state === 'ok' && n.fare?.pln != null) ? w.now.reduce((s, n) => s + n.fare!.pln!, 0) : null,
   /** Watches whose flights have all been flown. */
   flown: (w: Watch, todayIso: string) => w.legs.every(l => l.departure.slice(0, 10) < todayIso),
-  due: (now = Date.now()) => list.some(w => !w.checkedAt || now - Date.parse(w.checkedAt) > CHECK_EVERY_MS),
+  due: (now = Date.now()) => list.some(w => !w.checkedAt || w.lang !== lang || now - Date.parse(w.checkedAt) > CHECK_EVERY_MS),
   /** Puts the server's answers in, adds a history point (a changed price, or a day since the last point) and drops flown trips. */
   update(answers: Map<string, LegNow>, todayIso: string, nowIso = new Date().toISOString()) {
     save(list.filter(w => !watches.flown(w, todayIso)).map(w => {
@@ -80,7 +82,7 @@ export const watches = {
         const before = w.now?.[i]
         return before?.state === 'ok' ? { ...before, stale: true } : { state: 'ok', exact: false, fare: w.fares[i], stale: true }
       })
-      const next: Watch = { ...w, now, checkedAt: nowIso }
+      const next: Watch = { ...w, now, checkedAt: nowIso, lang }
       const p = watches.price(next)
       const last = w.history[w.history.length - 1]
       if (p != null && (!last || Math.round(last.pln) !== Math.round(p) || Date.parse(nowIso) - Date.parse(last.at) > 24 * 3600_000))
@@ -95,6 +97,14 @@ export const legKey = (l: WatchLeg) => `${l.airline}:${l.from}:${l.to}:${l.depar
 
 export function useWatches() {
   return useSyncExternalStore(watches.subscribe, watches.all)
+}
+
+/** "Warsaw → Milan" in the language of the page, once its prices were checked in it; a match keeps the name it was added with. */
+export const titleOf = (w: Watch): string => {
+  const ends = (l: Fare[], sep: string) => `${l[0].from.city || l[0].from.iata}${sep}${l[0].to.city || l[0].to.iata}`
+  const sep = [' → ', ' ⇄ '].find(x => w.title === ends(w.fares, x))
+  const first = w.now?.[0]?.fare
+  return sep && first ? ends([first], sep) : w.title
 }
 
 /** Lowest price seen since it was added. */

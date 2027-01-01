@@ -18,13 +18,13 @@ const same = (a: TripWindow | null, b: TripWindow) => !!a && a.outFrom === b.out
 
 /** "Trip": out between two dates, back between two dates – weekends are suggestions, any dates can be typed in. */
 export function TripView({ origin, onPrices, initial }: {
-  origin: Origin; onPrices: (to: Airport) => void; initial?: { w: TripWindow; minHours: number; max: string }
+  origin: Origin; onPrices: (to: Airport) => void; initial?: { w: TripWindow; minHours: number; max: string; place?: Place }
 }) {
   const [presets, setPresets] = useState<TripWindow[]>([])
   const [w, setW] = useState<TripWindow | null>(initial?.w ?? null)
   const [minHours, setMinHours] = useState(initial?.minHours ?? 24)
   const [maxPrice, setMaxPrice] = useState(initial?.max ?? '')
-  const [place, setPlace] = useState<Place>(anyPlace)
+  const [place, setPlace] = useState<Place>(initial?.place ?? anyPlace)
   const [sort, setSort] = useStored<Sort>('trip-sort', 'cheap')
   const [view, setView] = useStored<'list' | 'map'>('trip-view', 'list')
 
@@ -60,7 +60,7 @@ export function TripView({ origin, onPrices, initial }: {
   const min = isoDate(today())
   return (
     <>
-      <div className="chips" role="group" aria-label={t('Suggested weekends', 'Proponowane weekendy')}>
+      <div className="chips weekends" role="group" aria-label={t('Suggested weekends', 'Proponowane weekendy')}>
         {presets.map(p => (
           <button key={p.outFrom} type="button" className="chip" aria-pressed={same(w, p)} onClick={() => setW(p)}>
             {day(p.outFrom)} – {day(p.backTo)}
@@ -90,7 +90,7 @@ export function TripView({ origin, onPrices, initial }: {
           <label className="field"><span><Tag size={16} /> {t('Total max (PLN)', 'Razem maks. (zł)')}</span>
             <input type="number" min={0} step={50} value={maxPrice} placeholder={t('no limit', 'bez limitu')} onChange={e => setMaxPrice(e.target.value)} aria-label={t('Total max (PLN)', 'Razem maks. (zł)')} />
           </label>
-          <ShareButton title={t('Trips', 'Wyjazdy')} url={() => shareUrl(origin, { tab: 'trip', w, minHours, max: maxPrice })} />
+          <ShareButton title={t('Trips', 'Wyjazdy')} url={() => shareUrl(origin, { tab: 'trip', w, minHours, max: maxPrice, place })} />
         </div>
       )}
       {error && <p className="error">{error}</p>}

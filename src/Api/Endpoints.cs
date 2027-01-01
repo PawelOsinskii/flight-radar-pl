@@ -204,10 +204,10 @@ public static partial class Endpoints
                 ? Error(Lang.T("Pick a flight there and a flight back.", "Wybierz lot tam i lot powrotny."))
                 : Results.Ok(new { link = Lang.Url(Airlines.ReturnLink(outAirline, outFrom, outTo, outDay.Value, backAirline, backFrom, backTo, backDay.Value)) }));
 
-        api.MapGet("/month", async (string? from, string? to, string? month, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp,
+        api.MapGet("/month", async (string? from, string? to, string? month, bool? only, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp,
             PriceLog log, Rates rates, Notes notes, TimeProvider clock) =>
         {
-            if (from is null || to is null || City(book, from) is not { } fromCity || City(book, to) is not { } toCity)
+            if (from is null || to is null || City(book, from, only) is not { } fromCity || City(book, to) is not { } toCity)
                 return Error(Lang.T("Pick the departure and arrival airport.", "Wybierz lotnisko wylotu i przylotu."));
             if (Metro.SameCity(from, to)) return Error(Lang.T("Departure and arrival are the same city.", "Wylot i przylot to to samo miasto."));
             if (!DateOnly.TryParseExact(month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var first))
@@ -228,11 +228,11 @@ public static partial class Endpoints
             foreach (var r in (await wizz.Routes()).Where(r => fromCodes.Contains(r.From) && toCodes.Contains(r.To)))
             {
                 var both = await SafeWizzMonth(wizz, notes, r.From, r.To, first);
-                outbound.AddRange(both.Where(f => fromCodes.Contains(f.From)));
-                inbound.AddRange(both.Where(f => toCodes.Contains(f.From)));
+                outbound.AddRange(both.Where(f => fromCodes.Contains(f.From) && toCodes.Contains(f.To)));
+                inbound.AddRange(both.Where(f => toCodes.Contains(f.From) && fromCodes.Contains(f.To)));
             }
-            outbound.AddRange(WithoutLiveDuplicates((await tp.Month(from, to, first)).Where(f => Known(book, f)), outbound));
-            inbound.AddRange(WithoutLiveDuplicates((await tp.Month(to, from, first)).Where(f => Known(book, f)), inbound));
+            outbound.AddRange(WithoutLiveDuplicates((await tp.Month(from, to, first)).Where(f => Known(book, f) && (only != true || fromCodes.Contains(f.From))), outbound));
+            inbound.AddRange(WithoutLiveDuplicates((await tp.Month(to, from, first)).Where(f => Known(book, f) && (only != true || fromCodes.Contains(f.To))), inbound));
             var map = await Mapper(book, rates, log, [Metro.Key(from), Metro.Key(to)], first, first.AddMonths(1).AddDays(-1));
             List<FareDto> Prepare(IEnumerable<Fare> list) => list.Where(f => f.Day >= today)
                 .DistinctBy(f => (f.Airline, f.From, f.To, f.Departure)).Select(f => map.Fare(f))

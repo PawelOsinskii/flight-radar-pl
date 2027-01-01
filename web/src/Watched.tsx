@@ -5,7 +5,7 @@ import { ago, isoDate, pln, today } from './format'
 import { External, Star } from './icons'
 import { LegRow, Pass } from './Pass'
 import type { Fare } from './types'
-import { legKey, lowest, watches, watchId, legOf, useWatches, type LegNow, type Watch } from './watch'
+import { legKey, lowest, titleOf, watches, watchId, legOf, useWatches, type LegNow, type Watch } from './watch'
 import { pl, t } from './i18n'
 
 const BATCH = 60
@@ -91,9 +91,9 @@ function WatchCard({ w }: { w: Watch }) {
   const fares = w.legs.map((_, i) => w.now?.[i]?.fare ?? w.fares[i])
   const low = lowest(w)
   return (
-    <Pass tone={tone} label={w.title}
+    <Pass tone={tone} label={titleOf(w)}
       main={<>
-        <div className="pass-head"><b>{w.title}</b><span className="muted">{t('added', 'dodano')} {ago(w.addedAt)} {t('at', 'za')} {pln(w.addedPln)}</span></div>
+        <div className="pass-head"><b>{titleOf(w)}</b><span className="muted">{t('added', 'dodano')} {ago(w.addedAt)} {t('at', 'za')} {pln(w.addedPln)}</span></div>
         <div className="pass-legs">
           {fares.map((f, i) => <LegRow key={i} k={w.legs.length === 1 ? t('Flight', 'Lot') : i === 0 ? t('Out', 'Tam') : i === w.legs.length - 1 ? t('Back', 'Powrót') : t('Then', 'Potem')} f={f}
             price={w.legs.length > 1 && w.now?.[i]?.fare?.pln != null ? pln(w.now[i].fare!.pln) : undefined} />)}
@@ -137,7 +137,7 @@ function Sparkline({ w }: { w: Watch }) {
         <path d={d} fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         <circle cx={x(pts.length - 1)} cy={y(pts[pts.length - 1].pln)} r={4} fill="currentColor" stroke="var(--surface)" strokeWidth={2} />
       </svg>
-      <figcaption className="small muted">{pln(pts[0].pln)} → {pln(pts[pts.length - 1].pln)} · {pts.length} checks</figcaption>
+      <figcaption className="small muted">{pln(pts[0].pln)} → {pln(pts[pts.length - 1].pln)} · {t(`${pts.length} checks`, `sprawdzeń: ${pts.length}`)}</figcaption>
     </figure>
   )
 }

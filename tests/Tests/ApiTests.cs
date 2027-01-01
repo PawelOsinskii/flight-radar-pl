@@ -205,6 +205,11 @@ public class ApiTests
         Assert.Equal(28, fr.Count);
         Assert.All(fr, x => Assert.Equal("WMI", x.GetProperty("from").GetProperty("iata").GetString()));
         Assert.Contains(fr, x => x.GetProperty("price").GetDecimal() == 156.11m);
+
+        // one airport of the city picked: no flights from or to the other one
+        var modlin = await Json(c, "/api/month?from=WMI&to=BGY&month=2027-01&only=true");
+        Assert.All(modlin.GetProperty("outbound").EnumerateArray(), x => Assert.Equal("WMI", x.GetProperty("from").GetProperty("iata").GetString()));
+        Assert.All(modlin.GetProperty("inbound").EnumerateArray(), x => Assert.Equal("WMI", x.GetProperty("to").GetProperty("iata").GetString()));
     }
 
     [Fact]

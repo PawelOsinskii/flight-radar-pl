@@ -53,6 +53,21 @@ public class AirportTests
     }
 
     [Fact]
+    public void A_polish_city_name_finds_the_city_before_airports_only_named_alike()
+    {
+        var book = AirportBook.FromCsv(new StringReader("""
+            iata,name,city,country,lat,lon,size
+            FCO,Rome Fiumicino,Rome,IT,41.8,12.25,large
+            SAL,El Salvador International Airport Saint Óscar Arnulfo Romero y Galdámez,San Salvador,SV,13.44,-89.05,large
+            BGY,Milan Bergamo,Bergamo,IT,45.67,9.7,large
+            LIN,Milan Linate,Milan,IT,45.44,9.27,medium
+            MXP,Milan Malpensa,Milan,IT,45.63,8.72,large
+            """));
+        Assert.Equal(["FCO"], book.Search("rzym").Select(a => a.Iata));
+        Assert.Equal(["MXP", "LIN", "BGY"], book.Search("mediolan").Select(a => a.Iata));
+    }
+
+    [Fact]
     public void Exact_code_comes_first_and_too_short_query_finds_nothing()
     {
         Assert.Equal("DUB", Book.Search("DUB")[0].Iata);

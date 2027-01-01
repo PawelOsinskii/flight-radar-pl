@@ -72,9 +72,23 @@ public sealed class Ryanair(CacheStore cache, IWeb web, PriceLog log, Notes note
     const string Farfnd = "https://services-api.ryanair.com/farfnd/v4";
     static string D(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
+    public static string RoutesKey(string airport) => $"fr:routes:{airport}";
+    static readonly TimeSpan RoutesTtl = TimeSpan.FromHours(24);
+
+    /// <summary>The routes when they are saved already; null – they have to be asked for (see FetchQueue).</summary>
+    public async Task<List<RouteLink>?> CachedRoutes(string airport) =>
+        await cache.Peek(RoutesKey(airport), RoutesTtl) is { } hit ? RyanairJson.Routes(hit.Body, airport) : null;
+
+    /// <summary>Background fetch; false – Ryanair didn't answer or doesn't fly there.</summary>
+    public async Task<bool> FetchRoutes(string airport)
+    {
+        await Routes(airport);
+        return await CachedRoutes(airport) is not null;
+    }
+
     public async Task<List<RouteLink>> Routes(string airport)
     {
-        var body = await Load($"fr:routes:{airport}", TimeSpan.FromHours(24),
+        var body = await Load(RoutesKey(airport), RoutesTtl,
             $"https://www.ryanair.com/api/views/locate/searchWidget/routes/pl/airport/{airport}", quietWhenMissing: true);
         return body is null ? [] : RyanairJson.Routes(body.Body, airport);
     }
@@ -254,10 +268,26 @@ public sealed class FetchQueue
 {
     public record Job(string Airline, string From, string To, DateOnly Month)
     {
-        public string Key => Airline == "FR" ? Ryanair.MonthKey(From, To, Month) : Wizz.MonthKey(From, To, Month);
+        /// <summary>A job without a destination asks for the list of routes from the airport, not for prices.</summary>
+        public bool Routes => To == "";
+        public string Key => Airline switch
+        {
+            "FR" when Routes => Ryanair.RoutesKey(From),
+            Others when Routes => Travelpayouts.RoutesKey(From),
+            "FR" => Ryanair.MonthKey(From, To, Month),
+            Others => Travelpayouts.MonthKey(From, To, Month),
+            _ => Wizz.MonthKey(From, To, Month),
+        };
     }
 
-    readonly Dictionary<string, Channel<Job>> channels = new() { ["FR"] = Channel.CreateUnbounded<Job>(), ["W6"] = Channel.CreateUnbounded<Job>() };
+    /// <summary>The queue of the other airlines' prices (Aviasales) – one site made for programs, so a few requests at a time.</summary>
+    public const string Others = "TP";
+    const int OthersAtOnce = 4;
+
+    readonly Dictionary<string, Channel<Job>> channels = new()
+    {
+        ["FR"] = Channel.CreateUnbounded<Job>(), ["W6"] = Channel.CreateUnbounded<Job>(), [Others] = Channel.CreateUnbounded<Job>(),
+    };
     readonly ConcurrentDictionary<string, byte> queued = new();
     readonly ConcurrentDictionary<string, DateTime> failed = new();
     public static readonly TimeSpan RetryAfter = TimeSpan.FromHours(1);
@@ -271,7 +301,11 @@ public sealed class FetchQueue
         return true;
     }
 
-    public IEnumerable<(string Airline, ChannelReader<Job> Reader)> Readers => channels.Select(c => (c.Key, c.Value.Reader));
+    /// <summary>Queues the list of routes from an airport.</summary>
+    public bool EnqueueRoutes(string airline, string from) => Enqueue(airline, from, "", default);
+
+    public IEnumerable<(string Airline, ChannelReader<Job> Reader)> Readers =>
+        channels.SelectMany(c => Enumerable.Repeat((c.Key, c.Value.Reader), c.Key == Others ? OthersAtOnce : 1));
     public void Done(Job job) => queued.TryRemove(job.Key, out _);
     public void Failed(Job job) => failed[job.Key] = DateTime.UtcNow;
 }
@@ -288,9 +322,13 @@ public sealed class FetchWorker(FetchQueue queue, IServiceScopeFactory scopes, I
             try
             {
                 using var scope = scopes.CreateScope();
-                var ok = job.Airline == "FR"
-                    ? await scope.ServiceProvider.GetRequiredService<Ryanair>().FetchMonth(job.From, job.To, job.Month)
-                    : (await scope.ServiceProvider.GetRequiredService<Wizz>().Month(job.From, job.To, job.Month)) is not null;
+                T Get<T>() where T : notnull => scope.ServiceProvider.GetRequiredService<T>();
+                var ok = job.Airline switch
+                {
+                    "FR" => job.Routes ? await Get<Ryanair>().FetchRoutes(job.From) : await Get<Ryanair>().FetchMonth(job.From, job.To, job.Month),
+                    FetchQueue.Others => job.Routes ? await Get<Travelpayouts>().FetchRoutes(job.From) : await Get<Travelpayouts>().FetchMonth(job.From, job.To, job.Month),
+                    _ => await Get<Wizz>().Month(job.From, job.To, job.Month) is not null,
+                };
                 if (!ok) queue.Failed(job);
             }
             catch (Exception e) when (e is not OperationCanceledException)
@@ -322,17 +360,44 @@ public sealed class Travelpayouts(CacheStore cache, IWeb web, PriceLog log, Note
     public async Task<List<RouteLink>> Routes(string iata, string shownFrom)
     {
         if (!Enabled) return [];
-        var city = TravelpayoutsJson.City(iata);
-        var hit = await Load($"tp:direct:{city}", TimeSpan.FromHours(24), $"{Api}/v1/prices/direct?origin={city}&destination=-&currency=pln");
-        return hit is null ? [] : TravelpayoutsJson.Direct(hit.Body, shownFrom).Where(r => Other(r.Airline)).ToList();
+        var hit = await Load(RoutesKey(iata), RoutesKeep, $"{Api}/v1/prices/direct?origin={TravelpayoutsJson.City(iata)}&destination=-&currency=pln");
+        return hit is null ? [] : Links(hit, shownFrom);
+    }
+
+    static readonly TimeSpan RoutesKeep = TimeSpan.FromHours(24);
+    public static string RoutesKey(string iata) => $"tp:direct:{TravelpayoutsJson.City(iata)}";
+    static List<RouteLink> Links(CacheStore.Hit hit, string shownFrom) => TravelpayoutsJson.Direct(hit.Body, shownFrom).Where(r => Other(r.Airline)).ToList();
+
+    /// <summary>The same when it is saved already; null – it has to be asked for (see FetchQueue).</summary>
+    public async Task<List<RouteLink>?> CachedRoutes(string iata, string shownFrom) =>
+        !Enabled ? [] : await cache.Peek(RoutesKey(iata), RoutesKeep) is { } hit ? Links(hit, shownFrom) : null;
+
+    public async Task<bool> FetchRoutes(string iata)
+    {
+        await Routes(iata, iata);
+        return await CachedRoutes(iata, iata) is not null;
     }
 
     public Task<List<Fare>> Day(string iata, DateOnly day) =>
         Prices($"tp:day:{TravelpayoutsJson.City(iata)}:{D(day)}", $"origin={TravelpayoutsJson.City(iata)}&departure_at={D(day)}");
 
     public Task<List<Fare>> Month(string from, string to, DateOnly month) =>
-        Prices($"tp:month:{TravelpayoutsJson.City(from)}:{TravelpayoutsJson.City(to)}:{month:yyyy-MM}",
+        Prices(MonthKey(from, to, month),
             $"origin={TravelpayoutsJson.City(from)}&destination={TravelpayoutsJson.City(to)}&departure_at={month.ToString("yyyy-MM", CultureInfo.InvariantCulture)}");
+
+    public static string MonthKey(string from, string to, DateOnly month) =>
+        string.Create(CultureInfo.InvariantCulture, $"tp:month:{TravelpayoutsJson.City(from)}:{TravelpayoutsJson.City(to)}:{month:yyyy-MM}");
+
+    /// <summary>The month's prices when they are saved already; null – they have to be asked for (see FetchQueue).</summary>
+    public async Task<List<Fare>?> CachedMonth(string from, string to, DateOnly month) =>
+        !Enabled ? [] : await cache.Peek(MonthKey(from, to, month), PricesKeep) is { } hit ? Parse(hit) : null;
+
+    /// <summary>Asks for the month in the background; false – it didn't work this time.</summary>
+    public async Task<bool> FetchMonth(string from, string to, DateOnly month)
+    {
+        await Month(from, to, month);
+        return await CachedMonth(from, to, month) is not null;
+    }
 
     /// <summary>Return tickets with both legs direct for one outbound and one return day (any destination, cheapest first).</summary>
     public async Task<List<RoundTrip>> ReturnTickets(string iata, DateOnly outDay, DateOnly backDay)
@@ -394,12 +459,16 @@ public sealed class Travelpayouts(CacheStore cache, IWeb web, PriceLog log, Note
         return hit is null ? [] : FarAway.OneWay(hit.Body);
     }
 
+    static readonly TimeSpan PricesKeep = TimeSpan.FromHours(6);
+    static List<Fare> Parse(CacheStore.Hit hit) =>
+        TravelpayoutsJson.Prices(hit.Body, "PLN", new DateTimeOffset(hit.FetchedAtUtc, TimeSpan.Zero)).Where(f => !Airlines.IsRyanair(f.Airline)).ToList();
+
     async Task<List<Fare>> Prices(string key, string query)
     {
         if (!Enabled) return [];
-        var hit = await Load(key, TimeSpan.FromHours(6), $"{Api}/aviasales/v3/prices_for_dates?{query}&direct=true&one_way=true&currency=pln&sorting=price&limit=1000");
+        var hit = await Load(key, PricesKeep, $"{Api}/aviasales/v3/prices_for_dates?{query}&direct=true&one_way=true&currency=pln&sorting=price&limit=1000");
         if (hit is null) return [];
-        var fares = TravelpayoutsJson.Prices(hit.Body, "PLN", new DateTimeOffset(hit.FetchedAtUtc, TimeSpan.Zero)).Where(f => !Airlines.IsRyanair(f.Airline)).ToList();
+        var fares = Parse(hit);
         if (hit.Fresh) await log.Save(fares, hit.FetchedAtUtc);
         return fares;
     }

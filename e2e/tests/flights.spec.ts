@@ -851,3 +851,40 @@ test('empty screens lead somewhere: watched prices to the matches, route prices 
   await page.getByRole('button', { name: 'Find a flight to a match' }).click()
   await expect(page.getByRole('tab', { name: /Fly to a match/ })).toHaveAttribute('aria-selected', 'true')
 })
+
+test('switching the language keeps the open tab, also one without a search', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('tab', { name: /Watched/ }).click()
+  await page.getByRole('button', { name: 'PL', exact: true }).click()
+  await expect(page.getByRole('tab', { name: /Obserwowane/ })).toHaveAttribute('aria-selected', 'true')
+  // only for the switch: a later visit starts on the match again
+  await page.reload()
+  await expect(page.getByRole('tab', { name: /Doleć na mecz/ })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('the country list closes with Escape and the chosen country is in the shared address', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('tab', { name: /Flights on a day/ }).click()
+  await page.getByLabel('Departure date').fill('2027-01-09')
+  const countries = page.getByRole('button', { name: /^Countries/ })
+  await countries.click()
+  const list = page.getByRole('dialog', { name: 'Countries' })
+  const first = list.getByRole('checkbox').first()
+  await first.check()
+  await page.keyboard.press('Escape')
+  await expect(list).toHaveCount(0)
+  await expect(countries).toBeFocused()
+  await expect(page).toHaveURL(/cc=[A-Z]{2}/)
+  const shown = await page.locator('.toolbar .summary b').innerText()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Countries (1)' })).toBeVisible()
+  await expect(page.locator('.toolbar .summary b')).toHaveText(shown)
+})
+
+test('another country of the club clears the search for the old one', async ({ page }) => {
+  await page.goto('/#/match?from=WAW&mode=team&lat=45.4781&lon=9.1240&vc=IT&vn=San+Siro&date=2027-01-10&kick=20:45&out=PL&back=same&n=1&r=250&b=2&a=1')
+  await expect(page.getByRole('heading', { name: /San Siro/ })).toBeVisible()
+  await page.getByLabel('Team country').selectOption('ES')
+  await expect(page.getByRole('heading', { name: /San Siro/ })).toHaveCount(0)
+  await expect(page.getByText('Looking for flights')).toHaveCount(0)
+})

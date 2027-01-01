@@ -100,14 +100,28 @@ public sealed class TeamBook
     /// <summary>How well two names agree, 0–1: shared words, also shortened ones ("Nott'm" ~ "Nottingham").</summary>
     static double Similar(string? a, string? b)
     {
-        var x = Words(a);
-        var y = Words(b);
-        if (x.Count == 0 || y.Count == 0) return 0;
+        var (x, y) = (Words(a), Words(b));
+        return Shared(x, y) / Math.Max(1, Math.Min(x.Count, y.Count));
+    }
+
+    // words that do tell clubs of one city apart: Dundee and Dundee United, Manchester City and Manchester United
+    static readonly HashSet<string> Telling = ["united", "city", "athletic"];
+
+    /// <summary>The same, but every word of both names counts: "Paris Saint-Germain" is less like "Paris FC" than like "Paris Saint-Germain FC".</summary>
+    static double Whole(string? a, string? b)
+    {
+        var (x, y) = (All(a), All(b));
+        return Shared(x, y) / Math.Max(1, Math.Max(x.Count, y.Count));
+        static List<string> All(string? s) => [.. Words(s).Where(w => w.Length > 1), .. Regex.Split(Text.Normalize(s), "[^a-z0-9]+").Where(Telling.Contains)];
+    }
+
+    static double Shared(List<string> x, List<string> y)
+    {
         double hit = 0;
         foreach (var w in x)
             if (y.Contains(w)) hit += 1;
             else if (w.Length >= 3 && y.Any(v => v.Length >= 3 && (v.StartsWith(w) || w.StartsWith(v)))) hit += 0.8;
-        return hit / Math.Min(x.Count, y.Count);
+        return hit;
     }
 
     /// <summary>
@@ -130,8 +144,8 @@ public sealed class TeamBook
             var s = Similar(name, t.Name);
             var place = venue is { Length: > 0 } && t.Venue is not null ? Similar(venue, t.Venue) : 0;
             s = Math.Max(s, 0.9 * place + (s > 0 ? 0.1 : 0));
-            // a tie ("Arsenal": Arsenal F.C. and FC Arsenal Dzerzhinsk) goes to the right stadium, then to the name with fewer other words
-            var r = s + 0.01 * place - 0.001 * Words(t.Name).Count;
+            // a tie goes to the right stadium ("Arsenal": Arsenal F.C. and FC Arsenal Dzerzhinsk), then to the name that agrees as a whole
+            var r = s + 0.02 * place + 0.01 * (t.Aliases ?? []).Append(t.Name).Max(n => Whole(name, n));
             if (s > 0 && r > rank) (top, rank, best) = (s, r, t);
         }
         return top >= 0.99 ? best : null;

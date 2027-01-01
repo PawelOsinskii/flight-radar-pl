@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { api } from './api'
 import { Share as ShareIcon } from './icons'
+import { CONTINENTS } from './continents'
+import type { Place } from './Filters'
 import type { Side } from './Places'
 import type { Airport, Origin, TripWindow } from './types'
 import { t } from './i18n'
@@ -15,9 +17,9 @@ export type MatchShare = {
   out: Side; back: Side; oneWay: boolean; backOnly?: boolean; travellers: number; radius: number; before: number; after: string; changes: boolean
 }
 export type Shared =
-  | { tab: 'routes'; month: string }
-  | { tab: 'day'; date: string; max: string }
-  | { tab: 'trip'; w: TripWindow; minHours: number; max: string }
+  | { tab: 'routes'; month: string; place?: Place }
+  | { tab: 'day'; date: string; max: string; place?: Place }
+  | { tab: 'trip'; w: TripWindow; minHours: number; max: string; place?: Place }
   | { tab: 'route'; to: Airport; month: string }
   | { tab: 'match'; match: MatchShare }
 
@@ -34,10 +36,12 @@ export function shareUrl(origin: Origin, s: Shared, base = `${location.origin}${
   const p = new URLSearchParams({ from: origin.airport.iata })
   if (origin.only) p.set('only', '1')
   const set = (k: string, v: string | number | boolean | undefined) => { if (v !== undefined && v !== '' && v !== false) p.set(k, String(v === true ? 1 : v)) }
+  // the picked continents and countries
+  const where = (x?: Place) => { set('ct', x?.continents.join('.')); set('cc', x?.countries.join('.')) }
   switch (s.tab) {
-    case 'routes': set('month', s.month); break
-    case 'day': set('date', s.date); set('max', s.max); break
-    case 'trip': set('of', s.w.outFrom); set('ot', s.w.outTo); set('bf', s.w.backFrom); set('bt', s.w.backTo); set('h', s.minHours); set('max', s.max); break
+    case 'routes': set('month', s.month); where(s.place); break
+    case 'day': set('date', s.date); set('max', s.max); where(s.place); break
+    case 'trip': set('of', s.w.outFrom); set('ot', s.w.outTo); set('bf', s.w.backFrom); set('bt', s.w.backTo); set('h', s.minHours); set('max', s.max); where(s.place); break
     case 'route': set('to', s.to.iata); set('month', s.month); break
     case 'match': {
       const m = s.match
@@ -76,13 +80,17 @@ export async function readShared(hash: string, find: Lookup = lookup): Promise<{
   const date = (k: string) => (DATE.test(g(k) ?? '') ? g(k)! : '')
   const month = (k: string) => (MONTH.test(g(k) ?? '') ? g(k)! : '')
   const max = /^\d+$/.test(g('max') ?? '') ? g('max')! : ''
+  const place: Place = {
+    continents: CONTINENTS.map(c => c.id).filter(c => (g('ct') ?? '').split('.').includes(c)),
+    countries: (g('cc') ?? '').split('.').filter(c => /^[A-Z]{2}$/.test(c)),
+  }
   try {
     switch (tab) {
-      case 'routes': return { from, shared: { tab, month: month('month') } }
-      case 'day': return { from, shared: date('date') ? { tab, date: date('date'), max } : null }
+      case 'routes': return { from, shared: { tab, month: month('month'), place } }
+      case 'day': return { from, shared: date('date') ? { tab, date: date('date'), max, place } : null }
       case 'trip': {
         const w = { outFrom: date('of'), outTo: date('ot'), backFrom: date('bf'), backTo: date('bt') }
-        return { from, shared: Object.values(w).every(Boolean) ? { tab, w, minHours: num('h', 24), max } : null }
+        return { from, shared: Object.values(w).every(Boolean) ? { tab, w, minHours: num('h', 24), max, place } : null }
       }
       case 'route': {
         const to = g('to')

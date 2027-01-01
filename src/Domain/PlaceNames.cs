@@ -49,6 +49,7 @@ public static partial class PlaceNames
 
     /// <summary>"Chelsea F.C." → "Chelsea", "F.C. Copenhagen" → "FC Copenhagen".</summary>
     public static string Club(string name) =>
+        name == "Paris FC" ? name :   // "Paris" alone is what the cups call Paris Saint-Germain
         LastFc().Replace(name, "") is { Length: > 3 } s ? s.Replace("A.F.C.", "AFC").Replace("F.C.", "FC").Trim() : name;
 
     /// <summary>The city of a club's ground; null when all we know is a region.</summary>

@@ -21,12 +21,15 @@ export function PlaceFilter({ value, onChange, countryCodes }: { value: Place; o
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const box = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!open) return
     const close = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); button.current?.focus() } }
     document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
+    document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc) }
   }, [open])
 
   const counts = useMemo(() => {
@@ -50,7 +53,7 @@ export function PlaceFilter({ value, onChange, countryCodes }: { value: Place; o
           </button>
         ))}
         <div className="dropdown" ref={box}>
-          <button type="button" className="chip" aria-expanded={open} aria-pressed={value.countries.length > 0} onClick={() => setOpen(!open)}>
+          <button ref={button} type="button" className="chip" aria-expanded={open} aria-pressed={value.countries.length > 0} onClick={() => setOpen(!open)}>
             <Filter size={16} /> {t('Countries', 'Kraje')}{value.countries.length > 0 ? ` (${value.countries.length})` : ''}
           </button>
           {open && (
@@ -66,6 +69,7 @@ export function PlaceFilter({ value, onChange, countryCodes }: { value: Place; o
                   </li>
                 ))}
               </ul>
+              <button type="button" className="btn primary popover-done" onClick={() => { setOpen(false); button.current?.focus() }}>{t('Show results', 'Pokaż wyniki')}</button>
             </div>
           )}
         </div>
