@@ -1,7 +1,7 @@
 import { ago, pln, time, verdictLabel } from './format'
 import { FlightFields, Pass, PassRoute } from './Pass'
 import { Arrow, Calendar, External } from './icons'
-import type { Airport, Fare, LinkItem } from './types'
+import type { Airport, Fare, LinkItem, Verdict } from './types'
 import { WatchStar } from './Watched'
 import { t } from './i18n'
 
@@ -32,8 +32,12 @@ export function Source({ f }: { f: Fare }) {
     : <span className="muted">{t('live price', 'cena na żywo')}, {ago(f.fetchedAtUtc)}</span>
 }
 
-/** "great price" – the deal badge, coloured by the verdict; a tap shows what is usual on the route. */
-export function DealBadge({ rating }: { rating: Fare['rating'] }) {
+/**
+ * "great price" – the deal badge, coloured by the verdict; a tap shows what is usual on the route.
+ * month – the verdict against the other days of a calendar: the badge then says the same as the colour of the day.
+ */
+export function DealBadge({ rating, month }: { rating: Fare['rating']; month?: Verdict }) {
+  const shown = month ?? rating.verdict
   const hint = rating.verdict === 'Unknown'
     ? t(`Not enough prices in this route's history yet (${rating.count}) – the rating appears after more searches.`, `Za mało cen w historii tej trasy (${rating.count}) – ocena pojawi się po kolejnych wyszukiwaniach.`)
     : t(`Cheaper than ${rating.cheaperThan}% of ${rating.count} prices on this route (±30 days). Typically ${pln(rating.median)}, usually ${pln(rating.p25)}–${pln(rating.p75)}.`,
@@ -41,8 +45,8 @@ export function DealBadge({ rating }: { rating: Fare['rating'] }) {
   // just the word; the numbers behind it after a tap (a percentage against the median could say the opposite of the word)
   return (
     <details className="deal-more">
-      <summary className={`deal ${rating.verdict.toLowerCase()}`}>{verdictLabel[rating.verdict]}</summary>
-      <small className="muted">{hint}</small>
+      <summary className={`deal ${shown.toLowerCase()}`}>{verdictLabel[shown]}</summary>
+      <small className="muted">{month && <>{t('Against the other days of this month.', 'Na tle innych dni tego miesiąca.')} </>}{hint}</small>
     </details>
   )
 }
@@ -69,7 +73,7 @@ export function DealCard({ f, onPrices }: { f: Fare; onPrices?: () => void }) {
 }
 
 /** A compact flight line (under a calendar day). */
-export function FareLine({ f, pick }: { f: Fare; pick?: React.ReactNode }) {
+export function FareLine({ f, pick, verdict }: { f: Fare; pick?: React.ReactNode; verdict?: Verdict }) {
   return (
     <li className="fare-line">
       <div>
@@ -78,7 +82,7 @@ export function FareLine({ f, pick }: { f: Fare; pick?: React.ReactNode }) {
       </div>
       <div className="fare-line-side">
         <b className="price">{pln(f.pln)}</b>
-        <DealBadge rating={f.rating} />
+        <DealBadge rating={f.rating} month={verdict} />
         <a href={f.link} target="_blank" rel="noreferrer">{linkLabel(f)} <Arrow size={14} /></a>
         <WatchStar fares={[f]} title={`${f.from.city || f.from.iata} → ${f.to.city || f.to.iata}`} />
         {pick}

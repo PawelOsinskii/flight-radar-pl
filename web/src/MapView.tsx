@@ -38,8 +38,9 @@ export function MapView({ origins, points, height = 460 }: { origins: Airport[];
   const fitView = useRef<(() => void) | null>(null)
 
   useEffect(() => {
-    const m = L.map(el.current!, { worldCopyJump: true, attributionControl: true, minZoom: 2,
+    const m = L.map(el.current!, { zoomControl: false, worldCopyJump: true, attributionControl: true, minZoom: 2,
       maxBounds: [[-75, -400], [85, 400]], maxBoundsViscosity: 1 }).setView([50, 15], 4)
+    L.control.zoom({ zoomInTitle: t('Zoom in', 'Przybliż'), zoomOutTitle: t('Zoom out', 'Oddal') }).addTo(m)
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 12, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(m)

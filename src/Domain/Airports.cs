@@ -71,7 +71,7 @@ public sealed class AirportBook
         ["zagrzeb"] = "zagreb", ["lublana"] = "ljubljana", ["kolonia"] = "cologne", ["genewa"] = "geneva", ["zurych"] = "zurich",
         ["mediolan bergamo"] = "bergamo", ["turyn"] = "turin", ["genua"] = "genoa", ["bolonia"] = "bologna", ["piza"] = "pisa",
         ["palermo"] = "palermo", ["katania"] = "catania", ["teneryfa"] = "tenerife", ["majorka"] = "palma", ["malaga"] = "malaga",
-        ["salonki"] = "thessaloniki", ["kiszyniow"] = "chisinau", ["tirana"] = "tirana", ["sarajewo"] = "sarajevo",
+        ["salonki"] = "thessaloniki", ["saloniki"] = "thessaloniki", ["kiszyniow"] = "chisinau", ["tirana"] = "tirana", ["sarajewo"] = "sarajevo",
         ["podgorica"] = "podgorica", ["skopje"] = "skopje", ["hamburg"] = "hamburg", ["drezno"] = "dresden",
         ["lipsk"] = "leipzig", ["norymberga"] = "nuremberg", ["dusseldorf"] = "dusseldorf", ["marsylia"] = "marseille",
         ["nicea"] = "nice", ["tuluza"] = "toulouse", ["bazylea"] = "basel", ["luksemburg"] = "luxembourg",
@@ -92,8 +92,10 @@ public sealed class AirportBook
             string[] names = [Text.Normalize(a.Name), Text.Normalize(a.NamePl)];
             var score =
                 a.Iata.Equals(q, StringComparison.OrdinalIgnoreCase) ? 100 :
-                city is not null && (cities.Contains(city) || names.Any(n => n.Contains(city))) ? 90 :
+                city is not null && cities.Contains(city) ? 90 :
                 cities.Contains(q) ? 85 :
+                // "rzym" is Rome, not San Salvador's "Romero"; "mediolan" is Milan first, then "Milan Bergamo"
+                city is not null && names.Any(n => $" {n.Replace('-', ' ')} ".Contains($" {city} ")) ? 75 :
                 cities.Any(c => c.Length > 0 && c.StartsWith(q)) ? 70 :
                 names.Any(n => n.Length > 0 && n.Contains(q)) ? 50 : 0;
             if (score == 0) continue;

@@ -22,6 +22,7 @@
   .map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9); }
 }
 * { box-sizing: border-box; }
+html { scrollbar-gutter: stable; }   /* the page does not jump sideways when a longer tab opens */
 body { margin: 0; }
 a { color: var(--accent); }
 h1, h2, h3 { margin: 0; }
@@ -111,6 +112,9 @@ label { font-size: 0.9rem; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
 .toolbar-text { flex: 1 1 18rem; }
 .toolbar .summary { margin: 0; }
+.popover-done { width: 100%; margin-top: 0.5rem; }
+.day-flights { scroll-margin: 1rem; }
+@media (min-width: 768px) { .chips.weekends { flex-wrap: wrap; overflow-x: visible; } }
 .inline { display: inline-flex; align-items: center; gap: 0.4rem; }
 .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
 .segmented button { display: inline-flex; align-items: center; gap: 0.3rem; border: 0; background: var(--surface); padding: 0.35rem 0.7rem; color: var(--muted); }
@@ -173,7 +177,7 @@ label { font-size: 0.9rem; }
 .pass-field b { font-family: var(--mono); font-size: 0.95rem; }
 .pass-legs { display: grid; gap: 0.3rem; border-top: 1px solid var(--track); padding-top: 0.55rem; }
 .pass-leg { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.8rem; font-size: 0.88rem; }
-.pass-leg small { width: 2.6rem; }
+.pass-leg small { min-width: 4.2rem; }
 .mono { font-family: var(--mono); }
 .pass-stub .btn { justify-content: center; text-align: center; font-size: 0.82rem; padding: 0.45rem 0.5rem; min-width: 0; }
 /* the plane icon points left – turn it to fly from the origin to the destination */
@@ -364,7 +368,7 @@ section[id^="match-"] { scroll-margin-top: .5rem; }
 #match-results { scroll-margin-top: .5rem; }
 
 /* #/stats – visit counts */
-.stats { max-width: 760px; margin: 0 auto; padding: 1rem; }
+main.stats, div.stats, section.stats { max-width: 760px; margin: 0 auto; padding: 1rem; }
 .stats-key { display: flex; flex-wrap: wrap; gap: .6rem; align-items: end; }
 .stats-total { font-size: 1.2rem; margin: 1rem 0 .2rem; }
 .stats-days { width: 100%; border-collapse: collapse; margin: .8rem 0; font-variant-numeric: tabular-nums; }

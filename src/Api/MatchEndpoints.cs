@@ -153,7 +153,14 @@ public static partial class Endpoints
                 return got;
             }
             var frFrom = new Dictionary<string, List<RouteLink>>();
-            async Task<List<RouteLink>> FrRoutes(string a) => frFrom.TryGetValue(a, out var l) ? l : frFrom[a] = await ryanair.Routes(a);
+            // lists of routes not saved yet are asked in the background too: a whole country has a dozen airports
+            async Task<List<RouteLink>> FrRoutes(string a)
+            {
+                if (frFrom.TryGetValue(a, out var l)) return l;
+                l = await ryanair.CachedRoutes(a);
+                if (l is null && queue.EnqueueRoutes("FR", a)) pending++;
+                return frFrom[a] = l ?? [];
+            }
 
             // direct flights: from home there, and back to where you return
             // (the airports nearest the stadium are asked first: what most people want shows up first)
@@ -177,14 +184,20 @@ public static partial class Endpoints
                 var k = (Metro.Key(a), Metro.Key(b));
                 if (tpRoutes.TryGetValue(k, out var l)) return l;
                 l = [];
-                foreach (var mo in legMonths) l.AddRange((await tp.Month(k.Item1, k.Item2, mo)).Where(f => Known(book, f)));
+                // not saved yet – asked in the background (with a change there can be a hundred of them) and the page asks again
+                foreach (var mo in legMonths)
+                    if (await tp.CachedMonth(k.Item1, k.Item2, mo) is { } saved) l.AddRange(saved.Where(f => Known(book, f)));
+                    else if (queue.Enqueue(FetchQueue.Others, k.Item1, k.Item2, mo)) pending++;
                 return tpRoutes[k] = l;
             }
             var tpFrom = new Dictionary<string, List<RouteLink>>();
             async Task<List<RouteLink>> TpLinks(string iata)
             {
                 var key = Metro.Key(iata);
-                return tpFrom.TryGetValue(key, out var l) ? l : tpFrom[key] = (await tp.Routes(key, iata)).Where(x => !Airlines.IsRyanair(x.Airline)).ToList();
+                if (tpFrom.TryGetValue(key, out var l)) return l;
+                l = await tp.CachedRoutes(key, iata);
+                if (l is null && queue.EnqueueRoutes(FetchQueue.Others, key)) pending++;
+                return tpFrom[key] = (l ?? []).Where(x => !Airlines.IsRyanair(x.Airline)).ToList();
             }
             var nearKeys = near.Select(x => Metro.Key(x.Airport.Iata)).ToHashSet();
             if (tp.Enabled)
@@ -259,7 +272,7 @@ public static partial class Endpoints
                     firsts.Where(f => homeSet.Contains(f.From)), seconds.Where(f => nearMap.ContainsKey(f.To)), leave);
                 back = MatchTravel.Back(m, fares, retSet, nearMap, book, Pln,
                     seconds.Where(f => nearMap.ContainsKey(f.From)), firsts.Where(f => retSet.Contains(f.To)), stay, stayFrom);
-                if (hubs.Count == 0) notes.Add(Lang.T("No connection with one change either – try a bigger radius or another home airport.", "Nie ma też połączeń z jedną przesiadką – zwiększ promień albo wybierz inne lotnisko wylotu."));
+                if (hubs.Count == 0 && pending == 0) notes.Add(Lang.T("No connection with one change either – try a bigger radius or another home airport.", "Nie ma też połączeń z jedną przesiadką – zwiększ promień albo wybierz inne lotnisko wylotu."));
             }
             if (near.Count == 0) notes.Add(Lang.T($"No airport with airline flights within {r:0} km of the stadium – try a bigger radius.", $"W promieniu {r:0} km od stadionu nie ma lotniska z lotami – zwiększ promień."));
 

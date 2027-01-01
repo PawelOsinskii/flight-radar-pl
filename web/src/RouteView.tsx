@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AirportPicker } from './AirportPicker'
 import { api } from './api'
 import { day, longDay, monthName, months, monthVerdict, openingMonth, place, pln, shortTrip } from './format'
@@ -23,9 +23,9 @@ export function RouteView({ origin: from, dest, setDest, setOrigin, initialMonth
   const oneWay = trip === 'oneway'
   const [out, setOut] = useState<Fare | null>(null)
   const [back, setBack] = useState<Fare | null>(null)
-  const route = dest ? `${origin.iata}:${dest.iata}` : null
-  const outQ = usePolling(route ? `${route}:${outMonth}` : null, () => api.month(origin.iata, dest!.iata, outMonth))
-  const backQ = usePolling(route && !oneWay && backMonth !== outMonth ? `${route}:${backMonth}` : null, () => api.month(origin.iata, dest!.iata, backMonth))
+  const route = dest ? `${origin.iata}:${from.only}:${dest.iata}` : null
+  const outQ = usePolling(route ? `${route}:${outMonth}` : null, () => api.month(from, dest!.iata, outMonth))
+  const backQ = usePolling(route && !oneWay && backMonth !== outMonth ? `${route}:${backMonth}` : null, () => api.month(from, dest!.iata, backMonth))
   const backData = backMonth === outMonth ? outQ.data : backQ.data
   // another route: the picked flights belong to the old one
   useEffect(() => { setOut(null); setBack(null) }, [route])
@@ -71,11 +71,11 @@ export function RouteView({ origin: from, dest, setDest, setOrigin, initialMonth
               {short && !out && !back && <p className="short-trip">💡 {t('Cheapest for 2–4 days this month:', 'Najtaniej na 2–4 dni w tym miesiącu:')} <b>{day(short.out.departure)} – {day(short.back.departure)}, {pln(short.pln)}</b>
                 <button type="button" className="btn" onClick={() => { setOut(short.out); setBack(short.back) }}>{t('Pick these flights', 'Wybierz te loty')}</button></p>}
               <p className="legend small" aria-label={t('Colours', 'Kolory')}><span className="muted">{t('Against the other days of the month:', 'Na tle innych dni miesiąca:')}</span>
-                {([['great', t('great', 'świetna')], ['good', t('good', 'dobra')], ['typical', t('usual', 'zwykła')], ['expensive', t('dear', 'droga')]] as const).map(([c, n]) => <span key={c}><i className={`cell-colour ${c}`} /> {n}</span>)}</p>
-              <Calendar icon={<TakeOff />} title={`${place(origin)} → ${place(dest)}`} month={outMonth} fares={data.outbound} stats={data.outboundStats}
+                {([['great', t('great', 'świetna')], ['good', t('good', 'dobra')], ['typical', t('typical', 'typowa')], ['expensive', t('dear', 'droga')]] as const).map(([c, n]) => <span key={c}><i className={`cell-colour ${c}`} /> {n}</span>)}</p>
+              <Calendar icon={<TakeOff />} title={`${ends(origin, data.outbound.map(f => f.from))} → ${ends(dest, data.outbound.map(f => f.to))}`} month={outMonth} fares={data.outbound} stats={data.outboundStats}
                 next={data.nextOutbound} onMonth={setOutMonth} chosen={out} onChoose={pickOut} kind="out" oneWay={oneWay} />
               {oneWay ? null : backData
-                ? <Calendar icon={<Landing />} title={`${place(dest)} → ${place(origin)}`} month={backMonth} fares={backData.inbound} stats={backData.inboundStats}
+                ? <Calendar icon={<Landing />} title={`${ends(dest, backData.inbound.map(f => f.from))} → ${ends(origin, backData.inbound.map(f => f.to))}`} month={backMonth} fares={backData.inbound} stats={backData.inboundStats}
                     next={backData.nextInbound} onMonth={setBackMonth} chosen={back} onChoose={setBack} kind="back" after={out} />
                 : <p className="loading">{t('Checking prices for', 'Sprawdzam ceny:')} {monthName(backMonth)}…</p>}
             </>
@@ -90,6 +90,12 @@ export function RouteView({ origin: from, dest, setDest, setOrigin, initialMonth
       )}
     </>
   )
+}
+
+/** "Warsaw (WAW, WMI)" – the city with the airports these flights really use; without flights, the picked airport. */
+const ends = (a: Airport, used: Airport[]) => {
+  const codes = [...new Set(used.map(x => x.iata))].sort()
+  return codes.length > 0 ? `${a.city || a.name} (${codes.join(', ')})` : place(a)
 }
 
 // the airports of cities most people fly to for a weekend
@@ -161,6 +167,9 @@ function Calendar({ icon, title, month, fares, stats, next, onMonth, chosen, onC
   chosen: Fare | null; onChoose: (f: Fare | null) => void; kind: 'out' | 'back'; after?: Fare | null; oneWay?: boolean
 }) {
   const [picked, setPicked] = useState<string | null>(null)
+  const details = useRef<HTMLDivElement>(null)
+  // the day's flights open under the calendar, often below the edge of the screen
+  useEffect(() => { if (picked) details.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [picked])
   const byDay = useMemo(() => {
     const m = new Map<string, Fare[]>()
     for (const f of fares) {
@@ -211,15 +220,15 @@ function Calendar({ icon, title, month, fares, stats, next, onMonth, chosen, onC
         })}
       </div>
       {picked && byDay.get(picked) && (
-        <>
+        <div ref={details} className="day-flights">
           <h3>{longDay(picked)}</h3>
           <ul className="fare-lines">{byDay.get(picked)!.map(f => (
-            <FareLine key={f.airline + f.from.iata + f.departure} f={f}
+            <FareLine key={f.airline + f.from.iata + f.departure} f={f} verdict={f.pln == null ? undefined : verdict(f.pln)}
               pick={same(f, chosen)
                 ? <button type="button" className="btn chosen-btn" aria-pressed="true" onClick={() => onChoose(null)}>✓ {kind === 'out' ? (oneWay ? t('Your flight', 'Twój lot') : t('Your flight there', 'Twój lot tam')) : t('Your flight back', 'Twój lot powrotny')}</button>
                 : <button type="button" className="btn" aria-pressed="false" onClick={() => { onChoose(f); setPicked(null) }}>{kind === 'out' ? (oneWay ? t('Pick this flight', 'Wybierz ten lot') : t('Pick as flight there', 'Wybierz jako lot tam')) : t('Pick as flight back', 'Wybierz jako lot powrotny')}</button>} />
           ))}</ul>
-        </>
+        </div>
       )}
     </section>
   )

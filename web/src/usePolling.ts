@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 /**
  * Loads data and re-asks every 2.5 s while the server still has work queued (pending > 0) – prices arrive in the background.
- * Zmiana klucza zaczyna od nowa.
+ * A new key starts again; no key (nothing to look for yet) clears what was there.
  */
 export function usePolling<T extends { pending: number }>(key: string | null, load: () => Promise<T>) {
   const [data, setData] = useState<T | null>(null)
@@ -10,7 +10,7 @@ export function usePolling<T extends { pending: number }>(key: string | null, lo
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    if (!key) return
+    if (!key) { setData(null); setError(''); setLoading(false); return }
     let stop = false
     let timer: ReturnType<typeof setTimeout>
     setData(null); setError(''); setLoading(true)

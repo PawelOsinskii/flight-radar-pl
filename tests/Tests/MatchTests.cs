@@ -379,6 +379,17 @@ public class MatchTests
     public void Cup_fixture_names_find_the_right_club(string name, string venue, string id) =>
         Assert.Equal(id, RealTeams.Value.Match(name, venue, null)?.Id);
 
+    /// <summary>An away match has no stadium to go by: two clubs of one city must still not be mixed up.</summary>
+    [Theory]
+    [InlineData("Paris Saint-Germain", "FR", "Q483020")]
+    [InlineData("Paris FC", "FR", "Q1051013")]
+    [InlineData("Dundee United", "GB-SCT", "Q192873")]
+    [InlineData("Dundee", "GB-SCT", "Q335483")]
+    [InlineData("Manchester City", "GB-ENG", "Q50602")]
+    [InlineData("Manchester United", "GB-ENG", "Q18656")]
+    public void Away_clubs_of_one_city_are_told_apart(string name, string country, string id) =>
+        Assert.Equal(id, RealTeams.Value.Match(name, null, country)?.Id);
+
     [Fact]
     public void No_fixture_name_belongs_to_two_clubs_in_the_real_list()
     {

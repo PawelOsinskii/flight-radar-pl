@@ -33,11 +33,16 @@ const saved = (): { code: string; only: boolean } => {
 document.title = t('Fly to Match – cheap flights to a match, for a weekend, anywhere', 'Doleć na mecz – tanie loty na mecz, na weekend i dokąd chcesz')
 document.documentElement.lang = lang
 
+/** The tab open before the language was switched (the switch reloads the page), otherwise the first one. */
+function keptTab(): Tab {
+  try { const k = sessionStorage.getItem('keep-tab') as Tab | null; return TABS.some(x => x.id === k) ? k! : 'match' } catch { return 'match' }
+}
+
 export default function App() {
   const [origin, setOriginState] = useState<Origin | null>(null)
   const [cityAirports, setCityAirports] = useState<Airport[]>([])
   const [dest, setDest] = useState<Airport | null>(null)
-  const [tab, setTab] = useState<Tab>('match')
+  const [tab, setTab] = useState<Tab>(keptTab)
   const [error, setError] = useState('')
   const [ready, setReady] = useState(false)
   const [demo, setDemo] = useState(false)
@@ -60,6 +65,7 @@ export default function App() {
     setTab(sh.tab); setVisited(v => (v.includes(sh.tab) ? v : [...v, sh.tab]))
   }, [])
   useEffect(() => {
+    try { sessionStorage.removeItem('keep-tab') } catch { /* ignore */ }
     const health = api.health().then(h => { setToday(h.today); setDemo(h.demo) }).catch(() => {})
     const link = readShared(location.hash).catch(() => ({ shared: null, from: undefined }))
     link.then(({ from, shared: sh }) => {
@@ -94,7 +100,7 @@ export default function App() {
 
   // "← Back": from Route prices to the view the destination was picked in, with its filters and scroll position
   const [cameFrom, setCameFrom] = useState<Tab | null>(null)
-  const [visited, setVisited] = useState<Tab[]>(['match'])
+  const [visited, setVisited] = useState<Tab[]>([tab])
   const scrolls = useRef<Partial<Record<Tab, number>>>({})
   const open = useCallback((t: Tab) => { if (location.hash) history.replaceState(null, '', location.pathname + location.search); setTab(t); setVisited(v => (v.includes(t) ? v : [...v, t])) }, [])
   // a search on the open tab writes itself into the address; the request for support waits for one too
@@ -144,8 +150,8 @@ export default function App() {
             </div>
           </a>
           <div className="lang" role="group" aria-label={t('Language', 'Język')}>
-            <button type="button" aria-pressed={lang === 'en'} onClick={() => lang !== 'en' && setLang('en')} lang="en">EN</button>
-            <button type="button" aria-pressed={lang === 'pl'} onClick={() => lang !== 'pl' && setLang('pl')} lang="pl">PL</button>
+            <button type="button" aria-pressed={lang === 'en'} onClick={() => lang !== 'en' && setLang('en', tab)} lang="en">EN</button>
+            <button type="button" aria-pressed={lang === 'pl'} onClick={() => lang !== 'pl' && setLang('pl', tab)} lang="pl">PL</button>
           </div>
           {/* a match has its own "Flying from" (a country or a few cities) – one such field at a time */}
           {tab !== 'match' && <div className="origin">

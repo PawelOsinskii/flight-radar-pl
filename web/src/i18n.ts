@@ -29,8 +29,9 @@ export const pl = lang === 'pl'
 export const t = (en: string, polish: string) => (pl ? polish : en)
 export const locale = pl ? 'pl-PL' : 'en-GB'
 
-export function setLang(l: Lang) {
-  try { localStorage.setItem('lang', l) } catch { /* ignore */ }
+/** The tab is remembered for the reload: a tab without a search has nothing in the address to open it again. */
+export function setLang(l: Lang, tab: string) {
+  try { localStorage.setItem('lang', l); sessionStorage.setItem('keep-tab', tab) } catch { /* ignore */ }
   const home = l === 'pl' ? '/pl/' : '/'
   if (location.pathname === home) location.reload()
   else location.href = home + location.hash

@@ -28,7 +28,7 @@ export const api = {
     get<FarResult>(`/api/far/${o.airport.iata}?x=1${month ? `&month=${month}` : ''}${country ? `&country=${country}` : ''}`).then(r => ({ ...r, pending: 0 })),
   routes: (o: Origin, month = '') => get<RoutesResult>(`/api/routes/${o.airport.iata}?x=1${scope(o)}${month ? `&month=${month}` : ''}`),
   day: (o: Origin, date: string) => get<DayResult>(`/api/day/${o.airport.iata}?date=${date}${scope(o)}`),
-  month: (from: string, to: string, month: string) => get<MonthResult>(`/api/month?from=${from}&to=${to}&month=${month}`),
+  month: (from: Origin, to: string, month: string) => get<MonthResult>(`/api/month?from=${from.airport.iata}&to=${to}&month=${month}${scope(from)}`),
   returnLink: (o: Fare, b: Fare) => get<{ link: string | null }>(`/api/return-link?outAirline=${o.airline}&outFrom=${o.from.iata}&outTo=${o.to.iata}&outDay=${o.departure.slice(0, 10)}` +
     `&backAirline=${b.airline}&backFrom=${b.from.iata}&backTo=${b.to.iata}&backDay=${b.departure.slice(0, 10)}`),
   weekends: () => get<TripWindow[]>('/api/weekends'),

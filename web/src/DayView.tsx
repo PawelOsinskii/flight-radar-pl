@@ -15,10 +15,10 @@ type Sort = 'cheap' | 'deal' | 'az' | 'time'
 const city = (f: Fare) => f.to.city || f.to.name
 
 /** "One day": every departure that day, as deal cards – cheapest or biggest deal first. */
-export function DayView({ origin, onPrices, initial }: { origin: Origin; onPrices: (to: Airport) => void; initial?: { date: string; max: string } }) {
+export function DayView({ origin, onPrices, initial }: { origin: Origin; onPrices: (to: Airport) => void; initial?: { date: string; max: string; place?: Place } }) {
   const [date, setDate] = useState(initial?.date ?? nextSaturday())
   const [maxPrice, setMaxPrice] = useState(initial?.max ?? '')
-  const [place, setPlace] = useState<Place>(anyPlace)
+  const [place, setPlace] = useState<Place>(initial?.place ?? anyPlace)
   const [sort, setSort] = useStored<Sort>('day-sort', 'cheap')
   const [view, setView] = useStored<'list' | 'map'>('day-view', 'list')
   const { data, error, loading } = usePolling(date ? `${origin.airport.iata}:${origin.only}:${date}` : null, () => api.day(origin, date))
@@ -51,7 +51,7 @@ export function DayView({ origin, onPrices, initial }: { origin: Origin; onPrice
         <label className="field"><span><Tag size={16} /> {t('Max price (PLN)', 'Cena maks. (zł)')}</span>
           <input type="number" min={0} step={50} value={maxPrice} placeholder={t('no limit', 'bez limitu')} onChange={e => setMaxPrice(e.target.value)} aria-label={t('Max price (PLN)', 'Cena maks. (zł)')} />
         </label>
-        <ShareButton title={`${t('Flights on', 'Loty:')} ${longDay(date)}`} url={() => (date ? shareUrl(origin, { tab: 'day', date, max: maxPrice }) : null)} />
+        <ShareButton title={`${t('Flights on', 'Loty:')} ${longDay(date)}`} url={() => (date ? shareUrl(origin, { tab: 'day', date, max: maxPrice, place }) : null)} />
       </div>
       {error && <p className="error">{error}</p>}
       {loading && <p className="loading">{t('Looking for flights on', 'Szukam lotów:')} {longDay(date)}…</p>}

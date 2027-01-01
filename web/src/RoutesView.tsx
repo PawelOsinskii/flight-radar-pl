@@ -16,8 +16,8 @@ const MIXED = '#7c3aed'
 type Sort = 'az' | 'near' | 'country'
 
 /** "Explore": every direct destination from the city (or one airport) – tiles A–Z or a map, filtered by continents and countries. */
-export function RoutesView({ origin, onPrices, initial }: { origin: Origin; onPrices: (to: Airport) => void; initial?: { month: string } }) {
-  const [place, setPlace] = useState<Place>(anyPlace)
+export function RoutesView({ origin, onPrices, initial }: { origin: Origin; onPrices: (to: Airport) => void; initial?: { month: string; place?: Place } }) {
+  const [place, setPlace] = useState<Place>(initial?.place ?? anyPlace)
   const [airline, setAirline] = useState('')
   const [month, setMonth] = useState(initial?.month ?? '')   // '' – any time
   const [sort, setSort] = useStored<Sort>('explore-sort', 'az')
@@ -63,7 +63,7 @@ export function RoutesView({ origin, onPrices, initial }: { origin: Origin; onPr
           {months().map(m => <option key={m} value={m}>{monthName(m)}</option>)}
         </select>
       </label>
-      <ShareButton title={`${t('Flights from', 'Loty z miasta')} ${origin.airport.city}`} url={() => shareUrl(origin, { tab: 'routes', month })} />
+      <ShareButton title={`${t('Flights from', 'Loty z miasta')} ${origin.airport.city}`} url={() => shareUrl(origin, { tab: 'routes', month, place: mode === 'direct' ? place : undefined })} />
       {month && mode === 'direct' && <p className="small muted">{t(`Only places with a direct flight in ${monthName(month)}, with the cheapest Ryanair / Wizz Air one-way price.`, `Tylko miejsca z lotem bezpośrednim w miesiącu: ${monthName(month)}, z najtańszą ceną w jedną stronę Ryanair / Wizz Air.`)}</p>}
     </div>
   )
