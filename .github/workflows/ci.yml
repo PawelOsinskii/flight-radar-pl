@@ -142,12 +142,15 @@ jobs:
         env:
           # through the environment, never pasted into the script: any character of the key arrives unchanged
           STATS_KEY: ${{ secrets.STATS_KEY }}
+          # the second fixture list (off when empty)
+          EXTRA_URL: ${{ secrets.EXTRA_FIXTURES_URL }}
+          EXTRA_KEY: ${{ secrets.EXTRA_FIXTURES_KEY }}
         run: |
           gcloud run deploy "$SERVICE" --image "$IMAGE" --region "$REGION" --quiet \
             --service-account "$SERVICE-run@${{ vars.GCP_PROJECT }}.iam.gserviceaccount.com" \
             --allow-unauthenticated --cpu 1 --memory 512Mi --min-instances 0 --max-instances 2 --cpu-boost \
             --set-secrets "ConnectionStrings__Db=flight-radar-db:latest,Travelpayouts__Token=travelpayouts-token:latest" \
-            --update-env-vars "^@@^Stats__Key=$STATS_KEY@@Site__Host=${{ vars.SITE_HOST }}@@Site__PolishHosts=${{ vars.SITE_POLISH_HOSTS }}"
+            --update-env-vars "^@@^Stats__Key=$STATS_KEY@@Fixtures__ExtraUrl=$EXTRA_URL@@Fixtures__ExtraKey=$EXTRA_KEY@@Site__Host=${{ vars.SITE_HOST }}@@Site__PolishHosts=${{ vars.SITE_POLISH_HOSTS }}"
           echo "url=$(gcloud run services describe "$SERVICE" --region "$REGION" --format 'value(status.url)')" >> "$GITHUB_OUTPUT"
 
       - name: Check the live site

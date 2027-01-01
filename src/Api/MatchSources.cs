@@ -1,9 +1,10 @@
+using System.Text.Json;
 using Domain;
 
 namespace Api;
 
 /// <summary>Fixture lists from fixturedownload.com (free, no key), saved for 12 hours. A feed that fails is skipped with a note.</summary>
-public sealed class Football(CacheStore cache, IWeb web, TeamBook teams, Notes notes, TimeProvider clock, FixtureMemory memory)
+public sealed class Football(CacheStore cache, IWeb web, TeamBook teams, Notes notes, TimeProvider clock, FixtureMemory memory, ExtraList extra, ILogger<Football> logger)
 {
     /// <summary>All upcoming fixtures – kept in memory for 30 minutes: reading and parsing ~20 feeds takes seconds,
     /// picking a club should not. A load with a failed feed is not kept, so the next request tries again.</summary>
@@ -38,12 +39,31 @@ public sealed class Football(CacheStore cache, IWeb web, TeamBook teams, Notes n
             catch (WebFailure e) when (e.Status == 404) { /* no feed for this competition this season */ }
             catch (Exception e) { notes.Add(Lang.T("The fixture lists are not responding – pick the date and time yourself.", "Terminarze nie odpowiadają – wpisz datę i godzinę sam."), e); }
         }
+        if (await Extra() is { Count: > 0 } more) list = ExtraFixtures.Merge(list, more.Where(m => DateOnly.FromDateTime(m.K) >= today).ToList(), teams);
         return list.OrderBy(f => f.KickoffUtc).ToList();
+    }
+
+    /// <summary>The second list, once a day after it is ready; when it does not answer, the last one saved. Nothing about where it comes from is said in the log.</summary>
+    async Task<List<ExtraFixtures.Slim>> Extra()
+    {
+        if (extra is not { Url.Length: > 0, Key.Length: > 0 }) return [];
+        try
+        {
+            var local = clock.GetLocalNow().DateTime;
+            var hit = await cache.GetOrLoad("fx:extra", local - ExtraFixtures.LastReady(local), async () =>
+                ExtraFixtures.Read(await web.Get(extra.Url, new Dictionary<string, string> { ["X-Feed-Key"] = extra.Key }), teams) is { Count: > 0 } read
+                    ? JsonSerializer.Serialize(read) : throw new InvalidDataException("empty"));
+            return JsonSerializer.Deserialize<List<ExtraFixtures.Slim>>(hit.Body) ?? [];
+        }
+        catch (Exception e) { logger.LogWarning("The second fixture list is not responding ({Kind})", e.GetType().Name); return []; }
     }
 
     public async Task<List<Fixture>> ForTeam(Team team) =>
         (await Upcoming()).Where(f => f.HomeTeam?.Id == team.Id || f.AwayTeam?.Id == team.Id).ToList();
 }
+
+/// <summary>Where the second fixture list is and its key – only in the settings of the server (Fixtures:ExtraUrl, Fixtures:ExtraKey); without them it is not used.</summary>
+public sealed record ExtraList(string? Url, string? Key);
 
 /// <summary>The parsed fixture lists shared by all requests (a singleton).</summary>
 public sealed class FixtureMemory

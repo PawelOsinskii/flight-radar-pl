@@ -53,7 +53,9 @@ public static class FixtureJson
             var away = m.GetProperty("AwayTeam").GetString() ?? "";
             var venue = (m.TryGetProperty("Location", out var l) ? l.GetString() : null)?.Trim() ?? "";
             if (home.Length == 0 || away.Length == 0) continue;
-            var (h, g) = (teams.Match(home, venue, c.Country), teams.Match(away, null, c.Country));
+            // Cardiff, Swansea and Wrexham play in the English leagues
+            Team? Club(string name, string? ground) => teams.Match(name, ground, c.Country) ?? (c.Country == "GB-ENG" ? teams.Match(name, ground, "GB-WLS") : null);
+            var (h, g) = (Club(home, venue), Club(away, null));
             // some leagues mean midnight where the match is played (23:00 UTC in France)
             var known = at.TimeOfDay != TimeSpan.Zero && ((c.Country ?? h?.Country) is not { } land || Zones.ToLocal(at, land).TimeOfDay != TimeSpan.Zero);
             list.Add(new Fixture(c.Name, at, known, home, away, venue, h, g));
@@ -113,6 +115,21 @@ public sealed class TeamBook
         var (x, y) = (All(a), All(b));
         return Shared(x, y) / Math.Max(1, Math.Max(x.Count, y.Count));
         static List<string> All(string? s) => [.. Words(s).Where(w => w.Length > 1), .. Regex.Split(Text.Normalize(s), "[^a-z0-9]+").Where(Telling.Contains)];
+    }
+
+    /// <summary>How a name agrees with a club: one of its exact names; the shared words (0–1) of the shorter name; the same when every word of both counts.</summary>
+    public (bool Exact, double Alike, double Whole) Likeness(string name, Team t)
+    {
+        var names = (t.Aliases ?? []).Append(t.Name).ToList();
+        return (byAlias.TryGetValue(Text.Normalize(name), out var list) && list.Contains(t), names.Max(n => Similar(name, n)), names.Max(n => Whole(name, n)));
+    }
+
+    /// <summary>Only the town is the same: "Vardar Skopje" is not "FK Skopje".</summary>
+    public static bool OnlyTown(string name, Team t)
+    {
+        var (town, club) = (Words(t.City), Words(t.Name));
+        var words = Words(name);
+        return words.Any(w => w.Length >= 4 && !town.Contains(w) && Shared([w], club) == 0) && !words.Any(w => !town.Contains(w) && Shared([w], club) > 0);
     }
 
     static double Shared(List<string> x, List<string> y)
