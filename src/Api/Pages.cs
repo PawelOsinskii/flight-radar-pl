@@ -76,6 +76,8 @@ public static class Pages
                     return Page(ctx, html);
                 });
         }
+        foreach (var pl in new[] { true, false })
+            app.MapMethods(AboutPath(pl), read, (HttpContext ctx) => Page(ctx, AboutPage(Base(ctx), pl, app.Configuration["Site:Operator"])));
         app.MapMethods("/sitemap.xml", read, (HttpContext ctx) => Results.Text(Sitemap(Base(ctx)), "application/xml", Encoding.UTF8));
         app.MapFallback((HttpContext ctx) => ctx.Request.Path.StartsWithSegments("/api")
             ? Results.Json(new { error = Lang.T("Not found.", "Nie znaleziono.") }, statusCode: 404)
@@ -146,6 +148,8 @@ public static class Pages
     // ---- a club ----
 
     static string Airport(Airport a, bool pl) => pl ? a.NamePl ?? a.CityPl ?? a.Name : a.Name;
+    /// <summary>"an AC Milan", "an Inter Milan", "a Real Madrid" – by the sound of the name.</summary>
+    static string An(string name) => ("AEIOÁÉÓ".Contains(name[0]) && !name.StartsWith("Eu", StringComparison.Ordinal) ? "an " : "a ") + name;
     static string Hours(TimeSpan t) => t.Minutes == 0 ? $"{(int)t.TotalHours} h" : $"{(int)t.TotalHours} h {t.Minutes} min";
     static string Country(string iso, bool pl) { try { var r = new RegionInfo(iso); return pl && CultureNames.TryGetValue(iso, out var n) ? n : r.EnglishName; } catch (ArgumentException) { return iso; } }
     static readonly Dictionary<string, string> CultureNames = new() { ["IT"] = "Włochy", ["ES"] = "Hiszpania", ["GB"] = "Wielka Brytania", ["DE"] = "Niemcy", ["NL"] = "Holandia", ["PT"] = "Portugalia", ["FR"] = "Francja" };
@@ -172,7 +176,7 @@ public static class Pages
         var name = pl ? club.Pl : club.En;
         var stadium = club.Stadium ?? team.Venue ?? (pl ? "stadion klubu" : "the club's stadium");
         var h1 = pl ? $"Jak dolecieć na mecz {club.GenPl}" : $"How to fly to a match of {club.En}";
-        var title = pl ? $"Jak dolecieć na mecz {club.GenPl} – loty z Polski i lotniska" : $"How to fly to a {club.En} match – airports and direct flights";
+        var title = pl ? $"Jak dolecieć na mecz {club.GenPl} – loty z Polski i lotniska" : $"How to fly to {An(club.En)} match – airports and direct flights";
         var nearest = airports.FirstOrDefault();
         var landing = airports.FirstOrDefault(a => pl ? a.ToPoland.Count > 0 : a.Countries.Count > 0) ?? nearest;   // the nearest one with a flight
         var polish = airports.SelectMany(a => a.ToPoland).Select(d => d.Airport.Iata).Distinct().Count();
@@ -188,6 +192,10 @@ public static class Pages
                     ? $"Najbliższe lotnisko z bezpośrednim lotem z Polski to <b>{E(Airport(landing.Airport, true))}</b>, {landing.Km:0} km od stadionu w linii prostej. W okolice stadionu dolecisz tanimi liniami (Ryanair, Wizz Air) bez przesiadki z {polish} {(polish == 1 ? "polskiego lotniska" : "polskich lotnisk")}."
                     : $"Najbliżej jest lotnisko <b>{E(Airport(nearest.Airport, true))}</b>, {nearest.Km:0} km od stadionu w linii prostej. Teraz nie widzimy bezpośrednich lotów Ryanaira ani Wizz Aira z Polski w te okolice, ale wyszukiwarka sprawdzi też inne linie i przesiadki.")}</p>"
                 : $"<p class=\"lead\">{E(name)} play at <b>{E(stadium)}</b>. The nearest airport with Ryanair or Wizz Air flights is <b>{E(Airport(landing.Airport, false))}</b>, {landing.Km:0} km from the stadium in a straight line. They fly to the airports around the stadium from {airports.SelectMany(a => a.Countries).Select(c => c.Country).Distinct().Count()} countries without a change.</p>");
+        // a nearer airport without such flights is named, so "nearest" is not misread (Linate for the San Siro)
+        if (nearest is not null && landing is not null && nearest != landing)
+            sb.Append(pl ? $"<p>Bliżej jest lotnisko {E(Airport(nearest.Airport, true))} ({nearest.Km:0} km), ale Ryanair i Wizz Air nie latają tam bezpośrednio z Polski. Inne linie sprawdzisz w wyszukiwarce.</p>"
+                : $"<p>{E(Airport(nearest.Airport, false))} is closer ({nearest.Km:0} km), but Ryanair and Wizz Air do not fly there. The search also checks other airlines.</p>");
         if (club.Note is { } note) sb.Append($"<p>{E(pl ? note.Pl : note.En)}</p>");
         sb.Append($"<p><a class=\"cta\" href=\"{E(AppLink(team, stadium, pl, matches.Count > 0 ? Zones.ToLocal(matches[0].KickoffUtc, team.Country) : null, today))}\">{(pl ? "Sprawdź loty i ceny na najbliższy mecz" : "Check flights and prices for the next match")}</a></p>");
 
@@ -205,7 +213,7 @@ public static class Pages
             sb.Append($"</ul><p class=\"small\">{(pl ? "Godziny są lokalne. Ligi często przesuwają terminy, dlatego przed zakupem biletu sprawdź datę na stronie klubu." : "Times are local. Leagues often move matches, so check the date on the club's site before you buy a ticket.")}</p>");
         }
 
-        sb.Append($"<h2>{E(pl ? $"Na jakie lotnisko lecieć na mecz {club.GenPl}?" : $"Which airport is best for a {club.En} match?")}</h2><div class=\"airports\">");
+        sb.Append($"<h2>{E(pl ? $"Na jakie lotnisko lecieć na mecz {club.GenPl}?" : $"Which airport is best for {An(club.En)} match?")}</h2><div class=\"airports\">");
         foreach (var a in ClubPages.Useful(airports, pl))
         {
             sb.Append($"<section><h3>{E(Airport(a.Airport, pl))} <small>{a.Airport.Iata} · {a.Km:0} km</small></h3>");
@@ -259,6 +267,56 @@ public static class Pages
             ClubPages.ListPath(true), ClubPages.ListPath(false), sb.ToString());
     }
 
+    public static string AboutPath(bool pl) => pl ? "/pl/informacje" : "/en/about";
+
+    /// <summary>Who runs the site (Site:Operator in the settings – never in the repository), what the prices are and what is stored.</summary>
+    public static string AboutPage(string site, bool pl, string? owner)
+    {
+        const string mail = "kontakt&#64;dolecnamecz.pl";
+        var who = string.IsNullOrWhiteSpace(owner) ? "" : pl ? $"<p>Stronę prowadzi: {E(owner)}.</p>" : $"<p>The site is run by: {E(owner)}.</p>";
+        var body = pl ? $"""
+            <h1>Informacje i prywatność</h1>{who}
+            <h2>Co robi ta strona</h2>
+            <p>Pomaga znaleźć lot na mecz. Nie sprzedaje lotów, biletów na mecze ani noclegów. Kupujesz zawsze na stronie linii, klubu albo hotelu, na ich warunkach.</p>
+            <h2>Ceny</h2>
+            <ul><li>Cena obejmuje same loty dla jednej osoby, zwykle z małym bagażem podręcznym.</li>
+            <li>Ceny Ryanaira i Wizz Aira pochodzą z ich stron, a innych linii z niedawnych wyszukiwań na Aviasales. Przy locie widać, kiedy cena była sprawdzona.</li>
+            <li>Cena mogła się zmienić, więc ostateczną zobaczysz dopiero u przewoźnika. Ceny w innych walutach przeliczamy po kursie NBP.</li></ul>
+            <h2>Terminy meczów</h2>
+            <p>Ligi często przesuwają mecze. Przed zakupem lotu sprawdź datę i godzinę na stronie klubu.</p>
+            <h2>Linki</h2>
+            <p>Linki do linii, Google Flights, Booking.com i map są zwykłymi linkami. Nie dostajemy za nie prowizji. Stronę można wesprzeć dobrowolnie przez buycoffee.to.</p>
+            <h2>Prywatność</h2>
+            <ul><li>Nie ma kont, reklam ani plików cookie tej strony.</li>
+            <li>W pamięci Twojej przeglądarki zapisujemy ustawienia, np. język, lotnisko, drużynę i obserwowane loty. Usuniesz je, czyszcząc dane strony w przeglądarce.</li>
+            <li>Liczymy odwiedziny: dzień, zakładkę, język, rodzaj urządzenia i stronę, z której ktoś przyszedł. Bez adresu IP i bez danych, po których można kogoś rozpoznać.</li>
+            <li>Serwer (Google Cloud) zapisuje adres IP w dziennikach technicznych, a strona używa go do ochrony przed nadmiarem zapytań.</li>
+            <li>Gdy otworzysz mapę, jej obrazki pobierają się z OpenStreetMap, które widzi wtedy Twój adres IP.</li></ul>
+            <h2>Kontakt</h2><p><a href="mailto:{mail}">{mail}</a></p>
+            """ : $"""
+            <h1>About and privacy</h1>{who}
+            <h2>What this site does</h2>
+            <p>It helps you find a flight to a match. It does not sell flights, match tickets or hotels. You always buy on the site of the airline, the club or the hotel, on their terms.</p>
+            <h2>Prices</h2>
+            <ul><li>A price covers the flights only, for one person, usually with a small cabin bag.</li>
+            <li>Ryanair and Wizz Air prices come from their sites, other airlines from recent Aviasales searches. Each flight shows when its price was checked.</li>
+            <li>A price may have changed, so the final one is the one the airline shows. Other currencies are converted at the rate of the National Bank of Poland.</li></ul>
+            <h2>Match dates</h2>
+            <p>Leagues often move matches. Check the date and time on the club's site before you buy a flight.</p>
+            <h2>Links</h2>
+            <p>Links to airlines, Google Flights, Booking.com and maps are plain links. We get no commission for them. You can support the site voluntarily at buycoffee.to.</p>
+            <h2>Privacy</h2>
+            <ul><li>There are no accounts, no adverts and no cookies of this site.</li>
+            <li>Your browser keeps your settings, such as the language, airport, team and watched flights. Clearing the site's data in the browser removes them.</li>
+            <li>We count visits: the day, tab, language, kind of device and the site somebody came from. No IP address and nothing that identifies a person.</li>
+            <li>The server (Google Cloud) writes IP addresses to its technical logs, and the site uses them to guard against too many requests.</li>
+            <li>When you open a map, its pictures come from OpenStreetMap, which then sees your IP address.</li></ul>
+            <h2>Contact</h2><p><a href="mailto:{mail}">{mail}</a></p>
+            """;
+        return Layout(site, pl, pl ? "Informacje i prywatność – Doleć na mecz" : "About and privacy – Fly to Match",
+            pl ? "Skąd są ceny lotów, co obejmują i jakie dane zapisuje strona Doleć na mecz." : "Where the flight prices come from, what they cover and what Fly to Match stores.", AboutPath(true), AboutPath(false), body);
+    }
+
     public static string Sitemap(string site)
     {
         var sb = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:xhtml=\"http://www.w3.org/1999/xhtml\">\n");
@@ -269,6 +327,7 @@ public static class Pages
         }
         Add("/pl/", "/");
         Add(ClubPages.ListPath(true), ClubPages.ListPath(false));
+        Add(AboutPath(true), AboutPath(false));
         foreach (var c in ClubPages.All) Add(ClubPages.Path(c, true), ClubPages.Path(c, false));
         return sb.Append("</urlset>\n").ToString();
     }
@@ -293,7 +352,7 @@ public static class Pages
               <body>
                 <header><a class="brand" href="{{ClubPages.HomePath(pl)}}"><img src="/logo.svg" alt="" width="40" height="40" />{{(pl ? "Doleć na mecz" : "Fly to Match")}}</a><a href="{{other}}" hreflang="{{(pl ? "en" : "pl")}}" lang="{{(pl ? "en" : "pl")}}">{{(pl ? "English" : "Polski")}}</a></header>
                 <main>{{body}}</main>
-                <footer><p><a class="coffee" href="https://buycoffee.to/flytomatch" target="_blank" rel="noopener">☕ {{(pl ? "Postaw mi kawę" : "Buy me a coffee")}}</a></p><a href="{{ClubPages.HomePath(pl)}}">{{(pl ? "Szukaj lotów" : "Search flights")}}</a> · <a href="{{ClubPages.ListPath(pl)}}">{{(pl ? "Wszystkie kluby" : "All clubs")}}</a> · <a href="mailto:kontakt@dolecnamecz.pl">{{(pl ? "Kontakt" : "Contact")}}</a></footer>
+                <footer><p><a class="coffee" href="https://buycoffee.to/flytomatch" target="_blank" rel="noopener">☕ {{(pl ? "Postaw mi kawę" : "Buy me a coffee")}}</a></p><a href="{{ClubPages.HomePath(pl)}}">{{(pl ? "Szukaj lotów" : "Search flights")}}</a> · <a href="{{AboutPath(pl)}}">{{(pl ? "Informacje i prywatność" : "About and privacy")}}</a> · <a href="{{ClubPages.ListPath(pl)}}">{{(pl ? "Wszystkie kluby" : "All clubs")}}</a> · <a href="mailto:kontakt@dolecnamecz.pl">{{(pl ? "Kontakt" : "Contact")}}</a></footer>
                 <script>{{Count.Replace("LANG", pl ? "pl" : "en")}}</script>
               </body>
             </html>

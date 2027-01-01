@@ -22,6 +22,11 @@ const local = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : 
 export const day = (iso: string) => dayFmt.format(local(iso))
 export const longDay = (iso: string) => longFmt.format(local(iso))
 export const monthName = (yyyyMm: string) => monthFmt.format(local(`${yyyyMm}-01`))
+/** The year is said only when it is not this one. */
+export const dayYear = (iso: string) => (iso.slice(0, 4) === String(today().getFullYear()) ? day(iso) : `${day(iso)} ${iso.slice(0, 4)}`)
+/** The landing time; a flight that lands the next day says so. */
+export const landing = (f: { departure: string; arrival: string | null }) =>
+  !f.arrival ? '' : f.arrival.slice(0, 10) > f.departure.slice(0, 10) ? `${time(f.arrival)} ${t('(next day)', '(następnego dnia)')}` : time(f.arrival)
 export const time = (iso: string | null) => (iso ? iso.slice(11, 16) : '')
 
 export const isoDate = (d: Date) =>

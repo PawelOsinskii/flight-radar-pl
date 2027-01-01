@@ -1,4 +1,4 @@
-import { country, day, time } from './format'
+import { country, day, landing, time } from './format'
 import { Flag } from './Flag'
 import { Plane } from './icons'
 import type { Airport, Fare } from './types'
@@ -43,10 +43,10 @@ export function FlightFields({ f }: { f: Fare }) {
     <div className="pass-fields">
       <Field k={t('Date', 'Data')}>{day(f.departure)}</Field>
       {many
-        ? <Field k={t('Departures', 'Wyloty')}>{f.times!.join(' · ')}</Field>
+        ? <Field k={t('Departures', 'Wyloty')}>{f.times!.join(` ${t('or', 'albo')} `)}</Field>
         : <>
             <Field k={t('Departs', 'Wylot')}>{f.times?.[0] ?? time(f.departure)}</Field>
-            {f.arrival && <Field k={t('Arrives', 'Przylot')}>{time(f.arrival)}</Field>}
+            {f.arrival && <Field k={t('Arrives', 'Przylot')}>{landing(f)}</Field>}
           </>}
       {f.flightNumber && <Field k={t('Flight', 'Lot')}>{f.flightNumber}</Field>}
     </div>
@@ -55,7 +55,7 @@ export function FlightFields({ f }: { f: Fare }) {
 
 /** One leg of a trip as a line of the pass: OUT / BACK, day and times, route, airline and – when sold separately – its price. */
 export function LegRow({ k, f, price }: { k: string; f: Fare; price?: string }) {
-  const times = f.times && f.times.length > 1 ? f.times.join(' · ') : `${f.times?.[0] ?? time(f.departure)}${f.arrival ? `–${time(f.arrival)}` : ''}`
+  const times = f.times && f.times.length > 1 ? `${f.times.join(` ${t('or', 'albo')} `)}` : `${f.times?.[0] ?? time(f.departure)}${f.arrival ? `–${landing(f)}` : ''}`
   return (
     <div className="pass-leg">
       <small>{k}</small>

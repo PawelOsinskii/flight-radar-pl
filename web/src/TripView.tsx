@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from './api'
 import { addDays, ago, day, isoDate, pln, today } from './format'
-import { CompareLinks, returnLabel, siteOf } from './FareRow'
+import { CompareLinks, FlightsOnly, OtherHome, returnLabel, siteOf } from './FareRow'
 import { anyPlace, matches, PlaceFilter, Toolbar, useStored, type Place } from './Filters'
 import { Calendar, Clock, External, Hourglass, Landing, Tag, TakeOff } from './icons'
 import type { MapPoint } from './MapView'
@@ -129,6 +129,7 @@ function TripCard({ t: trip, onPrices }: { t: Trip; onPrices: (to: Airport) => v
           <LegRow k={t('Out', 'Tam')} f={trip.out} price={trip.pricedTogether ? undefined : pln(trip.out.pln)} />
           <LegRow k={t('Back', 'Powrót')} f={trip.back} price={trip.pricedTogether ? undefined : pln(trip.back.pln)} />
         </div>
+        <OtherHome left={trip.out.from} home={trip.back.to} />
         {trip.pricedTogether && <p className="small muted" title={t('The price of a return ticket from a recent Aviasales search – check it on the airline\'s site or Google Flights.', 'Cena biletu w obie strony z niedawnego wyszukiwania na Aviasales – sprawdź ją na stronie linii albo w Google Flights.')}>
           {t(`Return ticket seen on Aviasales ${ago(trip.out.fetchedAtUtc)} – the price may have changed.`, `Bilet w obie strony widziany na Aviasales ${ago(trip.out.fetchedAtUtc)} – cena mogła się zmienić.`)}</p>}
         {/* Google Flights is the main button already */}
@@ -136,7 +137,7 @@ function TripCard({ t: trip, onPrices }: { t: Trip; onPrices: (to: Airport) => v
       </>}
       stub={<>
         <small className="stub-k">{t('Return, total', 'Tam i z powrotem, razem')}</small>
-        <b className="price-big">{pln(trip.totalPln)}</b>
+        <b className="price-big">{pln(trip.totalPln)}</b><FlightsOnly />
         {trip.returnLink
           ? <a className="btn primary" href={trip.returnLink} target="_blank" rel="noreferrer">{trip.pricedTogether && !/ryanair|wizzair/.test(trip.returnLink) ? t('Check return on Google Flights', 'Sprawdź powrót w Google Flights') : returnLabel(trip.out)} <External size={15} /></a>
           : <>

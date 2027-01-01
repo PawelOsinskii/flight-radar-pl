@@ -193,8 +193,9 @@ export default function App() {
           {t('This site is free. If it helped you get to a match, you can support it:', 'Strona jest darmowa. Jeśli pomogła Ci dolecieć na mecz, możesz ją wesprzeć:')}{' '}
           <a className="coffee" href="https://buycoffee.to/flytomatch" target="_blank" rel="noopener">☕ {t('Buy me a coffee', 'Postaw mi kawę')}</a>
         </p>}
-        {t("Live prices from Ryanair and Wizz Air, other airlines from recent Aviasales searches (Travelpayouts) – you always book on the airline's site. Price ratings come from the history of prices seen here.", 'Ceny na żywo z Ryanaira i Wizz Aira, inne linie z ostatnich wyszukiwań na Aviasales (Travelpayouts) – zawsze rezerwujesz na stronie linii. Oceny cen pochodzą z historii cen widzianych tutaj.')}
+        {t("Prices from ryanair.com and wizzair.com, checked at the time shown with each flight; other airlines from recent Aviasales searches (Travelpayouts) – you always book on the airline's site. Price ratings come from the history of prices seen here.", 'Ceny z ryanair.com i wizzair.com, sprawdzone o czasie podanym przy locie; inne linie z ostatnich wyszukiwań na Aviasales (Travelpayouts) – zawsze rezerwujesz na stronie linii. Oceny cen pochodzą z historii cen widzianych tutaj.')}
         {' · '}<a href={t('/en/matches', '/pl/mecze')}>{t('How to fly to a match: clubs', 'Jak dolecieć na mecz: kluby')}</a>
+        {' · '}<a href={t('/en/about', '/pl/informacje')}>{t('About and privacy', 'Informacje i prywatność')}</a>
         {' · '}<a href={'mailto:' + ['kontakt', 'dolecnamecz.pl'].join('@')}>{t('Contact', 'Kontakt')}</a>
         {' · '}<a href="https://github.com/PawelOsinskii/flight-radar-pl">{t('Source on GitHub', 'Kod na GitHubie')}</a>
       </footer>

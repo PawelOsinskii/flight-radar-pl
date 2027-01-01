@@ -207,7 +207,8 @@ public static partial class Endpoints
                         if (!homeward) fares.AddRange(WithoutLiveDuplicates((await TpRoute(g.Key, nk)).Where(f => homeSet.Contains(f.From) && nearMap.ContainsKey(f.To)), fares));
                         if (!one) fares.AddRange(WithoutLiveDuplicates((await TpRoute(nk, g.Key)).Where(f => nearMap.ContainsKey(f.From) && retSet.Contains(f.To)), fares));
                     }
-            fares = fares.Where(f => f.Day >= today).DistinctBy(f => (f.Airline, f.From, f.To, f.Departure)).ToList();
+            var now = clock.GetLocalNow().DateTime;
+            fares = fares.StillAhead(now).DistinctBy(f => (f.Airline, f.From, f.To, f.Departure)).ToList();
 
             var r8 = await rates.Get();
             decimal? Pln(Fare f) => Money.Pln(f.Price, f.Currency, r8);
@@ -266,8 +267,8 @@ public static partial class Endpoints
                         if (!one) seconds.AddRange((await TpRoute(nk, hub)).Where(f => Metro.Key(f.To) == Metro.Key(hub) && nearMap.ContainsKey(f.From)));
                     }
                 }
-                firsts = firsts.Where(f => f.Day >= today).DistinctBy(f => (f.Airline, f.From, f.To, f.Departure)).ToList();
-                seconds = seconds.Where(f => f.Day >= today).DistinctBy(f => (f.Airline, f.From, f.To, f.Departure)).ToList();
+                firsts = firsts.StillAhead(now).DistinctBy(f => (f.Airline, f.From, f.To, f.Departure)).ToList();
+                seconds = seconds.StillAhead(now).DistinctBy(f => (f.Airline, f.From, f.To, f.Departure)).ToList();
                 if (!homeward) there = MatchTravel.There(m, fares, homeSet, nearMap, book, Pln,
                     firsts.Where(f => homeSet.Contains(f.From)), seconds.Where(f => nearMap.ContainsKey(f.To)), leave);
                 back = MatchTravel.Back(m, fares, retSet, nearMap, book, Pln,

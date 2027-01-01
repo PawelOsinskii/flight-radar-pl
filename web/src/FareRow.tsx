@@ -1,4 +1,4 @@
-import { ago, pln, time, verdictLabel } from './format'
+import { ago, landing, pln, time, verdictLabel } from './format'
 import { FlightFields, Pass, PassRoute } from './Pass'
 import { Arrow, Calendar, External } from './icons'
 import type { Airport, Fare, LinkItem, Verdict } from './types'
@@ -19,7 +19,7 @@ export const placeText = (a: Airport) => (a.city && a.city !== a.iata ? `${a.cit
 export function Times({ f }: { f: Fare }) {
   if (f.times && f.times.length > 0)
     return <span>{placeText(f.from)} → {placeText(f.to)} · {f.times.length === 1 ? `${t('departs', 'wylot')} ${f.times[0]}` : `${t('departures', 'wyloty')} ${f.times.join(', ')}`}</span>
-  return <span>{placeText(f.from)}{'\u00a0'}{time(f.departure)} → {placeText(f.to)}{'\u00a0'}{time(f.arrival)}{f.flightNumber ? ` · ${f.flightNumber}` : ''}</span>
+  return <span>{placeText(f.from)}{'\u00a0'}{time(f.departure)} → {placeText(f.to)}{'\u00a0'}{landing(f)}{f.flightNumber ? ` · ${f.flightNumber}` : ''}</span>
 }
 
 export function Airline({ f }: { f: Fare }) {
@@ -29,7 +29,7 @@ export function Airline({ f }: { f: Fare }) {
 export function Source({ f }: { f: Fare }) {
   return f.source === 'Travelpayouts'
     ? <span className="muted" title={t('The cheapest price seen in Aviasales searches – it may have changed since.', 'Najtańsza cena widziana w wyszukiwaniach na Aviasales – mogła się od tego czasu zmienić.')}>{t('seen on Aviasales', 'widziana na Aviasales')} {ago(f.fetchedAtUtc)}</span>
-    : <span className="muted">{t('live price', 'cena na żywo')}, {ago(f.fetchedAtUtc)}</span>
+    : <span className="muted">{t(`price from ${isWizz(f.airline) ? 'wizzair.com' : 'ryanair.com'}, checked`, `cena z ${isWizz(f.airline) ? 'wizzair.com' : 'ryanair.com'}, sprawdzona`)} {ago(f.fetchedAtUtc)}</span>
 }
 
 /**
@@ -49,6 +49,17 @@ export function DealBadge({ rating, month }: { rating: Fare['rating']; month?: V
       <small className="muted">{month && <>{t('Against the other days of this month.', 'Na tle innych dni tego miesiąca.')} </>}{hint}</small>
     </details>
   )
+}
+
+/** What the price covers – said next to every total of a trip. */
+export function FlightsOnly() {
+  return <small className="muted flights-only">{t('Flights only, 1 person. Usually just a small bag – check on the airline’s site.', 'Same loty, 1 osoba. Zwykle tylko mały bagaż – sprawdź na stronie linii.')}</small>
+}
+
+/** Home again, but at the city's other airport (out from Modlin, back to Chopin) – matters when the car is left there. */
+export function OtherHome({ left, home }: { left: Airport; home: Airport }) {
+  if (left.iata === home.iata || left.cityKey !== home.cityKey) return null
+  return <p className="other-airport">⚠️ {t('You leave from', 'Wylatujesz z lotniska')} <b>{left.name} ({left.iata})</b>{t(', but come back to', ', a wracasz na')} <b>{home.name} ({home.iata})</b></p>
 }
 
 /** One flight as a boarding pass: route codes, date and times; the stub has the price, the deal badge and where to book. */

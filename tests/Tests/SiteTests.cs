@@ -34,7 +34,7 @@ public class SiteTests
         var map = Api.Pages.Sitemap("https://flytomatch.com");
         Assert.Contains("<loc>https://flytomatch.com/pl/mecz/inter-mediolan</loc>", map);
         Assert.Contains("hreflang=\"en\" href=\"https://flytomatch.com/en/match/inter-milan\"", map);
-        Assert.Equal(2 * (ClubPages.All.Count + 2), System.Xml.Linq.XDocument.Parse(map).Root!.Elements().Count());
+        Assert.Equal(2 * (ClubPages.All.Count + 3), System.Xml.Linq.XDocument.Parse(map).Root!.Elements().Count());
     }
 }
 

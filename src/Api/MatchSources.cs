@@ -17,11 +17,36 @@ public sealed class Football(CacheStore cache, IWeb web, TeamBook teams, Notes n
         {
             if (memory.Get(now) is { } again) return again;
             var before = notes.All.Count;
+            if (await Ready() is { } ready) { memory.Set(ready, now); return ready; }
             var list = await Load();
-            if (notes.All.Count == before) memory.Set(list, now);
+            if (notes.All.Count == before) { memory.Set(list, now); await Keep(list); }
             return list;
         }
         finally { memory.Gate.Release(); }
+    }
+
+    // the whole list as one saved entry: a server just started reads it at once instead of some 20 lists one after another (18 s)
+    const string ReadyKey = "fx:ready";
+    record Saved(string C, DateTime K, bool T, string H, string A, string V, string? Hi, string? Ai);
+
+    async Task<List<Fixture>?> Ready()
+    {
+        var local = clock.GetLocalNow().DateTime;
+        var daily = local - ExtraFixtures.LastReady(local);   // never older than today's second list
+        if (await cache.Peek(ReadyKey, daily < TimeSpan.FromHours(3) ? daily : TimeSpan.FromHours(3)) is not { } hit) return null;
+        try
+        {
+            var today = DateOnly.FromDateTime(local);
+            return JsonSerializer.Deserialize<List<Saved>>(hit.Body)?.Where(x => DateOnly.FromDateTime(x.K) >= today)
+                .Select(x => new Fixture(x.C, x.K, x.T, x.H, x.A, x.V, x.Hi is null ? null : teams.Find(x.Hi), x.Ai is null ? null : teams.Find(x.Ai))).ToList() is { Count: > 0 } l ? l : null;
+        }
+        catch (JsonException) { return null; }
+    }
+
+    async Task Keep(List<Fixture> list)
+    {
+        try { await cache.GetOrLoad(ReadyKey, TimeSpan.Zero, () => Task.FromResult(JsonSerializer.Serialize(list.Select(f => new Saved(f.Competition, f.KickoffUtc, f.KickoffKnown, f.Home, f.Away, f.Venue, f.HomeTeam?.Id, f.AwayTeam?.Id))))); }
+        catch (Exception e) { logger.LogWarning("The ready fixture list was not saved ({Kind})", e.GetType().Name); }
     }
 
     async Task<List<Fixture>> Load()

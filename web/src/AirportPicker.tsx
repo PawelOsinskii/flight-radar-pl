@@ -98,7 +98,7 @@ export function AirportPicker({ label, value, text: shown, onChange, placeholder
           {options.slice(0, 400).map((o, i) => (
             <li key={o.key}>
               <button type="button" role="option" aria-selected={i === active} data-i={i} className={o.city ? 'city' : o.origin.only ? 'sub' : ''}
-                onMouseDown={e => e.preventDefault()} onMouseEnter={() => setActive(i)} onClick={() => pick(o)}>
+                onMouseDown={e => e.preventDefault()} onMouseMove={() => setActive(i)} onClick={() => pick(o)}>
                 <Flag code={o.origin.airport.country} />
                 <span><b>{o.title}</b><small>{o.sub}</small></span>
               </button>

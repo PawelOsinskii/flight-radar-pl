@@ -15,7 +15,7 @@ export default defineConfig({
   reporter: [['html', { open: 'never' }], ['list']],
   use: { baseURL: `http://localhost:${port}`, locale: 'en-GB', timezoneId: 'Europe/Warsaw', trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   projects: [
-    { name: 'desktop', testMatch: 'flights.spec.ts', use: { ...devices['Desktop Chrome'], channel } },
+    { name: 'desktop', testMatch: ['flights.spec.ts', 'trust.spec.ts'], use: { ...devices['Desktop Chrome'], channel } },
     { name: 'phone', testMatch: 'phone.spec.ts', use: { ...devices['Pixel 7'], channel } },
   ],
   webServer: {
