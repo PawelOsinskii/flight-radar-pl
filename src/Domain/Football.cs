@@ -115,6 +115,21 @@ public sealed class TeamBook
         static List<string> All(string? s) => [.. Words(s).Where(w => w.Length > 1), .. Regex.Split(Text.Normalize(s), "[^a-z0-9]+").Where(Telling.Contains)];
     }
 
+    /// <summary>How a name agrees with a club: one of its exact names; the shared words (0–1) of the shorter name; the same when every word of both counts.</summary>
+    public (bool Exact, double Alike, double Whole) Likeness(string name, Team t)
+    {
+        var names = (t.Aliases ?? []).Append(t.Name).ToList();
+        return (byAlias.TryGetValue(Text.Normalize(name), out var list) && list.Contains(t), names.Max(n => Similar(name, n)), names.Max(n => Whole(name, n)));
+    }
+
+    /// <summary>Only the town is the same: "Vardar Skopje" is not "FK Skopje".</summary>
+    public static bool OnlyTown(string name, Team t)
+    {
+        var (town, club) = (Words(t.City), Words(t.Name));
+        var words = Words(name);
+        return words.Any(w => w.Length >= 4 && !town.Contains(w) && Shared([w], club) == 0) && !words.Any(w => !town.Contains(w) && Shared([w], club) > 0);
+    }
+
     static double Shared(List<string> x, List<string> y)
     {
         double hit = 0;
