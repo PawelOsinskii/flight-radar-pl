@@ -53,7 +53,9 @@ public static class FixtureJson
             var away = m.GetProperty("AwayTeam").GetString() ?? "";
             var venue = (m.TryGetProperty("Location", out var l) ? l.GetString() : null)?.Trim() ?? "";
             if (home.Length == 0 || away.Length == 0) continue;
-            var (h, g) = (teams.Match(home, venue, c.Country), teams.Match(away, null, c.Country));
+            // Cardiff, Swansea and Wrexham play in the English leagues
+            Team? Club(string name, string? ground) => teams.Match(name, ground, c.Country) ?? (c.Country == "GB-ENG" ? teams.Match(name, ground, "GB-WLS") : null);
+            var (h, g) = (Club(home, venue), Club(away, null));
             // some leagues mean midnight where the match is played (23:00 UTC in France)
             var known = at.TimeOfDay != TimeSpan.Zero && ((c.Country ?? h?.Country) is not { } land || Zones.ToLocal(at, land).TimeOfDay != TimeSpan.Zero);
             list.Add(new Fixture(c.Name, at, known, home, away, venue, h, g));

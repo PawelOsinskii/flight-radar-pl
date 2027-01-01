@@ -22,6 +22,29 @@ public class ExtraFixturesTests
         Assert.Equal(("Q1", "Q2"), (m.Home, m.Away));
     }
 
+    [Fact]
+    public void A_second_team_under_the_clubs_id_stays_out_and_another_spelling_comes_in()
+    {
+        var m = Read(Row("a", "FC Reds", "x", "Nobody", 52.00, 21.00), Row("a", "Reds II", "y", "Other", 52.00, 21.00, "Liga 3", day: 1), Row("a", "Reds", "z", "Third", 52.00, 21.00, day: 2));
+        Assert.Equal([0, 2], m.Select(x => (x.K - Day).Days));
+    }
+
+    [Fact]
+    public void A_small_club_with_a_like_name_on_the_same_ground_is_not_ours_but_a_cup_stays()
+    {
+        var m = Read(Row("a", "FC Reds", "b", "Reds United", 52.00, 21.00), Row("b", "Reds United", "a", "FC Reds", 52.002, 21.002, day: 7),
+            Row("a", "FC Reds", "x", "Nobody", 52.00, 21.00, "Liga 3", day: 1), Row("a", "FC Reds", "x", "Nobody", 52.00, 21.00, "Puchar", day: 2));
+        Assert.Equal([0, 2, 7], m.Select(x => (x.K - Day).Days).Order());
+    }
+
+    [Fact]
+    public void Welsh_clubs_are_found_in_the_english_leagues()
+    {
+        var teams = new TeamBook([new("Q5", "Wrexham A.F.C.", "GB-WLS", "Premier", "Racecourse", "Wrexham", 53.05, -3.0, ["Wrexham"]), Reds]);
+        const string json = """[{"DateUtc":"2027-01-16 15:00:00Z","Location":"Racecourse","HomeTeam":"Wrexham","AwayTeam":"Nobody"}]""";
+        Assert.Equal("Q5", FixtureJson.Parse(json, new("championship", "Championship", "GB-ENG"), teams)[0].HomeTeam?.Id);
+    }
+
     [Theory]
     [InlineData("Reds II", 52.00, 21.00)]       // the second team plays next door
     [InlineData("Reds", 50.00, 19.00)]          // the name alone, in another town

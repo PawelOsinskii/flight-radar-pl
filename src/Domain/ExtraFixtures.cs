@@ -40,21 +40,40 @@ public static partial class ExtraFixtures
         var list = new List<Slim>();
         foreach (var r in rows)
         {
-            var (home, away) = (ours.GetValueOrDefault(r.Hid), ours.GetValueOrDefault(r.Aid));
+            var (home, away) = (ours.GetValueOrDefault((r.Hid, r.H)), ours.GetValueOrDefault((r.Aid, r.A)));
             if (home is null && away is null) continue;
             if (home is not null && (r.Lat is { } lat && r.Lon is { } lon ? Geo.Km(lat, lon, home.Lat, home.Lon) > Elsewhere : r.C.Contains("Friendl", StringComparison.OrdinalIgnoreCase))) continue;
-            list.Add(new(r.C.StartsWith("UEFA ") ? r.C[5..] : r.C, DateTime.SpecifyKind(r.K, DateTimeKind.Utc), r.T, r.H, r.A, r.V, home?.Id, away?.Id));
+            list.Add(new(r.C.StartsWith("UEFA ") ? r.C[5..] : r is { C: "FA Cup", L: "GB-SCT" } ? "Scottish Cup" : r.C, DateTime.SpecifyKind(r.K, DateTimeKind.Utc), r.T, r.H, r.A, r.V, home?.Id, away?.Id));
         }
-        return list;
+        return OwnLeague(list);
     }
 
-    /// <summary>Which club of ours each club of the list is – each of ours at most once, the best pair first.</summary>
-    public static Dictionary<string, Team> Clubs(IReadOnlyList<Row> rows, TeamBook teams)
+    /// <summary>
+    /// A club plays one league. When nearly all opponents in one are ours and in another most are not, the other is somebody else's: a small club
+    /// with a like name on the same ground ("Galata" at Galatasaray's). Cups, where everybody meets everybody, are not judged.
+    /// </summary>
+    static List<Slim> OwnLeague(List<Slim> list)
     {
-        var pairs = new List<(string Id, Team Team, double Score)>();
-        foreach (var club in rows.SelectMany(r => new[] { (Id: r.Hid, Name: r.H, Row: r, Home: true), (Id: r.Aid, Name: r.A, Row: r, Home: false) }).GroupBy(x => x.Id))
+        var at = list.Where(m => !Cup().IsMatch(m.C)).SelectMany(m => new[] { (Club: m.Home, m.C, Known: m.Away is not null), (Club: m.Away, m.C, Known: m.Home is not null) }).Where(x => x.Club is not null)
+            .GroupBy(x => (Club: x.Club!, x.C)).ToDictionary(g => g.Key, g => g.Average(x => x.Known ? 1.0 : 0));
+        var sure = at.Where(x => x.Value >= 0.8).Select(x => x.Key.Club).ToHashSet();
+        bool Strange(string? club, string c) => club is not null && sure.Contains(club) && at.TryGetValue((club, c), out var share) && share < 0.5;
+        return list.Where(m => !Strange(m.Home, m.C) && !Strange(m.Away, m.C)).ToList();
+    }
+
+    [GeneratedRegex(@"cup|copa|coppa|pokal|coupe|ta[cç]a|kupa|puchar|poh[aá]r|beker|shield|trophy|champions league|europa league|conference league|friendl", RegexOptions.IgnoreCase)]
+    private static partial Regex Cup();
+
+    /// <summary>
+    /// Which club of ours each club of the list is, the best pair first. One id of the list may hide two clubs (a club and its second team), so every name is
+    /// checked on its own; a club of ours takes the names of one id only.
+    /// </summary>
+    public static Dictionary<(string Id, string Name), Team> Clubs(IReadOnlyList<Row> rows, TeamBook teams)
+    {
+        var pairs = new List<((string Id, string Name) Key, Team Team, double Score)>();
+        foreach (var club in rows.SelectMany(r => new[] { (Id: r.Hid, Name: r.H, Row: r, Home: true), (Id: r.Aid, Name: r.A, Row: r, Home: false) }).GroupBy(x => (x.Id, x.Name)))
         {
-            var name = club.First().Name;
+            var name = club.Key.Name;
             var land = club.Where(x => x.Row.L is not ("" or "EU")).GroupBy(x => x.Row.L).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();
             var ground = club.Where(x => x.Home && x.Row is { Lat: not null, Lon: not null }).GroupBy(x => (Lat: x.Row.Lat!.Value, Lon: x.Row.Lon!.Value)).OrderByDescending(g => g.Count()).Select(g => ((double Lat, double Lon)?)g.Key).FirstOrDefault();
             foreach (var t in teams.All)
@@ -71,10 +90,10 @@ public static partial class ExtraFixtures
                 if (same) pairs.Add((club.Key, t, (exact ? 2 : 0) + whole + (km is <= SameGround ? 0.5 : 0)));
             }
         }
-        var found = new Dictionary<string, Team>();
-        var taken = new HashSet<string>();
-        foreach (var p in pairs.OrderByDescending(p => p.Score).ThenBy(p => p.Id, StringComparer.Ordinal))
-            if (!found.ContainsKey(p.Id) && taken.Add(p.Team.Id)) found[p.Id] = p.Team;
+        var found = new Dictionary<(string Id, string Name), Team>();
+        var taken = new Dictionary<string, string>();
+        foreach (var p in pairs.OrderByDescending(p => p.Score).ThenBy(p => p.Key.Id, StringComparer.Ordinal).ThenBy(p => p.Key.Name, StringComparer.Ordinal))
+            if (!found.ContainsKey(p.Key) && (taken.TryAdd(p.Team.Id, p.Key.Id) || taken[p.Team.Id] == p.Key.Id)) found[p.Key] = p.Team;
         return found;
     }
 
