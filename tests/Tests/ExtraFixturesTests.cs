@@ -82,6 +82,14 @@ public class ExtraFixturesTests
     }
 
     [Fact]
+    public void A_match_with_the_home_side_swapped_is_one_match()
+    {
+        var basic = new List<Domain.Fixture> { new("Liga", Day, false, "Whites", "Reds", "White Arena", Whites, Reds) };
+        var only = Assert.Single(ExtraFixtures.Merge(basic, [new("Liga", Day.AddHours(17), false, "FC Reds", "SV Whites", null, "Q1", "Q4")], Teams));
+        Assert.Equal("Q1", only.HomeTeam?.Id);
+    }
+
+    [Fact]
     public void A_match_against_a_club_we_do_not_have_is_not_doubled()
     {
         var basic = new List<Domain.Fixture> { new("Europe", Day, true, "Reds", "Nobody FC", "", Reds, null) };

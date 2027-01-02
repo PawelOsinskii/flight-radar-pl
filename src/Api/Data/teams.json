@@ -475,7 +475,7 @@
 {"id": "Q597715", "name": "Valur", "country": "IS", "league": "Besta deild karla", "venue": "Hlíðarendi", "city": "Hlíðar", "lat": 64.13278, "lon": -21.92361, "namePl": "Valur Reykjavík"},
 {"id": "Q291691", "name": "Íþróttabandalag Akraness", "country": "IS", "league": "Besta deild karla", "venue": "Akranesvöllur", "city": "Akranes", "lat": 64.31766, "lon": -22.05975, "namePl": "ÍA Akranes"},
 {"id": "Q291716", "name": "Íþróttabandalag Vestmannaeyja", "country": "IS", "league": "Besta deild karla", "venue": "Hásteinsvöllur", "city": "Vestmannaeyjar", "lat": 63.43941, "lon": -20.28795, "namePl": "ÍB Vestmannaeyja"},
-{"id": "Q1543", "name": "AC Milan", "country": "IT", "league": "Serie A", "venue": "Giuseppe Meazza Stadium", "city": "Milan", "lat": 45.47806, "lon": 9.12389, "aliases": ["Milan"]},
+{"id": "Q1543", "name": "AC Milan", "country": "IT", "league": "Serie A", "venue": "San Siro", "city": "Milan", "lat": 45.47806, "lon": 9.12389, "aliases": ["Milan"]},
 {"id": "Q289482", "name": "AC Monza", "country": "IT", "league": "Serie A", "venue": "Stadio Brianteo", "city": "Monza", "lat": 45.58278, "lon": 9.30806, "aliases": ["Monza"]},
 {"id": "Q2052", "name": "ACF Fiorentina", "country": "IT", "league": "Serie A", "venue": "Stadio Artemio Franchi", "city": "Florence", "lat": 43.78082, "lon": 11.28226, "aliases": ["Fiorentina"]},
 {"id": "Q2739", "name": "AS Roma", "country": "IT", "league": "Serie A", "venue": "Stadio Olimpico", "city": "Rome", "lat": 41.93389, "lon": 12.45472, "aliases": ["Roma"]},

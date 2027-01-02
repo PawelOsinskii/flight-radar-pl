@@ -6,8 +6,8 @@ public class WeekendTests
 {
     [Theory]
     [InlineData("2026-12-16", "2026-12-18")] // Wednesday → this Friday
-    [InlineData("2026-12-18", "2026-12-18")] // Friday → today
-    [InlineData("2026-12-19", "2026-12-18")] // Saturday → the current weekend (fly today)
+    [InlineData("2026-12-18", "2026-12-18")] // Friday → this weekend, leaving tomorrow
+    [InlineData("2026-12-19", "2026-12-25")] // Saturday → the next one
     [InlineData("2026-12-20", "2026-12-25")] // Sunday → the next one
     public void Next_weekends_start_on_friday(string today, string friday)
     {
@@ -15,6 +15,24 @@ public class WeekendTests
         Assert.Equal(DateOnly.Parse(friday), w[0].Friday);
         Assert.Equal(DateOnly.Parse(friday).AddDays(14), w[2].Friday);
         Assert.Equal(DayOfWeek.Monday, w[0].Monday.DayOfWeek);
+    }
+
+    [Fact]
+    public void A_suggested_weekend_never_leaves_today()
+    {
+        Assert.Equal(new TripWindow(new(2027, 1, 2), new(2027, 1, 2), new(2027, 1, 3), new(2027, 1, 4)), Weekend.Upcoming(new(2027, 1, 1))[0].Trip);
+        Assert.Equal(new DateOnly(2027, 1, 8), Weekend.Upcoming(new(2027, 1, 1))[1].OutFrom);
+    }
+
+    [Fact]
+    public void Flights_gone_or_leaving_too_soon_are_not_offered()
+    {
+        var now = new DateTime(2027, 1, 1, 22, 45, 0);
+        Fare[] all = [F("FR", "WMI", "CPH", "2027-01-01 21:25", 100), F("FR", "WMI", "KRK", "2027-01-01 22:55", 100), F("FR", "WMI", "BGY", "2027-01-02 06:00", 100),
+            F("W6", "WAW", "BCN", "2027-01-01 06:00", 100, "PLN", null, "06:00", "21:00")];
+        Assert.Equal(["BGY"], all.StillAhead(now).Select(f => f.To));
+        var morning = all.StillAhead(new DateTime(2027, 1, 1, 8, 0, 0)).Single(f => f.To == "BCN");
+        Assert.Equal([new TimeOnly(21, 0)], morning.Times);
     }
 
     static Fare F(string airline, string from, string to, string dep, decimal price, string currency = "PLN", string? arr = null, params string[] times) =>
@@ -90,6 +108,7 @@ public class WeekendTests
         Assert.True(w.IsOut(new(2027, 1, 29)) && !w.IsOut(new(2027, 1, 31)) && w.IsBack(new(2027, 2, 4)));
         Assert.Equal(new TripWindow(new(2026, 12, 18), new(2026, 12, 19), new(2026, 12, 20), new(2026, 12, 21)), Weekend.Upcoming(today)[0].Trip);
 
+        Assert.Equal("Powrót nie może być przed wylotem.", new TripWindow(new(2027, 1, 5), new(2027, 1, 6), new(2027, 1, 3), new(2027, 1, 7)).Problem(today)?.Pl);
         Assert.NotNull(new TripWindow(new(2027, 1, 5), new(2027, 1, 3), new(2027, 1, 6), new(2027, 1, 7)).Problem(today));    // range backwards
         Assert.NotNull(new TripWindow(new(2027, 1, 1), new(2027, 1, 9), new(2027, 1, 10), new(2027, 1, 11)).Problem(today));   // 9-day window
         Assert.NotNull(new TripWindow(new(2027, 1, 1), new(2027, 1, 2), new(2027, 2, 10), new(2027, 2, 11)).Problem(today));   // 41 days

@@ -43,7 +43,7 @@ public static partial class ExtraFixtures
             var (home, away) = (ours.GetValueOrDefault((r.Hid, r.H)), ours.GetValueOrDefault((r.Aid, r.A)));
             if (home is null && away is null) continue;
             if (home is not null && (r.Lat is { } lat && r.Lon is { } lon ? Geo.Km(lat, lon, home.Lat, home.Lon) > Elsewhere : r.C.Contains("Friendl", StringComparison.OrdinalIgnoreCase))) continue;
-            list.Add(new(r.C.StartsWith("UEFA ") ? r.C[5..] : r is { C: "FA Cup", L: "GB-SCT" } ? "Scottish Cup" : r.C, DateTime.SpecifyKind(r.K, DateTimeKind.Utc), r.T, r.H, r.A, r.V, home?.Id, away?.Id));
+            list.Add(new(r.C.StartsWith("UEFA ") ? r.C[5..] : r is { C: "FA Cup", L: "GB-SCT" } ? "Scottish Cup" : r.C.Trim(), DateTime.SpecifyKind(r.K, DateTimeKind.Utc), r.T, r.H, r.A, r.V, home?.Id, away?.Id));
         }
         return OwnLeague(list);
     }
@@ -111,8 +111,10 @@ public static partial class ExtraFixtures
         var (used, partner) = (new HashSet<int>(), new Dictionary<int, int>());
         foreach (var x in close)
             if (!partner.ContainsKey(x.n) && used.Add(x.i)) partner[x.n] = x.i;
-        var list = basic.Select((b, n) => !partner.TryGetValue(n, out var i) ? b
-            : extra[i].T || !b.KickoffKnown ? b with { KickoffUtc = extra[i].K, KickoffKnown = extra[i].T } : b).ToList();
+        // the same two clubs on the same day with the home side swapped: one match, and the second list is the newer one
+        bool Swapped(Fixture b, int n) => !partner.ContainsKey(n) && b is { HomeTeam: { } h, AwayTeam: { } a } && byPair[(a.Id, h.Id)].Any(x => Math.Abs((x.e.K - b.KickoffUtc).TotalHours) < 24);
+        var list = basic.Select((b, n) => Swapped(b, n) ? null : !partner.TryGetValue(n, out var i) ? b
+            : extra[i].T || !b.KickoffKnown ? b with { KickoffUtc = extra[i].K, KickoffKnown = extra[i].T } : b).OfType<Fixture>().ToList();
         foreach (var (e, i) in extra.Select((e, i) => (e, i)))
         {
             if (used.Contains(i)) continue;

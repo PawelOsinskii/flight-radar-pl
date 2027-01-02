@@ -1,12 +1,13 @@
 namespace Domain;
 
-/// <summary>A weekend: out on Friday or Saturday, back on Sunday or Monday.</summary>
-public record WeekendWindow(DateOnly Friday)
+/// <summary>A weekend: out on Friday or Saturday, back on Sunday or Monday. Earliest – a Friday that is today is too late to leave on.</summary>
+public record WeekendWindow(DateOnly Friday, DateOnly? Earliest = null)
 {
+    public DateOnly OutFrom => Earliest is { } e && e > Friday ? e : Friday;
     public DateOnly Saturday => Friday.AddDays(1);
     public DateOnly Sunday => Friday.AddDays(2);
     public DateOnly Monday => Friday.AddDays(3);
-    public TripWindow Trip => new(Friday, Saturday, Sunday, Monday);
+    public TripWindow Trip => new(OutFrom, Saturday, Sunday, Monday);
 }
 
 /// <summary>Any trip: out on a day between OutFrom and OutTo, back on a day between BackFrom and BackTo.</summary>
@@ -35,15 +36,15 @@ public record TripWindow(DateOnly OutFrom, DateOnly OutTo, DateOnly BackFrom, Da
     }
 
     /// <summary>Why the window can't be searched, or null when it is fine.</summary>
-    public string? Problem(DateOnly today)
+    public InBoth? Problem(DateOnly today)
     {
-        if (OutTo < OutFrom || BackTo < BackFrom) return "The end of a date range is before its start.";
-        if (OutTo < today) return "Those dates have passed – pick today or later.";
-        if (BackFrom < OutFrom) return "The return can't be before the outbound flight.";
+        if (OutTo < OutFrom || BackTo < BackFrom) return new("The end of a date range is before its start.", "Koniec zakresu dat jest przed jego początkiem.");
+        if (OutTo < today) return new("Those dates have passed – pick today or later.", "Te daty już minęły – wybierz dzisiaj lub później.");
+        if (BackFrom < OutFrom) return new("The return can't be before the outbound flight.", "Powrót nie może być przed wylotem.");
         if (OutTo.DayNumber - OutFrom.DayNumber >= MaxWindowDays || BackTo.DayNumber - BackFrom.DayNumber >= MaxWindowDays)
-            return $"Pick at most {MaxWindowDays} days for the outbound and for the return.";
-        if (BackTo.DayNumber - OutFrom.DayNumber > MaxTripDays) return $"A trip can be at most {MaxTripDays} days long.";
-        if (OutFrom > today.AddDays(365)) return "Airlines sell flights at most a year ahead.";
+            return new($"Pick at most {MaxWindowDays} days for the outbound and for the return.", $"Wybierz najwyżej {MaxWindowDays} dni na wylot i {MaxWindowDays} dni na powrót.");
+        if (BackTo.DayNumber - OutFrom.DayNumber > MaxTripDays) return new($"A trip can be at most {MaxTripDays} days long.", $"Wyjazd może trwać najwyżej {MaxTripDays} dni.");
+        if (OutFrom > today.AddDays(365)) return new("Airlines sell flights at most a year ahead.", "Linie sprzedają loty najwyżej rok naprzód.");
         return null;
     }
 }
@@ -53,12 +54,24 @@ public record Trip(Fare Out, Fare Back, decimal TotalPln, double HoursThere, boo
 
 public static class Weekend
 {
-    /// <summary>The upcoming weekends. On Saturday – still the current one (fly today), from Sunday – the next one.</summary>
+    /// <summary>The upcoming weekends, leaving tomorrow at the earliest: on Friday this one with a Saturday flight, from Saturday the next one.</summary>
     public static IReadOnlyList<WeekendWindow> Upcoming(DateOnly today, int count = 6)
     {
         var offset = ((int)DayOfWeek.Friday - (int)today.DayOfWeek + 7) % 7;
-        var friday = today.DayOfWeek == DayOfWeek.Saturday ? today.AddDays(-1) : today.AddDays(offset);
-        return Enumerable.Range(0, count).Select(i => new WeekendWindow(friday.AddDays(7 * i))).ToList();
+        var friday = today.AddDays(offset);
+        return Enumerable.Range(0, count).Select(i => new WeekendWindow(friday.AddDays(7 * i), today.AddDays(1))).ToList();
+    }
+
+    /// <summary>Nobody gets to the airport in less time than this.</summary>
+    public static readonly TimeSpan Reach = TimeSpan.FromHours(3);
+
+    /// <summary>Only flights one can still catch; of a day with several departures (Wizz Air) the ones already gone are left out.</summary>
+    public static IEnumerable<Fare> StillAhead(this IEnumerable<Fare> fares, DateTime now)
+    {
+        var from = now + Reach;
+        foreach (var f in fares)
+            if (f.Times is not { Count: > 0 } times) { if (f.Departure >= from) yield return f; }
+            else if (times.Where(t => f.Day.ToDateTime(t) >= from).ToList() is { Count: > 0 } left) yield return left.Count == times.Count ? f : f with { Times = left };
     }
 
     /// <summary>

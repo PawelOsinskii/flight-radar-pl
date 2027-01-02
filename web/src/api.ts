@@ -47,7 +47,7 @@ export const api = {
     return r.json()
   },
   transit: async (airport: string, q: MatchQuery): Promise<TransitInfo | null> => {
-    const r = await fetch(`/api/match/transit?airport=${airport}&lat=${q.lat}&lon=${q.lon}&country=${q.country}&kickoff=${q.kickoff}`, { headers: { 'X-Lang': lang } })
+    const r = await fetch(`/api/match/transit?airport=${airport}&lat=${q.lat}&lon=${q.lon}&country=${q.country}&kickoff=${q.kickoff}`, { headers: { 'X-Lang': lang }, signal: AbortSignal.timeout(20_000) })   // then the link to the map instead
     return r.status === 200 ? r.json() : null
   },
 }

@@ -8,6 +8,7 @@ import type { MapPoint } from './MapView'
 import { MapView } from './LazyMap'
 import type { Airport, Destination, Origin } from './types'
 import { usePolling } from './usePolling'
+import { plain } from './TeamSearch'
 import { ShareButton, shareUrl } from './share'
 import { lang, t, plural } from './i18n'
 import { FarView } from './FarView'
@@ -19,6 +20,7 @@ type Sort = 'az' | 'near' | 'country'
 export function RoutesView({ origin, onPrices, initial }: { origin: Origin; onPrices: (to: Airport) => void; initial?: { month: string; place?: Place } }) {
   const [place, setPlace] = useState<Place>(initial?.place ?? anyPlace)
   const [airline, setAirline] = useState('')
+  const [typed, setTyped] = useState('')
   const [month, setMonth] = useState(initial?.month ?? '')   // '' – any time
   const [sort, setSort] = useStored<Sort>('explore-sort', 'az')
   const [view, setView] = useStored<'list' | 'map'>('explore-view', 'list')
@@ -39,12 +41,13 @@ export function RoutesView({ origin, onPrices, initial }: { origin: Origin; onPr
 
   const byAirline = useMemo(() => inMonth.filter(d => !airline || d.airlines.some(a => a.name === airline)), [inMonth, airline])
   const shown = useMemo(() => {
-    const list = byAirline.filter(d => matches(place, d.airport.country))
+    const q = plain(typed.trim())
+    const list = byAirline.filter(d => matches(place, d.airport.country) && (!q || plain(`${d.airport.city} ${d.airport.name} ${d.airport.iata} ${country(d.airport.country)}`).includes(q)))
     const city = (d: Destination) => d.airport.city || d.airport.name
     return list.sort(sort === 'near' ? (a, b) => a.km - b.km
       : sort === 'country' ? (a, b) => country(a.airport.country).localeCompare(country(b.airport.country), lang) || city(a).localeCompare(city(b), lang)
       : (a, b) => city(a).localeCompare(city(b), lang) || a.airport.name.localeCompare(b.airport.name, lang))
-  }, [byAirline, place, sort])
+  }, [byAirline, place, sort, typed])
 
   const points: MapPoint[] = useMemo(() => shown.map(d => {
     const names = [...new Set(d.airlines.map(a => a.name))]
@@ -81,6 +84,9 @@ export function RoutesView({ origin, onPrices, initial }: { origin: Origin; onPr
     <>
       {modeSwitch}
       {monthPicker}
+      <label className="field team-search"><span>{t('Find a place', 'Znajdź kierunek')}</span>
+        <input type="search" value={typed} placeholder={t('City or country', 'Miasto albo kraj')} onChange={e => setTyped(e.target.value)} />
+      </label>
       <PlaceFilter value={place} onChange={setPlace} countryCodes={byAirline.map(d => d.airport.country)} />
       <div className="chips airlines" role="group" aria-label={t('Airline', 'Linia')}>
         <button type="button" className="chip" aria-pressed={!airline} onClick={() => setAirline('')}>{t('All airlines', 'Wszystkie linie')}</button>

@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { AirportPicker } from './AirportPicker'
 import { api } from './api'
 import { HOME } from './home'
-import { Airline, CompareLinks, isWizz, linkLabel, placeText } from './FareRow'
-import { country, day, isoDate, longDay, pln, time, today } from './format'
+import { Airline, CompareLinks, OtherHome, isWizz, linkLabel, placeText } from './FareRow'
+import { country, day, dayYear, isoDate, landing as landed, longDay, pln, time, today } from './format'
 import { Flag } from './Flag'
 import { Pass, PassRoute } from './Pass'
 import { parseSide, PlacePicker, sideText, type Side } from './Places'
@@ -12,6 +12,8 @@ import { Ball, Calendar, Clock, Filter, External, Hourglass, Landing, Pin, TakeO
 import type { Airport, Fare, Fixture, Journey, MatchQuery, MatchResult, CityPrice, NearAirport, Origin, StayInfo, Team, TransitInfo } from './types'
 import { usePolling } from './usePolling'
 import { WatchStar } from './Watched'
+import { TeamSearch } from './TeamSearch'
+import { FlightsOnly } from './FareRow'
 import { AFTER, ShareButton, shareUrl, type MatchShare, type Venue } from './share'
 import { lang, pl, plural, t as tr } from './i18n'
 
@@ -208,7 +210,7 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
 
   return (
     <>
-      <p className="lead">{tr('Find a flight that makes it to the match. There and back, with the price and a place to stay.', 'Znajdź lot, który zdąży na mecz. Tam i z powrotem, z ceną i noclegiem.')}</p>
+      <p className="lead">{tr('Find a flight that makes it to the match, there and back. We show flight prices; the match ticket and the hotel you book yourself.', 'Znajdź lot, który zdąży na mecz, tam i z powrotem. Pokazujemy ceny lotów, a bilet na mecz i nocleg kupujesz osobno.')}</p>
       {mode === 'team' && !date && hot.length > 0 && <HotMatches list={hot} out={out} onPick={pickHot} />}
 
       <div className="chips" role="group" aria-label={tr('The match', 'Mecz')}>
@@ -216,6 +218,7 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
         <button type="button" className="chip" aria-pressed={mode === 'place'} onClick={() => setMode('place')}><Pin size={15} /> {tr('Any city', 'Dowolne miasto')}</button>
       </div>
 
+      {mode === 'team' && <TeamSearch teams={teams} onPick={x => { setTeamCc(x.country); setTeamId(x.id); setSharedVenue(null); setDate(''); setOnce({}) }} />}
       <div className="search-row">
         {mode === 'team' ? (
           <>
@@ -275,13 +278,13 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
         <section className="card" aria-label={tr('Fixtures', 'Terminarz')}>
           <h3><Flag code={flagCode(team.country)} /> {team.name} <small className="muted">· {team.league} · {team.venue ?? '—'}{team.city ? `, ${team.city}` : ''}</small></h3>
           {fixtures === null && <p className="loading">{tr(`Looking for ${team.name}'s matches…`, `Szukam meczów: ${team.name}…`)}</p>}
-          {fixtures?.length === 0 && <p className="muted">{tr(`No fixture list for this league – type the match day and kickoff below (the stadium is ${team.venue ?? `${team.name}'s ground`}).`, `Brak terminarza tej ligi – wpisz poniżej dzień i godzinę meczu (stadion: ${team.venue ?? team.name}).`)}</p>}
+          {fixtures?.length === 0 && <p className="muted">{tr(`No matches announced yet – the league may be on a break. Know the date? Type the match day and kickoff below (the stadium is ${team.venue ?? `${team.name}'s ground`}).`, `Nie ma jeszcze zapowiedzianych meczów – liga może mieć przerwę. Znasz termin? Wpisz poniżej dzień i godzinę meczu (stadion: ${team.venue ?? team.name}).`)}</p>}
           {fixtures && fixtures.length > 0 && (
             <ul className="fixtures">
               {fixtures.slice(0, 12).filter(f => !fixture || allFixtures || f === fixture).map(f => (
                 <li key={f.kickoffUtc + f.home}>
                   <button type="button" className="fixture" aria-pressed={fixture === f} onClick={() => { setOnce({}); setAllFixtures(false); pick(f) }}>
-                    <b>{day(f.kickoffLocal)}{f.kickoffKnown ? `, ${hm(f.kickoffLocal)}` : ''}</b>
+                    <b>{dayYear(f.kickoffLocal)}{f.kickoffKnown ? `, ${hm(f.kickoffLocal)}` : ''}</b>
                     <span>{f.home} – {f.away}</span>
                     <small className="muted">{f.competition}{f.venue ? ` · ${f.venue}` : ''}{f.kickoffKnown ? '' : tr(' · time not set yet', ' · godzina jeszcze nieustalona')}</small>
                   </button>
@@ -345,7 +348,7 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
                     <p className="watch-line"><WatchStar small fares={[...s.out.legs, ...(s.back?.legs ?? [])]} title={watchTitle} /></p>
                     {s.stay && <StayLine s={s.stay} back={s.back} travellers={travellers} />}
                   </>}
-                  stub={<><small className="stub-k">{data.oneWay || !s.back ? tr('One way', 'W jedną stronę') : tr('Return, total', 'Tam i z powrotem, razem')}</small><b className="price-big">{pln(s.totalPln)}</b></>} />
+                  stub={<><small className="stub-k">{data.oneWay || !s.back ? tr('One way', 'W jedną stronę') : tr('Return, total', 'Tam i z powrotem, razem')}</small><b className="price-big">{pln(s.totalPln)}</b><FlightsOnly /></>} />
               </ul>
             </section>
           )}
@@ -400,7 +403,7 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
                       <OtherAirport out={t.out} back={t.back} />
                       {t.stay && <StayLine s={t.stay} back={t.back} travellers={travellers} />}
                     </>}
-                    stub={<><small className="stub-k">{tr('Return, total', 'Tam i z powrotem, razem')}</small><b className="price-big">{pln(t.totalPln)}</b>
+                    stub={<><small className="stub-k">{tr('Return, total', 'Tam i z powrotem, razem')}</small><b className="price-big">{pln(t.totalPln)}</b><FlightsOnly />
                       <WatchStar fares={[...t.out.legs, ...t.back.legs]} title={watchTitle} small /></>} />
                 ))}
               </ul>
@@ -503,8 +506,12 @@ function Found({ data, best }: { data: MatchResult; best: CityPrice | null }) {
 
 /** The way back starts elsewhere than the landing – easy to miss, so it is said out loud. */
 function OtherAirport({ out, back }: { out: Journey; back: Journey | null }) {
-  if (!back || back.near.iata === out.near.iata) return null
-  return <p className="other-airport">⚠️ {tr('The way back is from another airport:', 'Powrót z innego lotniska:')} <b>{placeText(back.near)}</b></p>
+  if (!back) return null
+  const left = out.legs[0].from, home = back.legs.at(-1)!.to
+  return <>
+    {back.near.iata !== out.near.iata && <p className="other-airport">⚠️ {tr('The way back is from another airport:', 'Powrót z innego lotniska:')} <b>{placeText(back.near)}</b></p>}
+    <OtherHome left={left} home={home} />
+  </>
 }
 
 /** A few big matches as two-day trips, each with its price: found earlier today by somebody else's search, or looked up now, one match after another. */
@@ -529,7 +536,7 @@ function HotMatches({ list, out, onPick }: { list: Fixture[]; out: Side; onPick:
   }
   return (
     <section className="hot" aria-label={tr('Hot matches', 'Gorące mecze')}>
-      <h3>🔥 {tr('Hot hits in 2 days', 'Gorące hity w 2 dni')}</h3>
+      <h3>🔥 {tr('Big matches as a 2-day trip', 'Hity na wyjazd dwudniowy')}</h3>
       <p className="small muted">{tr('Fly out on match day, home the day after – from', 'Wylot w dniu meczu, powrót dzień po – wylot:')} {sideText(out)}</p>
       <ul>
         {[...list].sort((a, b) => Number(found[id(a)] === null) - Number(found[id(b)] === null)).map(f => (
@@ -638,7 +645,7 @@ function JourneyLegs({ j, icon, book }: { j: Journey; icon?: React.ReactNode; bo
         <div key={i} className="leg">
           {icon ?? (i === 0 ? <TakeOff size={16} /> : <Landing size={16} />)}
           <span>
-            <b>{day(f.departure)} {time(f.departure)}</b> {placeText(f.from)} → {placeText(f.to)}{f.arrival ? `\u00a0${time(f.arrival)}` : isWizz(f.airline) ? tr(' · landing time: see the airline’s site', ' · przylot: sprawdź na stronie linii') : ''}{f.flightNumber ? ` · ${f.flightNumber}` : ''}
+            <b>{day(f.departure)} {time(f.departure)}</b> {placeText(f.from)} → {placeText(f.to)}{f.arrival ? `\u00a0${landed(f)}` : isWizz(f.airline) ? tr(' · landing time: see the airline’s site', ' · przylot: sprawdź na stronie linii') : ''}{f.flightNumber ? ` · ${f.flightNumber}` : ''}
             <br /><Airline f={f} />{j.legs.length > 1 && f.pln != null ? <> · {pln(f.pln)}</> : null}{book ? <><br /><a className="btn primary book" href={f.link} target="_blank" rel="noreferrer">{linkLabel(f)} <External size={14} /></a></> : <> · <a href={f.link} target="_blank" rel="noreferrer">{linkLabel(f)}</a></>}
             {i < j.legs.length - 1 && <><br /><small className="muted">↳ {change(f, j.legs[i + 1])}</small></>}
             <CompareLinks links={f.compare} />

@@ -34,7 +34,7 @@ public class SiteTests
         var map = Api.Pages.Sitemap("https://flytomatch.com");
         Assert.Contains("<loc>https://flytomatch.com/pl/mecz/inter-mediolan</loc>", map);
         Assert.Contains("hreflang=\"en\" href=\"https://flytomatch.com/en/match/inter-milan\"", map);
-        Assert.Equal(2 * (ClubPages.All.Count + 2), System.Xml.Linq.XDocument.Parse(map).Root!.Elements().Count());
+        Assert.Equal(2 * (ClubPages.All.Count + 3), System.Xml.Linq.XDocument.Parse(map).Root!.Elements().Count());
     }
 }
 
@@ -52,7 +52,7 @@ public class PageTests(ApiFactory api) : IClassFixture<ApiFactory>
             var t = Teams.Find(c.TeamId);
             Assert.True(t is { Venue: not null }, c.En);
             // the right club behind the number: a word of the name is in the team book's name
-            Assert.True(Teams.Match(c.En, null, t!.Country)?.Id == c.TeamId || Text.Normalize(t.Name).Contains(Text.Normalize(c.En.Split(' ')[^1])) || Text.Normalize(t.Name).Contains(Text.Normalize(c.En.Split(' ')[0])), $"{c.En} / {t.Name}");
+            Assert.True(Teams.Match(c.En, null, t!.Country)?.Id == c.TeamId || Text.Normalize(t.Name).Contains(Text.Normalize(c.Pl)) || Text.Normalize(t.Name).Contains(Text.Normalize(c.En.Split(' ')[^1])) || Text.Normalize(t.Name).Contains(Text.Normalize(c.En.Split(' ')[0])), $"{c.En} / {t.Name}");
             Assert.NotEmpty(ClubPages.Around(Book, t));
             Assert.Matches("^[a-z0-9-]+$", c.SlugEn); Assert.Matches("^[a-z0-9-]+$", c.SlugPl);
         }

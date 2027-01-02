@@ -192,7 +192,7 @@ public static partial class Endpoints
             }
             if (only != true) fares.AddRange(WithoutLiveDuplicates((await tp.Day(code, day)).Where(f => f.Day == day && Known(book, f)), fares));
             var map = await Mapper(book, rates, log, [Metro.Key(code)], day, day);
-            var dtos = fares.DistinctBy(f => (f.Airline, f.From, f.To, f.Departure))
+            var dtos = fares.StillAhead(clock.GetLocalNow().DateTime).DistinctBy(f => (f.Airline, f.From, f.To, f.Departure))
                 .Select(f => map.Fare(f)).OrderBy(f => f.Pln ?? decimal.MaxValue).ToList();
             return Results.Ok(new DayResult(day, city.Select(Dto).ToList(), dtos, pending, notes.All));
         });
@@ -234,7 +234,7 @@ public static partial class Endpoints
             outbound.AddRange(WithoutLiveDuplicates((await tp.Month(from, to, first)).Where(f => Known(book, f) && (only != true || fromCodes.Contains(f.From))), outbound));
             inbound.AddRange(WithoutLiveDuplicates((await tp.Month(to, from, first)).Where(f => Known(book, f) && (only != true || fromCodes.Contains(f.To))), inbound));
             var map = await Mapper(book, rates, log, [Metro.Key(from), Metro.Key(to)], first, first.AddMonths(1).AddDays(-1));
-            List<FareDto> Prepare(IEnumerable<Fare> list) => list.Where(f => f.Day >= today)
+            List<FareDto> Prepare(IEnumerable<Fare> list) => list.StillAhead(clock.GetLocalNow().DateTime)
                 .DistinctBy(f => (f.Airline, f.From, f.To, f.Departure)).Select(f => map.Fare(f))
                 .OrderBy(f => f.Departure).ThenBy(f => f.Pln).ToList();
             var o = Prepare(outbound);
@@ -250,7 +250,7 @@ public static partial class Endpoints
         });
 
         api.MapGet("/weekends", (TimeProvider clock) =>
-            Weekend.Upcoming(Today(clock), 10).Select(w => new WindowDto(w.Friday, w.Saturday, w.Sunday, w.Monday)));
+            Weekend.Upcoming(Today(clock), 10).Select(w => new WindowDto(w.OutFrom, w.Saturday, w.Sunday, w.Monday)));
 
         api.MapGet("/trip/{code}", async (string code, string? outFrom, string? outTo, string? backFrom, string? backTo, double? minHours,
             bool? only, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp, FetchQueue queue, PriceLog log, Rates rates,
@@ -261,7 +261,7 @@ public static partial class Endpoints
             if (dates.Any(d => d is null)) return Error(Lang.T("Give the outbound and return dates (yyyy-mm-dd).", "Podaj daty wylotu i powrotu (rrrr-mm-dd)."));
             var w = new TripWindow(dates[0]!.Value, dates[1]!.Value, dates[2]!.Value, dates[3]!.Value);
             var today = Today(clock);
-            if (w.Problem(today) is { } problem) return Error(problem);
+            if (w.Problem(today) is { } problem) return Error(Lang.T(problem.En, problem.Pl));
 
             var codes = city.Select(a => a.Iata).ToHashSet();
             var outs = new List<Fare>();
@@ -277,8 +277,9 @@ public static partial class Endpoints
                     outs.AddRange(fares.Where(f => codes.Contains(f.From) && w.IsOut(f.Day) && f.Day >= today));
                     backs.AddRange(fares.Where(f => codes.Contains(f.To) && w.IsBack(f.Day)));
                 }
+            var now = clock.GetLocalNow().DateTime;
             var r8 = await rates.Get();
-            IReadOnlyList<Trip> trips = Weekend.Combine(outs, backs, code, f => Money.Pln(f.Price, f.Currency, r8), minHours ?? 6);
+            IReadOnlyList<Trip> trips = Weekend.Combine(outs.StillAhead(now), backs.StillAhead(now), code, f => Money.Pln(f.Price, f.Currency, r8), minHours ?? 6);
             // other airlines: return tickets seen on Aviasales, one request per (outbound day, return day)
             if (only != true && tp.Enabled)
             {
@@ -286,7 +287,7 @@ public static partial class Endpoints
                 if (pairs.Count <= MaxReturnSearches)
                 {
                     var tickets = new List<RoundTrip>();
-                    foreach (var (o, b) in pairs) tickets.AddRange(await tp.ReturnTickets(code, o, b));
+                    foreach (var (o, b) in pairs) tickets.AddRange((await tp.ReturnTickets(code, o, b)).Where(x => new[] { x.Out }.StillAhead(now).Any()));
                     trips = Weekend.WithReturnTickets(trips, tickets, code, minHours ?? 6);
                 }
                 else notes.Add(Lang.T($"Other airlines are searched for at most {MaxReturnSearches} combinations of days – narrow the dates to see them (now {pairs.Count}).", $"Inne linie są szukane dla najwyżej {MaxReturnSearches} par dni – zawęź daty, żeby je zobaczyć (teraz {pairs.Count})."));
