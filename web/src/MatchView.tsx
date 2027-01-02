@@ -278,7 +278,7 @@ export function MatchView({ origin, initial }: { origin: Origin; initial?: Match
         <section className="card" aria-label={tr('Fixtures', 'Terminarz')}>
           <h3><Flag code={flagCode(team.country)} /> {team.name} <small className="muted">· {team.league} · {team.venue ?? '—'}{team.city ? `, ${team.city}` : ''}</small></h3>
           {fixtures === null && <p className="loading">{tr(`Looking for ${team.name}'s matches…`, `Szukam meczów: ${team.name}…`)}</p>}
-          {fixtures?.length === 0 && <p className="muted">{tr(`No fixture list for this league – type the match day and kickoff below (the stadium is ${team.venue ?? `${team.name}'s ground`}).`, `Brak terminarza tej ligi – wpisz poniżej dzień i godzinę meczu (stadion: ${team.venue ?? team.name}).`)}</p>}
+          {fixtures?.length === 0 && <p className="muted">{tr(`No matches announced yet – the league may be on a break. Know the date? Type the match day and kickoff below (the stadium is ${team.venue ?? `${team.name}'s ground`}).`, `Nie ma jeszcze zapowiedzianych meczów – liga może mieć przerwę. Znasz termin? Wpisz poniżej dzień i godzinę meczu (stadion: ${team.venue ?? team.name}).`)}</p>}
           {fixtures && fixtures.length > 0 && (
             <ul className="fixtures">
               {fixtures.slice(0, 12).filter(f => !fixture || allFixtures || f === fixture).map(f => (

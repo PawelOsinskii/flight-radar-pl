@@ -149,10 +149,11 @@ public static class Pages
 
     static string Airport(Airport a, bool pl) => pl ? a.NamePl ?? a.CityPl ?? a.Name : a.Name;
     /// <summary>"an AC Milan", "an Inter Milan", "a Real Madrid" – by the sound of the name.</summary>
-    static string An(string name) => ("AEIOÁÉÓ".Contains(name[0]) && !name.StartsWith("Eu", StringComparison.Ordinal) ? "an " : "a ") + name;
+    static string An(string name) => ("AEIOÁÉÓ".Contains(name[0]) && !name.StartsWith("Eu", StringComparison.Ordinal) || name.StartsWith("FC ", StringComparison.Ordinal) || name.StartsWith("RB ", StringComparison.Ordinal) ? "an " : "a ") + name;
     static string Hours(TimeSpan t) => t.Minutes == 0 ? $"{(int)t.TotalHours} h" : $"{(int)t.TotalHours} h {t.Minutes} min";
     static string Country(string iso, bool pl) { try { var r = new RegionInfo(iso); return pl && CultureNames.TryGetValue(iso, out var n) ? n : r.EnglishName; } catch (ArgumentException) { return iso; } }
-    static readonly Dictionary<string, string> CultureNames = new() { ["IT"] = "Włochy", ["ES"] = "Hiszpania", ["GB"] = "Wielka Brytania", ["DE"] = "Niemcy", ["NL"] = "Holandia", ["PT"] = "Portugalia", ["FR"] = "Francja" };
+    static readonly Dictionary<string, string> CultureNames = new() { ["IT"] = "Włochy", ["ES"] = "Hiszpania", ["GB"] = "Wielka Brytania", ["DE"] = "Niemcy", ["NL"] = "Holandia", ["PT"] = "Portugalia", ["FR"] = "Francja",
+        ["BE"] = "Belgia", ["TR"] = "Turcja", ["GR"] = "Grecja", ["RS"] = "Serbia", ["HR"] = "Chorwacja", ["DK"] = "Dania", ["HU"] = "Węgry", ["AT"] = "Austria", ["CZ"] = "Czechy" };
 
     static readonly Dictionary<string, string> Cups = new() { ["Champions League"] = "Liga Mistrzów", ["Europa League"] = "Liga Europy", ["Conference League"] = "Liga Konferencji" };
 

@@ -15,7 +15,7 @@ public record Team(string Id, string Name, string Country, string League, string
 public record Fixture(string Competition, DateTime KickoffUtc, bool KickoffKnown, string Home, string Away, string Venue,
     Team? HomeTeam, Team? AwayTeam);
 
-/// <summary>A fixture list from fixturedownload.com (free, no key): leagues, UEFA club competitions and the Nations League.</summary>
+/// <summary>A fixture list from fixturedownload.com (free, no key): leagues, UEFA club competitions.</summary>
 public record Competition(string Slug, string Name, string? Country);
 
 public static class Competitions
@@ -28,7 +28,7 @@ public static class Competitions
         new("ligue-1", "Ligue 1", "FR"), new("eredivisie", "Eredivisie", "NL"), new("primeira-liga", "Primeira Liga", "PT"),
         new("scottish-premiership", "Scottish Premiership", "GB-SCT"), new("super-lig", "Süper Lig", "TR"),
         new("champions-league", "Champions League", null), new("europa-league", "Europa League", null),
-        new("conference-league", "Conference League", null), new("nations-league", "Nations League", null),
+        new("conference-league", "Conference League", null),   // no national teams: "Portugal" is not the club Casa de Portugal
     ];
 
     /// <summary>The season of a date: a season starts in July ("2026" = 2026/27).</summary>

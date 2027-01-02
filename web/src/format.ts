@@ -7,6 +7,7 @@ export const pln = (v: number | null | undefined) => (v == null ? '–' : pl ? `
 
 const regions = new Intl.DisplayNames([pl ? 'pl' : 'en'], { type: 'region' })
 export const country = (code: string) => {
+  if (code === 'EH') return t('Western Sahara', 'Sahara Zachodnia')   // some browsers have no name for it
   try { return code ? regions.of(code.toUpperCase()) ?? code : '' } catch { return code }
 }
 
