@@ -94,7 +94,7 @@ public class PageTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Contains("rel=\"canonical\" href=\"http://localhost/pl/mecz/inter-mediolan\"", pl);
         Assert.Contains("/pl/#/match?mode=team&amp;team=Q631", pl);
         var (_, en) = await Get("/en/match/inter-milan");
-        Assert.Contains("How to fly to a match of Inter Milan", en);
+        Assert.Contains("How to fly to an Inter Milan match", en);
         Assert.DoesNotContain("Mediolan", en.Replace("/pl/mecz/inter-mediolan", ""));
     }
 
@@ -119,5 +119,20 @@ public class PageTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.DoesNotContain("<title>x</title>", pl);
         Assert.Contains("rel=\"canonical\" href=\"https://flytomatch.com/\"", Api.Pages.HomePage(index, "https://flytomatch.com", false));
         Assert.Equal(System.Net.HttpStatusCode.OK, (await Get("/pl/mecze")).R.StatusCode);
+    }
+}
+
+/// <summary>The clubs' official sites, where the page sends for match tickets.</summary>
+public class ClubSiteTests
+{
+    static string Read(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Data", name));
+
+    [Fact]
+    public void Clubs_know_their_official_site()
+    {
+        var book = TeamBook.FromJson(Read("teams.json"), Read("sites.json"));
+        Assert.Contains("acmilan.com", book.Find("Q1543")!.Site);
+        Assert.Null(TeamBook.FromJson(Read("teams.json")).Find("Q1543")!.Site);
+        Assert.All(book.All.Where(t => t.Site is not null), t => Assert.Matches("^https?://", t.Site));
     }
 }

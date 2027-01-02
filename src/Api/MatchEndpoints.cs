@@ -3,7 +3,7 @@ using Domain;
 
 namespace Api;
 
-public record TeamDto(string Id, string Name, string Country, string League, string? Venue, string? City, double Lat, double Lon);
+public record TeamDto(string Id, string Name, string Country, string League, string? Venue, string? City, double Lat, double Lon, string? Site = null);
 
 /// <param name="KickoffLocal">Kickoff in the stadium's local time; KickoffKnown false – only the day is set yet.</param>
 public record FixtureDto(string Competition, DateTime KickoffUtc, DateTime KickoffLocal, bool KickoffKnown, string Home, string Away,
@@ -31,7 +31,7 @@ public record TransitDto(int Minutes, int Changes, IReadOnlyList<string> Lines, 
 
 public static partial class Endpoints
 {
-    static TeamDto Dto(Team t) => new(t.Id, PlaceNames.Club(Lang.T(t.Name, t.NamePl ?? t.Name)), t.Country, t.League, t.Venue, PlaceNames.City(t, Lang.Pl), t.Lat, t.Lon);
+    static TeamDto Dto(Team t) => new(t.Id, PlaceNames.Club(Lang.T(t.Name, t.NamePl ?? t.Name)), t.Country, t.League, t.Venue, PlaceNames.City(t, Lang.Pl), t.Lat, t.Lon, t.Site);
 
     static FixtureDto Dto(Fixture f)
     {
@@ -221,7 +221,8 @@ public static partial class Endpoints
             fares = fares.StillAhead(now).DistinctBy(f => (f.Airline, f.From, f.To, f.Departure)).ToList();
 
             var r8 = await rates.Get();
-            decimal? Pln(Fare f) => Money.Pln(f.Price, f.Currency, r8);
+            // whole złoty from the start: the total is then the sum of the prices shown
+            decimal? Pln(Fare f) => Money.Pln(f.Price, f.Currency, r8) is { } p ? Math.Round(p, MidpointRounding.AwayFromZero) : null;
             var leave = before ?? MatchTravel.DaysBefore;
             var there = homeward ? [] : MatchTravel.There(m, fares, homeSet, nearMap, book, Pln, daysBefore: leave);
             var back = MatchTravel.Back(m, fares, retSet, nearMap, book, Pln, daysAfter: stay, daysFrom: stayFrom);

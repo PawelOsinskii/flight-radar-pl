@@ -72,7 +72,7 @@ public class MatchApiTests
         Assert.DoesNotContain("2027-01-10T16:40:00", back);   // before the match
         var trip = j.GetProperty("trips")[0];
         Assert.Equal("2027-01-08T16:20:00", Dep(trip.GetProperty("out")));   // cheapest way there: 2 days before, 120 zł
-        Assert.Equal(Math.Round(120.42m + 143.24m, 2), trip.GetProperty("totalPln").GetDecimal());
+        Assert.Equal(120m + 143m, trip.GetProperty("totalPln").GetDecimal());
         Assert.False(j.GetProperty("changes").GetBoolean());
     }
 

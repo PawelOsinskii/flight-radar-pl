@@ -9,7 +9,7 @@ namespace Domain;
 /// Aliases – how fixture lists write the club ("Internazionale", "Man Utd").
 /// </summary>
 public record Team(string Id, string Name, string Country, string League, string? Venue, string? City, double Lat, double Lon,
-    IReadOnlyList<string>? Aliases = null, string? NamePl = null);
+    IReadOnlyList<string>? Aliases = null, string? NamePl = null, string? Site = null);
 
 /// <summary>A match from a fixture list. Kickoff – UTC; KickoffKnown false when the time is not set yet (only the day).</summary>
 public record Fixture(string Competition, DateTime KickoffUtc, bool KickoffKnown, string Home, string Away, string Venue,
@@ -85,8 +85,13 @@ public sealed class TeamBook
     public IReadOnlyCollection<Team> All => byId.Values;
     public Team? Find(string? id) => id is null ? null : byId.GetValueOrDefault(id);
 
-    public static TeamBook FromJson(string json) =>
-        new(JsonSerializer.Deserialize<List<Team>>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? []);
+    /// <param name="sites">The clubs' official sites (id → address, from Wikidata): where match tickets are sold.</param>
+    public static TeamBook FromJson(string json, string? sites = null)
+    {
+        var teams = JsonSerializer.Deserialize<List<Team>>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? [];
+        var of = sites is null ? [] : JsonSerializer.Deserialize<Dictionary<string, string>>(sites) ?? [];
+        return new(teams.Select(t => of.TryGetValue(t.Id, out var s) ? t with { Site = s } : t));
+    }
 
     // words that say nothing about which club it is
     static readonly HashSet<string> Filler =

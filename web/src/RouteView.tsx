@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AirportPicker } from './AirportPicker'
 import { api } from './api'
-import { day, longDay, monthName, months, monthVerdict, openingMonth, place, pln, shortTrip } from './format'
+import { day, longDay, monthName, months, monthVerdict, openingMonth, place, pln, shortTrip, sum } from './format'
 import { Airline, FareLine, linkLabel, siteOf, Times } from './FareRow'
 import { Arrow, Back, Calendar as CalIcon, External, Landing, Plane, Swap, TakeOff } from './icons'
 import type { Airport, Fare, Origin, Stats } from './types'
@@ -148,7 +148,7 @@ function YourTrip({ out, back, oneWay, onClear }: { out: Fare | null; back: Fare
         : <span className="muted">{w === 'out' ? t('Pick a flight there in the first calendar.', 'Wybierz lot tam w pierwszym kalendarzu.') : t('Pick a flight back in the second calendar.', 'Wybierz lot powrotny w drugim kalendarzu.')}</span>}
     </li>
   )
-  const total = out?.pln != null && back?.pln != null ? out.pln + back.pln : null
+  const total = out?.pln != null && back?.pln != null ? sum(out.pln, back.pln) : null
   return (
     <section className="card your-trip" aria-label={t('Your trip', 'Twoja podróż')}>
       <h2>{oneWay ? t('Your flight', 'Twój lot') : t('Your trip', 'Twoja podróż')}{!oneWay && total != null && <> · <span className="price">{pln(total)}</span></>}</h2>

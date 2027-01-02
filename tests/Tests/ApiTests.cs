@@ -248,7 +248,7 @@ public class ApiTests
         var totals = trips.Select(t => t.GetProperty("totalPln").GetDecimal()).ToList();
         Assert.Equal(totals.Order(), totals);
         var bts = trips.Single(t => t.GetProperty("out").GetProperty("to").GetProperty("iata").GetString() == "BTS");
-        Assert.Equal(133.76m, bts.GetProperty("totalPln").GetDecimal());
+        Assert.Equal(134m, bts.GetProperty("totalPln").GetDecimal());
         Assert.Contains("isReturn=true", bts.GetProperty("returnLink").GetString());
 
         var bcn = trips.Single(t => t.GetProperty("out").GetProperty("to").GetProperty("iata").GetString() == "BCN");

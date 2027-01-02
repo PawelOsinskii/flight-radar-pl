@@ -2,7 +2,7 @@
 :root {
   color-scheme: light dark;
   --bg: #f2eee5; --surface: #fffdf7; --surface-2: #f8f4ea; --border: #d9d1c0; --track: #ebe5d7; --rule: #1d2633;
-  --text: #1d2633; --muted: #6e6758; --accent: #1f4f8a; --cta: #c8402a; --cta-text: #ffffff;
+  --text: #1d2633; --muted: #5f5949; --accent: #1f4f8a; --cta: #c8402a; --cta-text: #ffffff;
   --great: #1d6b3a; --great-bg: #dcefdc; --good: #3b6d2f; --good-bg: #ecf3e2;
   --typical-bg: #efeadf; --expensive: #a63223; --expensive-bg: #f7e1dc;
   --shadow: 0 1px 0 rgb(29 38 51 / 0.06);
@@ -243,7 +243,7 @@ label { font-size: 0.9rem; }
 .fare-line-side { display: grid; justify-items: end; gap: 0.25rem; text-align: right; }
 .fare-line .price { font-size: 1.15rem; }
 
-footer { max-width: 1200px; margin: 1rem auto 2rem; padding: 0 1rem; font-size: 0.8rem; color: var(--muted); text-align: center; }
+footer { max-width: 1200px; margin: 1rem auto 2rem; padding: 0 1rem; font-size: 0.88rem; color: var(--muted); text-align: center; }
 .support { margin: 0 0 1rem; font-size: 0.9rem; }
 .coffee { display: inline-block; margin: 0.3rem; padding: 0.55rem 1rem; border-radius: 6px; background: #ffdd57; color: #2b2100; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .coffee:hover, .coffee:focus-visible { background: #ffd22e; }

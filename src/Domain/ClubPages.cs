@@ -101,6 +101,8 @@ public static class ClubPages
     public static string Path(ClubPage c, bool pl) => pl ? $"/pl/mecz/{c.SlugPl}" : $"/en/match/{c.SlugEn}";
     public static string ListPath(bool pl) => pl ? "/pl/mecze" : "/en/matches";
     public static string HomePath(bool pl) => pl ? "/pl/" : "/";
+    /// <summary>A link to the app that keeps the language of the page ("/" alone opens in the last one used).</summary>
+    public static string HomeLink(bool pl) => pl ? "/pl/" : "/?lang=en";
 
     /// <summary>The airports whose flights are worth asking about: the nearest ones the cheap airlines use, on the same land.</summary>
     public static IReadOnlyList<(Airport Airport, double Km)> Around(AirportBook book, Team t) =>

@@ -103,7 +103,7 @@ export function TripView({ origin, onPrices, initial }: {
             <p className="summary"><b>{trips.length}</b> {t(trips.length === 1 ? 'city' : 'cities', 'miast')}: {t('out', 'wylot')} {day(data.window.outFrom)}–{day(data.window.outTo)},{' '}
               {t('back', 'powrót')} {day(data.window.backFrom)}–{day(data.window.backTo)} {t('from', 'z')} {data.airports.map(a => a.iata).join(' + ')}</p>
           </Toolbar>
-          {data.pending > 0 && <p className="progress" role="status"><Hourglass size={16} /> {t(`Fetching Wizz Air prices – ${data.pending} routes left.`, `Pobieram ceny Wizz Air – zostało tras: ${data.pending}.`)}</p>}
+          {data.pending > 0 && <p className="progress" role="status"><Hourglass size={16} /> {t(`Fetching Wizz Air prices – ${data.pending} routes left. More trips may still appear.`, `Pobieram ceny Wizz Air – zostało tras: ${data.pending}. Mogą się jeszcze pojawić kolejne wyjazdy.`)}</p>}
           {data.notes.map(n => <p key={n} className="note">⚠️ {n}</p>)}
           {view === 'map' && <MapView origins={data.airports} points={points} />}
           {view === 'list' && (
@@ -136,7 +136,7 @@ function TripCard({ t: trip, onPrices }: { t: Trip; onPrices: (to: Airport) => v
         <CompareLinks links={trip.compare?.filter(l => !trip.returnLink.startsWith('https://www.google.com') || l.name !== 'Google Flights') ?? null} />
       </>}
       stub={<>
-        <small className="stub-k">{t('Return, total', 'Tam i z powrotem, razem')}</small>
+        <small className="stub-k">{t('Total return fare', 'Łącznie w obie strony')}</small>
         <b className="price-big">{pln(trip.totalPln)}</b><FlightsOnly />
         {trip.returnLink
           ? <a className="btn primary" href={trip.returnLink} target="_blank" rel="noreferrer">{trip.pricedTogether && !/ryanair|wizzair/.test(trip.returnLink) ? t('Check return on Google Flights', 'Sprawdź powrót w Google Flights') : returnLabel(trip.out)} <External size={15} /></a>

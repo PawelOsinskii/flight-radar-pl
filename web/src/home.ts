@@ -25,4 +25,7 @@ export function guessHome(zone = Intl.DateTimeFormat().resolvedOptions().timeZon
   return byZone ?? byLang() ?? { cc: 'PL', airport: 'WAW' }
 }
 
+/** The airport a country starts from; null – not on the list. */
+export const mainAirport = (cc: string): string | null => HOMES[cc]?.[0] ?? null
+
 export const HOME = guessHome()

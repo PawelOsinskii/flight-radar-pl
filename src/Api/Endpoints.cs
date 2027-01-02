@@ -279,7 +279,7 @@ public static partial class Endpoints
                 }
             var now = clock.GetLocalNow().DateTime;
             var r8 = await rates.Get();
-            IReadOnlyList<Trip> trips = Weekend.Combine(outs.StillAhead(now), backs.StillAhead(now), code, f => Money.Pln(f.Price, f.Currency, r8), minHours ?? 6);
+            IReadOnlyList<Trip> trips = Weekend.Combine(outs.StillAhead(now), backs.StillAhead(now), code, f => Money.Pln(f.Price, f.Currency, r8) is { } p ? Math.Round(p, MidpointRounding.AwayFromZero) : null, minHours ?? 6);
             // other airlines: return tickets seen on Aviasales, one request per (outbound day, return day)
             if (only != true && tp.Enabled)
             {
