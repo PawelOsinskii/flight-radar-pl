@@ -1,0 +1,45 @@
+name: Prices on the pages of clubs
+
+# Every night: what the flights to the next home match of each club with a page cost from four countries. Spread over three runs in the quiet hours,
+# one search at a time; a run asks only for what is still missing, so a run cut short is finished by the next one.
+on:
+  schedule:
+    - cron: '23 0,2,4 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency: club-prices
+
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    if: github.repository_owner == 'PawelOsinskii'
+    timeout-minutes: 75
+    steps:
+      - name: Look the prices up
+        run: |
+          python3 - <<'PY'
+          import json, time, urllib.parse, urllib.request
+          SITE, END = 'https://flytomatch.com/api/match/', time.time() + 60 * 60
+          def get(path, **q):
+              r = urllib.request.Request(SITE + path + '?' + urllib.parse.urlencode(q), headers={'User-Agent': 'flight-radar-warm-up'})
+              return json.load(urllib.request.urlopen(r, timeout=90))
+          done = left_over = 0
+          for land in ('PL', 'GB', 'IE', 'DE'):
+              for f in get('clubs', **{'from': land}):
+                  if time.time() > END: left_over += 1; continue
+                  h, left = f['homeTeam'], 1
+                  for _ in range(30):
+                      try:
+                          left = get('flights', lat=h['lat'], lon=h['lon'], country=h['country'].split('-')[0], kickoff=f['kickoffLocal'][:16],
+                                     radius=250, changes='no', **{'from': land})['pending']
+                      except OSError as e:
+                          print('again:', e)
+                      if left == 0: break
+                      time.sleep(5)
+                  done += left == 0
+                  print(land, f['home'], '-', f['away'], 'done' if left == 0 else f'{left} left', flush=True)
+                  time.sleep(2)
+          print(done, 'looked up,', left_over, 'left for the next run')
+          PY

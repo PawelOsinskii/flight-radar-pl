@@ -90,6 +90,15 @@ public static partial class Endpoints
             return Results.Ok(picked);
         });
 
+        // for the nightly job: the next home matches of the clubs with a page whose price from this country has not been looked up today
+        api.MapGet("/clubs", async (string? from, TeamBook teams, Football football, TimeProvider clock, CacheStore cache) =>
+        {
+            var land = (from ?? "PL").ToUpperInvariant();
+            var list = ClubPages.ToPrice(teams, await football.Upcoming(), land, clock.GetUtcNow().UtcDateTime);
+            var known = await cache.PeekMany(list.Select(x => TripKey(land, x.Team, x.Match.KickoffUtc)).ToList(), TimeSpan.FromHours(18));
+            return Results.Ok(list.Where(x => !known.ContainsKey(TripKey(land, x.Team, x.Match.KickoffUtc))).Select(x => Dto(x.Match)));
+        });
+
         api.MapGet("/flights", async (double? lat, double? lon, string? country, string? kickoff, string? from, string? fromCity, bool? fromOnly, double? fromKm,
             string? to, string? toCity, bool? toOnly, double? toKm, double? radius,
             string? changes, int? before, int? after, int? afterFrom, bool? oneWay, bool? backOnly, int? travellers, PartnerLinks partners, CacheStore cache, AirportBook book, Ryanair ryanair, Wizz wizz, Travelpayouts tp, FetchQueue queue, PriceLog log, Rates rates,
@@ -325,14 +334,15 @@ public static partial class Endpoints
                     await cache.GetOrLoad(key, TimeSpan.Zero, () => Task.FromResult(System.Text.Json.JsonSerializer.Serialize(new HotPrice(best?.TotalPln, best?.Out.First.From))));
                 }
             }
-            // and the cheapest usual trip, for the list of clubs
-            if (pending == 0 && sameCity && !one && !homeward && string.IsNullOrEmpty(fromCity) && r == 250 && stay <= 2 && stayFrom == 0 && trips.Count > 0)
+            // and the cheapest usual trip, for the pages of clubs; "none" is saved only after the whole usual search
+            var usual = leave == MatchTravel.DaysBefore && stay == MatchTravel.DaysAfter;
+            if (pending == 0 && sameCity && !one && !homeward && string.IsNullOrEmpty(fromCity) && r == 250 && stay <= 2 && stayFrom == 0 && (trips.Count > 0 || usual))
             {
                 var key = HotKey((from ?? "PL").ToUpperInvariant(), m.Lat, m.Lon, m.KickoffUtc).Replace("hot:", "trip:");
                 if (await cache.Peek(key, TimeSpan.FromHours(1)) is null)
                 {
-                    var best = trips.MinBy(t => t.TotalPln)!;
-                    await cache.GetOrLoad(key, TimeSpan.Zero, () => Task.FromResult(System.Text.Json.JsonSerializer.Serialize(new HotPrice(best.TotalPln, best.Out.First.From))));
+                    var best = trips.MinBy(t => t.TotalPln);
+                    await cache.GetOrLoad(key, TimeSpan.Zero, () => Task.FromResult(System.Text.Json.JsonSerializer.Serialize(new HotPrice(best?.TotalPln, best?.Out.First.From))));
                 }
             }
             var shown = trips.Take(60).Concat(trips.GroupBy(t => Metro.Key(t.Out.First.From)).SelectMany(g => g.Take(6))).Distinct().OrderBy(t => t.TotalPln).ToList();
