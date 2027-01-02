@@ -104,7 +104,7 @@ public static partial class Endpoints
                 foreach (var r in (await wizz.Routes()).Where(r => codes.Contains(r.From) && (r.Since is null || r.Since <= last)))
                 {
                     var fares = await wizz.Cached(r.From, r.To, first);
-                    if (fares is null) { if (queue.Enqueue("W6", r.From, r.To, first)) pending++; continue; }
+                    if (fares is null) { if (queue.Enqueue("W6", r.From, r.To, first, pending)) pending++; continue; }
                     foreach (var f in fares.Where(f => f.From == r.From && f.Day >= start)) Seen(f, Money.Pln(f.Price, f.Currency, r8));
                 }
                 var seenTp = only == true ? [] : await tp.SeenInMonth(code, first);
@@ -182,12 +182,12 @@ public static partial class Endpoints
                 fares.AddRange(await ryanair.Day(a.Iata, day));
                 // the month calendar of every route – about 30 prices for the good / expensive rating
                 foreach (var r in await ryanair.Routes(a.Iata))
-                    if (!await ryanair.HasMonth(a.Iata, r.To, day) && queue.Enqueue("FR", a.Iata, r.To, day)) pending++;
+                    if (!await ryanair.HasMonth(a.Iata, r.To, day) && queue.Enqueue("FR", a.Iata, r.To, day, pending)) pending++;
             }
             foreach (var r in (await wizz.Routes()).Where(r => codes.Contains(r.From) && (r.Since is null || r.Since <= day)))
             {
                 var month = await wizz.Cached(r.From, r.To, day);
-                if (month is null) { if (queue.Enqueue("W6", r.From, r.To, day)) pending++; continue; }
+                if (month is null) { if (queue.Enqueue("W6", r.From, r.To, day, pending)) pending++; continue; }
                 fares.AddRange(month.Where(f => f.Day == day && codes.Contains(f.From)));
             }
             if (only != true) fares.AddRange(WithoutLiveDuplicates((await tp.Day(code, day)).Where(f => f.Day == day && Known(book, f)), fares));
@@ -273,7 +273,7 @@ public static partial class Endpoints
                 foreach (var m in w.Months())
                 {
                     var fares = await wizz.Cached(r.From, r.To, m);
-                    if (fares is null) { if (queue.Enqueue("W6", r.From, r.To, m)) pending++; continue; }
+                    if (fares is null) { if (queue.Enqueue("W6", r.From, r.To, m, pending)) pending++; continue; }
                     outs.AddRange(fares.Where(f => codes.Contains(f.From) && w.IsOut(f.Day) && f.Day >= today));
                     backs.AddRange(fares.Where(f => codes.Contains(f.To) && w.IsBack(f.Day)));
                 }

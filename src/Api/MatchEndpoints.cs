@@ -145,11 +145,17 @@ public static partial class Endpoints
                 foreach (var mo in months)
                     if (airline == "FR")
                     {
-                        if (await ryanair.HasMonth(a, b, mo)) got.AddRange(await ryanair.Month(a, b, mo));
-                        else if (queue.Enqueue("FR", a, b, mo)) pending++;
+                        // prices a few hours old are shown at once (with their age) while the new ones are on the way
+                        var (fr, due) = await ryanair.SavedMonth(a, b, mo);
+                        if (fr is not null) got.AddRange(fr);
+                        if (due && queue.Enqueue("FR", a, b, mo, pending)) pending++;
                     }
-                    else if (await wizz.Cached(a, b, mo) is { } w) got.AddRange(w);
-                    else if (queue.Enqueue("W6", a, b, mo)) pending++;
+                    else
+                    {
+                        var (w, due) = await wizz.SavedMonth(a, b, mo);
+                        if (w is not null) got.AddRange(w);
+                        if (due && queue.Enqueue("W6", a, b, mo, pending)) pending++;
+                    }
                 return got;
             }
             var frFrom = new Dictionary<string, List<RouteLink>>();
@@ -157,8 +163,9 @@ public static partial class Endpoints
             async Task<List<RouteLink>> FrRoutes(string a)
             {
                 if (frFrom.TryGetValue(a, out var l)) return l;
-                l = await ryanair.CachedRoutes(a);
-                if (l is null && queue.EnqueueRoutes("FR", a)) pending++;
+                (l, var due) = await ryanair.SavedRoutes(a);
+                // a list from the last days is good enough: the new one is for the next search
+                if (due && queue.EnqueueRoutes("FR", a, l is null ? pending : 1000) && l is null) pending++;
                 return frFrom[a] = l ?? [];
             }
 
@@ -186,8 +193,11 @@ public static partial class Endpoints
                 l = [];
                 // not saved yet – asked in the background (with a change there can be a hundred of them) and the page asks again
                 foreach (var mo in legMonths)
-                    if (await tp.CachedMonth(k.Item1, k.Item2, mo) is { } saved) l.AddRange(saved.Where(f => Known(book, f)));
-                    else if (queue.Enqueue(FetchQueue.Others, k.Item1, k.Item2, mo)) pending++;
+                {
+                    var (saved, due) = await tp.SavedMonth(k.Item1, k.Item2, mo);
+                    if (saved is not null) l.AddRange(saved.Where(f => Known(book, f)));
+                    if (due && queue.Enqueue(FetchQueue.Others, k.Item1, k.Item2, mo, pending)) pending++;
+                }
                 return tpRoutes[k] = l;
             }
             var tpFrom = new Dictionary<string, List<RouteLink>>();
@@ -195,8 +205,8 @@ public static partial class Endpoints
             {
                 var key = Metro.Key(iata);
                 if (tpFrom.TryGetValue(key, out var l)) return l;
-                l = await tp.CachedRoutes(key, iata);
-                if (l is null && queue.EnqueueRoutes(FetchQueue.Others, key)) pending++;
+                (l, var due) = await tp.SavedRoutes(key, iata);
+                if (due && queue.EnqueueRoutes(FetchQueue.Others, key, l is null ? pending : 1000) && l is null) pending++;
                 return tpFrom[key] = (l ?? []).Where(x => !Airlines.IsRyanair(x.Airline)).ToList();
             }
             var nearKeys = near.Select(x => Metro.Key(x.Airport.Iata)).ToHashSet();
