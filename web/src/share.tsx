@@ -3,7 +3,8 @@ import { api } from './api'
 import { Share as ShareIcon } from './icons'
 import { CONTINENTS } from './continents'
 import type { Place } from './Filters'
-import type { Side } from './Places'
+import { parseSide, type Side } from './Places'
+import { HOME } from './home'
 import type { Airport, Origin, TripWindow } from './types'
 import { t } from './i18n'
 
@@ -56,6 +57,12 @@ export function shareUrl(origin: Origin, s: Shared, base = `${location.origin}${
   return `${base}#/${s.tab}?${p}`
 }
 
+/** A link without the departure (from a club's page) starts where this visitor flies from. */
+const keptFrom = (): Side => {
+  const home: Side = { kind: 'country', cc: HOME.cc }
+  try { return parseSide(localStorage.getItem('match-from') ?? '', home) } catch { return home }
+}
+
 type Lookup = (code: string) => Promise<Airport>
 const lookup: Lookup = code => api.airport(code).then(i => i.airport)
 
@@ -104,7 +111,7 @@ export async function readShared(hash: string, find: Lookup = lookup): Promise<{
         const match: MatchShare = {
           mode: place ? 'place' : 'team', team: g('team') ?? undefined, teamCc: g('cc') ?? undefined, place,
           venue: { lat, lon, country: g('vc') ?? '', name: g('vn') ?? '' }, date: date('date'), kick,
-          out: await side(g('out'), { kind: 'country', cc: 'PL' }, find), back: await side(g('back'), { kind: 'same' }, find),
+          out: await side(g('out'), keptFrom(), find), back: await side(g('back'), { kind: 'same' }, find),
           oneWay: g('oneway') === '1', backOnly: g('backonly') === '1', travellers: Math.max(1, Math.min(9, num('n', 1))), radius: num('r', 250),
           before: num('b', 2), after: AFTER.includes(g('a') ?? '') ? g('a')! : '1', changes: g('ch') === '1',
         }

@@ -30,7 +30,7 @@ export type Trip = { out: Fare; back: Fare; totalPln: number; hoursThere: number
 export type TripResult = { window: TripWindow; airports: Airport[]; trips: Trip[]; pending: number; notes: string[] }
 
 /** "Fly to a match" */
-export type Team = { id: string; name: string; country: string; league: string; venue: string | null; city: string | null; lat: number; lon: number }
+export type Team = { id: string; name: string; country: string; league: string; venue: string | null; city: string | null; lat: number; lon: number; site?: string | null }
 export type Fixture = {
   competition: string; kickoffUtc: string; kickoffLocal: string; kickoffKnown: boolean; home: string; away: string; venue: string
   homeTeam: Team | null; awayTeam: Team | null

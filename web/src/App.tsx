@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AirportPicker, originText } from './AirportPicker'
 import { api } from './api'
-import { HOME } from './home'
+import { HOME, mainAirport } from './home'
+import { agrees, type Side } from './Places'
 import { setToday } from './format'
 import { DayView } from './DayView'
 import { Back, Calendar, Chart, Globe, SoccerBall, Star, Suitcase } from './icons'
@@ -56,6 +57,20 @@ export default function App() {
     api.airport(o.airport.iata).then(i => setCityAirports(i.cityAirports)).catch(() => setCityAirports([o.airport]))
   }, [])
 
+  // one departure for the whole site: the match tab and the other tabs follow each other, so "from the United Kingdom" never turns into Warsaw
+  const [chosen, setChosen] = useState<{ origin: Origin; keep: boolean } | null>(null)
+  const [wholeCountry, setWholeCountry] = useState(false)
+  const originNow = useRef<Origin | null>(null)
+  originNow.current = origin
+  const follow = useCallback((s: Side, keep: boolean) => {
+    setChosen(null); setWholeCountry(s.kind === 'country')
+    if (s.kind === 'same' || (originNow.current && agrees(s, originNow.current.airport))) return
+    if (s.kind === 'city') { if (keep) setOrigin({ airport: s.airport, only: s.only }); else load(s.airport.iata, s.only).catch(() => {}); return }
+    const code = mainAirport(s.cc)
+    const find = code ? Promise.resolve(code) : api.listed().then(l => l.find(a => a.country === s.cc)?.iata ?? null)
+    find.then(async c => { if (!c) return; await load(c, false); if (keep) localStorage.setItem('origin2', JSON.stringify({ code: c, only: false })) }).catch(() => {})
+  }, [load, setOrigin])
+
   // a shared search (#/tab?...): its airport, tab and settings; the address keeps the search, so a reload or a bookmark opens it again
   const [shared, setShared] = useState<Shared | null>(null)
   const [home, setHome] = useState(0)
@@ -71,6 +86,7 @@ export default function App() {
     link.then(({ from, shared: sh }) => {
       if (location.hash && !sh) history.replaceState(null, '', location.pathname + location.search)
       const s = from ?? saved()
+      if (from && sh && sh.tab !== 'match') api.airport(from.code).then(i => setChosen({ origin: { airport: i.airport, only: from.only }, keep: false })).catch(() => {})
       load(s.code, s.only).catch(() => load('WAW', false)).catch(e => setError(e.message))
       if (sh) show(sh)
     })
@@ -155,8 +171,9 @@ export default function App() {
           </div>
           {/* a match has its own "Flying from" (a country or a few cities) – one such field at a time */}
           {tab !== 'match' && <div className="origin">
-            <AirportPicker label={t('Flying from', 'Wylot z')} value={origin} text={originText(origin, cityAirports)} onChange={setOrigin} />
-            {airports.length > 1 && <small>{t('Together', 'Razem')}: {airports.map(a => `${a.name} (${a.iata})`).join(' + ')}</small>}
+            <AirportPicker label={t('Flying from', 'Wylot z')} value={origin} text={originText(origin, cityAirports)} onChange={o => { setOrigin(o); setChosen({ origin: o, keep: true }) }} />
+            {airports.length > 1 && <small>{t('Includes', 'Obejmuje')}: {airports.map(a => `${a.name} (${a.iata})`).join(' + ')}</small>}
+            {wholeCountry && searched.includes('match') && <small>{t('One city at a time here – only matches are searched from the whole country.', 'Tu szukasz z jednego miasta – z całego kraju szukamy tylko lotów na mecz.')}</small>}
           </div>}
           <nav ref={tabs} className="modes" role="tablist" aria-label={t('What to search', 'Czego szukasz')}>
             {TABS.map(m => (
@@ -177,7 +194,7 @@ export default function App() {
             {visited.includes('routes') && <div className="view" hidden={tab !== 'routes'}><RoutesView key={home} origin={origin} onPrices={showPrices} initial={initial('routes')} /></div>}
             {visited.includes('day') && <div className="view" hidden={tab !== 'day'}><DayView key={home} origin={origin} onPrices={showPrices} initial={initial('day')} /></div>}
             {visited.includes('trip') && <div className="view" hidden={tab !== 'trip'}><TripView key={home} origin={origin} onPrices={showPrices} initial={initial('trip')} /></div>}
-            {visited.includes('match') && <div className="view" hidden={tab !== 'match'}><MatchView key={home} origin={origin} initial={initial('match')?.match} /></div>}
+            {visited.includes('match') && <div className="view" hidden={tab !== 'match'}><MatchView key={home} origin={origin} chosen={chosen} onFrom={follow} initial={initial('match')?.match} /></div>}
             {tab === 'watch' && <div className="view"><WatchedView onMatches={() => open('match')} /></div>}
             {tab === 'route' && (
               <div className="view">

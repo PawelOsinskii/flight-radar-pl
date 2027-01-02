@@ -23,8 +23,8 @@ const local = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : 
 export const day = (iso: string) => dayFmt.format(local(iso))
 export const longDay = (iso: string) => longFmt.format(local(iso))
 export const monthName = (yyyyMm: string) => monthFmt.format(local(`${yyyyMm}-01`))
-/** The year is said only when it is not this one. */
-export const dayYear = (iso: string) => (iso.slice(0, 4) === String(today().getFullYear()) ? day(iso) : `${day(iso)} ${iso.slice(0, 4)}`)
+/** A match day with its year: a list often runs over the New Year. */
+export const dayYear = (iso: string) => `${day(iso)} ${iso.slice(0, 4)}`
 /** The landing time; a flight that lands the next day says so. */
 export const landing = (f: { departure: string; arrival: string | null }) =>
   !f.arrival ? '' : f.arrival.slice(0, 10) > f.departure.slice(0, 10) ? `${time(f.arrival)} ${t('(next day)', '(następnego dnia)')}` : time(f.arrival)
@@ -65,6 +65,9 @@ export function monthVerdict(prices: number[]): (price: number) => Verdict {
   return p => (p <= low ? 'Great' : p <= mid ? 'Good' : p <= high ? 'Typical' : 'Expensive')
 }
 
+/** The total of the prices as shown: 66 + 75 is 141, never 142. */
+export const sum = (a: number, b: number) => Math.round(a) + Math.round(b)
+
 /** The cheapest there-and-back pair of days, 2 to 4 days apart; null – none. */
 export function shortTrip(out: Fare[], back: Fare[]): { out: Fare; back: Fare; pln: number } | null {
   const best = (l: Fare[]) => l.reduce((m, f) => { const d = f.departure.slice(0, 10), x = m.get(d); if (f.pln != null && (!x || f.pln < x.pln!)) m.set(d, f); return m }, new Map<string, Fare>())
@@ -72,7 +75,7 @@ export function shortTrip(out: Fare[], back: Fare[]): { out: Fare; back: Fare; p
   let top: { out: Fare; back: Fare; pln: number } | null = null
   for (const [d, o] of best(out)) for (const n of [2, 3, 4]) {
     const b = backs.get(addDays(d, n))
-    if (b && (!top || o.pln! + b.pln! < top.pln)) top = { out: o, back: b, pln: o.pln! + b.pln! }
+    if (b && (!top || sum(o.pln!, b.pln!) < top.pln)) top = { out: o, back: b, pln: sum(o.pln!, b.pln!) }
   }
   return top
 }

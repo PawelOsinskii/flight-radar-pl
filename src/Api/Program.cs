@@ -26,7 +26,7 @@ builder.Services.AddSingleton(_ => AirportBook.FromCsv(
     new StreamReader(Path.Combine(AppContext.BaseDirectory, "Data", "airports.csv")),
     new StreamReader(Path.Combine(AppContext.BaseDirectory, "Data", "names.csv"))));
 // clubs of the European top divisions with their stadiums (Wikidata, built by tools/teams.py)
-builder.Services.AddSingleton(_ => TeamBook.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Data", "teams.json"))));
+builder.Services.AddSingleton(_ => TeamBook.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Data", "teams.json")), File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Data", "sites.json"))));
 // --Demo true: no internet, saved airline responses from samples/airlines (browser tests, screenshots)
 if (builder.Configuration.GetValue<bool>("Demo"))
 {

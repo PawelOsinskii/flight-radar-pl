@@ -53,7 +53,7 @@ export function DealBadge({ rating, month }: { rating: Fare['rating']; month?: V
 
 /** What the price covers – said next to every total of a trip. */
 export function FlightsOnly() {
-  return <small className="muted flights-only">{t('Flights only, 1 person. Usually just a small bag – check on the airline’s site.', 'Same loty, 1 osoba. Zwykle tylko mały bagaż – sprawdź na stronie linii.')}</small>
+  return <small className="muted flights-only">{t('Flights only, 1 person. Usually just a small cabin bag – check on the airline’s site.', 'Same loty, 1 osoba. Zwykle tylko mały bagaż podręczny – sprawdź na stronie linii.')}</small>
 }
 
 /** Home again, but at the city's other airport (out from Modlin, back to Chopin) – matters when the car is left there. */

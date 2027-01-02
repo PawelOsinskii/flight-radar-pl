@@ -25,6 +25,9 @@ export const sideText = (s: Side, out?: Side): string =>
     : s.kind === 'country' ? country(s.cc)
     : `${s.only ? `${s.airport.name} (${s.airport.iata})` : s.airport.city || s.airport.name}${s.km > 0 ? ` ± ${s.km} km` : ''}`
 
+/** Does this side agree with the airport the other tabs search from? */
+export const agrees = (s: Side, a: Airport) => s.kind === 'same' || (s.kind === 'country' ? s.cc === a.country : s.airport.cityKey === a.cityKey)
+
 const KMS = [0, 100, 200, 300, 500]
 
 /**

@@ -30,7 +30,7 @@ function entries(airports: Airport[], groups: Map<string, Airport[]>): Entry[] {
 export const originText = (o: Origin | null, cityAirports: Airport[] = []) => {
   if (!o) return ''
   const a = o.airport
-  if (!o.only && cityAirports.length > 1) return `${a.city} – ${t('all airports', 'wszystkie lotniska')} (${cityAirports.map(c => c.iata).join(', ')})`
+  if (!o.only && cityAirports.length > 1) return `${a.city} – ${t('all airports', 'wszystkie lotniska')}`   // their codes are listed under the field
   return o.only ? `${a.name} (${a.iata})` : `${a.city || a.name} (${a.iata})`
 }
 
