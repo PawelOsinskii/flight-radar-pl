@@ -36,6 +36,7 @@ if (builder.Configuration.GetValue<bool>("Demo"))
 }
 else builder.Services.AddHttpClient<IWeb, Web>(c => c.Timeout = TimeSpan.FromSeconds(25));
 builder.Services.AddScoped<CacheStore>();
+builder.Services.AddSingleton<Recent>();
 builder.Services.AddScoped<Notes>();
 builder.Services.AddScoped<Rates>();
 builder.Services.AddScoped<PriceLog>();

@@ -12,13 +12,14 @@ public interface IWeb
 }
 
 /// <summary>
-/// Politely: one request at a time per server with at least a 0.8 s pause, a normal browser user agent.
-/// The app is for personal use – a few searches a day.
+/// Politely: one request at a time per server with at least a 0.8 s pause, a normal browser user agent. Only the Travelpayouts API, made for
+/// programs, gets up to four at once, and under 180 a minute – its lowest limit.
 /// </summary>
 public sealed class Web(HttpClient http) : IWeb
 {
     static readonly ConcurrentDictionary<string, SemaphoreSlim> Gates = new();
-    static readonly ConcurrentDictionary<string, DateTime> LastCall = new();
+    static readonly ConcurrentDictionary<string, DateTime> NextCall = new();
+    const string Programs = "api.travelpayouts.com";
     public static TimeSpan Gap { get; set; } = TimeSpan.FromMilliseconds(800);
     const string Agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
 
@@ -42,12 +43,19 @@ public sealed class Web(HttpClient http) : IWeb
     {
         using var request = make();
         var host = request.RequestUri!.Host;
-        var gate = Gates.GetOrAdd(host, _ => new SemaphoreSlim(1, 1));
+        var gate = Gates.GetOrAdd(host, _ => new SemaphoreSlim(host == Programs ? 4 : 1));
         await gate.WaitAsync(ct);
         try
         {
-            var wait = LastCall.GetValueOrDefault(host) + Gap - DateTime.UtcNow;
-            if (wait > TimeSpan.Zero) await Task.Delay(wait, ct);
+            if (host == Programs)
+            {
+                // several at once: each takes the next free moment
+                var gap = Gap * 0.44;
+                DateTime mine;
+                lock (Gates) { mine = new[] { NextCall.GetValueOrDefault(host), DateTime.UtcNow }.Max(); NextCall[host] = mine + gap; }
+                if (mine > DateTime.UtcNow) await Task.Delay(mine - DateTime.UtcNow is var w && w > TimeSpan.Zero ? w : TimeSpan.Zero, ct);
+            }
+            else if (NextCall.GetValueOrDefault(host) - DateTime.UtcNow is var wait && wait > TimeSpan.Zero) await Task.Delay(wait, ct);
             request.Headers.UserAgent.ParseAdd(Agent);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             request.Headers.AcceptLanguage.ParseAdd("pl-PL,pl;q=0.9");
@@ -58,7 +66,7 @@ public sealed class Web(HttpClient http) : IWeb
         }
         finally
         {
-            LastCall[host] = DateTime.UtcNow;
+            if (host != Programs) NextCall[host] = DateTime.UtcNow + Gap;
             gate.Release();
         }
     }

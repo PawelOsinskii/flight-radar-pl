@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Globalization;
-using System.Threading.Channels;
 using Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -79,6 +78,10 @@ public sealed class Ryanair(CacheStore cache, IWeb web, PriceLog log, Notes note
     public async Task<List<RouteLink>?> CachedRoutes(string airport) =>
         await cache.Peek(RoutesKey(airport), RoutesTtl) is { } hit ? RyanairJson.Routes(hit.Body, airport) : null;
 
+    /// <summary>The saved routes up to a week old, and whether they are due for a refresh.</summary>
+    public async Task<(List<RouteLink>? Routes, bool Due)> SavedRoutes(string airport) =>
+        await cache.Saved(RoutesKey(airport), RoutesTtl, CacheStore.OldRoutes) is var (hit, due) && hit is not null ? (RyanairJson.Routes(hit.Body, airport), due) : (null, true);
+
     /// <summary>Background fetch; false – Ryanair didn't answer or doesn't fly there.</summary>
     public async Task<bool> FetchRoutes(string airport)
     {
@@ -116,6 +119,11 @@ public sealed class Ryanair(CacheStore cache, IWeb web, PriceLog log, Notes note
     /// <summary>Whether the route's month calendar is already saved (for price ratings).</summary>
     public async Task<bool> HasMonth(string from, string to, DateOnly month) =>
         await cache.Peek(MonthKey(from, to, new DateOnly(month.Year, month.Month, 1)), MonthTtl) is not null;
+
+    /// <summary>The saved prices up to a day old (each says when it was checked), and whether they are due for a refresh.</summary>
+    public async Task<(List<Fare>? Fares, bool Due)> SavedMonth(string from, string to, DateOnly month) =>
+        await cache.Saved(MonthKey(from, to, new DateOnly(month.Year, month.Month, 1)), MonthTtl, CacheStore.OldPrices) is var (hit, due) && hit is not null
+            ? (RyanairJson.PerDay(hit.Body, from, to, At(hit)), due) : (null, true);
 
     /// <summary>Background fetch; false – Ryanair didn't answer.</summary>
     public async Task<bool> FetchMonth(string from, string to, DateOnly month)
@@ -242,12 +250,24 @@ public sealed class Wizz(CacheStore cache, IWeb web, PriceLog log, Notes notes, 
         return null;
     }
 
+    /// <summary>Background fetch; false – Wizz Air didn't answer (an old saved copy does not count).</summary>
+    public async Task<bool> FetchMonth(string from, string to, DateOnly month)
+    {
+        await Month(from, to, month);
+        return await Cached(from, to, month) is not null;
+    }
+
     /// <summary>The month from saved responses only (null – it still has to be fetched).</summary>
     public async Task<List<Fare>?> Cached(string from, string to, DateOnly month)
     {
         var hit = await cache.Peek(MonthKey(from, to, new DateOnly(month.Year, month.Month, 1)), MonthTtl);
         return hit is null ? null : WizzJson.Timetable(hit.Body, new DateTimeOffset(hit.FetchedAtUtc, TimeSpan.Zero));
     }
+
+    /// <summary>The saved prices up to a day old (each says when it was checked), and whether they are due for a refresh.</summary>
+    public async Task<(List<Fare>? Fares, bool Due)> SavedMonth(string from, string to, DateOnly month) =>
+        await cache.Saved(MonthKey(from, to, new DateOnly(month.Year, month.Month, 1)), MonthTtl, CacheStore.OldPrices) is var (hit, due) && hit is not null
+            ? (WizzJson.Timetable(hit.Body, new DateTimeOffset(hit.FetchedAtUtc, TimeSpan.Zero)), due) : (null, true);
 
     Task<string> Timetable(string version, string from, string to, DateOnly start, DateOnly last)
     {
@@ -262,7 +282,7 @@ public sealed class Wizz(CacheStore cache, IWeb web, PriceLog log, Notes notes, 
 /// <summary>
 /// Queue of month calendars fetched in the background: Wizz Air (route prices) and Ryanair (prices for the good / expensive rating).
 /// A search shows what is already there at once, the rest arrives later; the page polls how much is left.
-/// Each airline has its own queue – one request at a time per airline, with pauses.
+/// Each airline has its own queue; the pauses between requests are kept per server (see Web).
 /// </summary>
 public sealed class FetchQueue
 {
@@ -282,43 +302,81 @@ public sealed class FetchQueue
 
     /// <summary>The queue of the other airlines' prices (Aviasales) – one site made for programs, so a few requests at a time.</summary>
     public const string Others = "TP";
-    const int OthersAtOnce = 4;
 
-    readonly Dictionary<string, Channel<Job>> channels = new()
+    /// <summary>A job waiting: Rank – its place in the search that asked for it, Asked – when a page asked for it last.</summary>
+    sealed class Waiting(Job job) { public Job Job => job; public int Rank; public DateTime Asked; public long Order; }
+
+    /// <summary>The waiting jobs of one airline. First what an open page still asks for, and of that the first things of every search –
+    /// so a visitor sees the first flight soon even when somebody else's long search is in the queue.</summary>
+    sealed class Lane(int atOnce)
     {
-        ["FR"] = Channel.CreateUnbounded<Job>(), ["W6"] = Channel.CreateUnbounded<Job>(), [Others] = Channel.CreateUnbounded<Job>(),
-    };
-    readonly ConcurrentDictionary<string, byte> queued = new();
-    readonly ConcurrentDictionary<string, DateTime> failed = new();
-    public static readonly TimeSpan RetryAfter = TimeSpan.FromHours(1);
+        public readonly Dictionary<string, Waiting> Jobs = [];
+        public readonly SemaphoreSlim Ready = new(0);
+        public int AtOnce => atOnce;
+    }
 
-    /// <summary>Queues a route month for fetching. false – it failed recently, so we don't wait for it.</summary>
-    public bool Enqueue(string airline, string from, string to, DateOnly month)
+    // Ryanair's routes and prices come from two servers, so two at a time; Web keeps the pauses per server
+    readonly Dictionary<string, Lane> lanes = new() { ["FR"] = new(2), ["W6"] = new(1), [Others] = new(4) };
+    readonly HashSet<string> running = [];
+    readonly ConcurrentDictionary<string, DateTime> failed = new();
+    long order;
+    public static readonly TimeSpan RetryAfter = TimeSpan.FromHours(1);
+    /// <summary>An open page asks every 2.5 s; a job nobody has asked for this long waits for the others.</summary>
+    static readonly TimeSpan StillWanted = TimeSpan.FromSeconds(15);
+
+    /// <summary>Queues a route month for fetching. rank – how many things of the same search wait before it. false – it failed recently, so we don't wait for it.</summary>
+    public bool Enqueue(string airline, string from, string to, DateOnly month, int rank = 0)
     {
         var job = new Job(airline, from, to, new DateOnly(month.Year, month.Month, 1));
         if (failed.TryGetValue(job.Key, out var at) && DateTime.UtcNow - at < RetryAfter) return false;
-        if (queued.TryAdd(job.Key, 0)) channels[airline].Writer.TryWrite(job);
+        var lane = lanes[airline];
+        lock (lanes)
+        {
+            if (running.Contains(job.Key)) return true;
+            if (lane.Jobs.TryGetValue(job.Key, out var waiting)) { waiting.Rank = Math.Min(waiting.Rank, rank); waiting.Asked = DateTime.UtcNow; return true; }
+            lane.Jobs[job.Key] = new Waiting(job) { Rank = rank, Asked = DateTime.UtcNow, Order = order++ };
+        }
+        lane.Ready.Release();
         return true;
     }
 
     /// <summary>Queues the list of routes from an airport.</summary>
-    public bool EnqueueRoutes(string airline, string from) => Enqueue(airline, from, "", default);
+    public bool EnqueueRoutes(string airline, string from, int rank = 0) => Enqueue(airline, from, "", default, rank);
 
-    public IEnumerable<(string Airline, ChannelReader<Job> Reader)> Readers =>
-        channels.SelectMany(c => Enumerable.Repeat((c.Key, c.Value.Reader), c.Key == Others ? OthersAtOnce : 1));
-    public void Done(Job job) => queued.TryRemove(job.Key, out _);
+    /// <summary>Waiting or being fetched: no new answer is saved yet.</summary>
+    public bool Has(string key) { lock (lanes) return running.Contains(key) || lanes.Values.Any(l => l.Jobs.ContainsKey(key)); }
+
+    /// <summary>One entry per worker: the airlines, as many times as requests may run at once.</summary>
+    public IEnumerable<string> Workers => lanes.SelectMany(l => Enumerable.Repeat(l.Key, l.Value.AtOnce));
+
+    public async Task<Job> Next(string airline, CancellationToken stop)
+    {
+        var lane = lanes[airline];
+        await lane.Ready.WaitAsync(stop);
+        lock (lanes)
+        {
+            var wanted = DateTime.UtcNow - StillWanted;
+            var best = lane.Jobs.Values.OrderBy(w => w.Asked < wanted).ThenBy(w => w.Rank).ThenBy(w => w.Order).First();
+            lane.Jobs.Remove(best.Job.Key);
+            running.Add(best.Job.Key);
+            return best.Job;
+        }
+    }
+
+    public void Done(Job job) { lock (lanes) running.Remove(job.Key); }
     public void Failed(Job job) => failed[job.Key] = DateTime.UtcNow;
 }
 
 public sealed class FetchWorker(FetchQueue queue, IServiceScopeFactory scopes, ILogger<FetchWorker> logger) : BackgroundService
 {
     protected override Task ExecuteAsync(CancellationToken stop) =>
-        Task.WhenAll(queue.Readers.Select(r => Loop(r.Reader, stop)));
+        Task.WhenAll(queue.Workers.Select(airline => Loop(airline, stop)));
 
-    async Task Loop(ChannelReader<FetchQueue.Job> reader, CancellationToken stop)
+    async Task Loop(string airline, CancellationToken stop)
     {
-        await foreach (var job in reader.ReadAllAsync(stop))
+        while (!stop.IsCancellationRequested)
         {
+            var job = await queue.Next(airline, stop);
             try
             {
                 using var scope = scopes.CreateScope();
@@ -327,7 +385,7 @@ public sealed class FetchWorker(FetchQueue queue, IServiceScopeFactory scopes, I
                 {
                     "FR" => job.Routes ? await Get<Ryanair>().FetchRoutes(job.From) : await Get<Ryanair>().FetchMonth(job.From, job.To, job.Month),
                     FetchQueue.Others => job.Routes ? await Get<Travelpayouts>().FetchRoutes(job.From) : await Get<Travelpayouts>().FetchMonth(job.From, job.To, job.Month),
-                    _ => await Get<Wizz>().Month(job.From, job.To, job.Month) is not null,
+                    _ => await Get<Wizz>().FetchMonth(job.From, job.To, job.Month),
                 };
                 if (!ok) queue.Failed(job);
             }
@@ -371,6 +429,14 @@ public sealed class Travelpayouts(CacheStore cache, IWeb web, PriceLog log, Note
     /// <summary>The same when it is saved already; null – it has to be asked for (see FetchQueue).</summary>
     public async Task<List<RouteLink>?> CachedRoutes(string iata, string shownFrom) =>
         !Enabled ? [] : await cache.Peek(RoutesKey(iata), RoutesKeep) is { } hit ? Links(hit, shownFrom) : null;
+
+    /// <summary>The saved routes up to a week old, and whether they are due for a refresh.</summary>
+    public async Task<(List<RouteLink>? Routes, bool Due)> SavedRoutes(string iata, string shownFrom) =>
+        !Enabled ? ([], false) : await cache.Saved(RoutesKey(iata), RoutesKeep, CacheStore.OldRoutes) is var (hit, due) && hit is not null ? (Links(hit, shownFrom), due) : (null, true);
+
+    /// <summary>The saved prices up to a day old (each says when it was checked), and whether they are due for a refresh.</summary>
+    public async Task<(List<Fare>? Fares, bool Due)> SavedMonth(string from, string to, DateOnly month) =>
+        !Enabled ? ([], false) : await cache.Saved(MonthKey(from, to, month), PricesKeep, CacheStore.OldPrices) is var (hit, due) && hit is not null ? (Parse(hit), due) : (null, true);
 
     public async Task<bool> FetchRoutes(string iata)
     {
