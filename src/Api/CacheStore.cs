@@ -57,6 +57,14 @@ public sealed class CacheStore(Db db, TimeProvider clock, FetchQueue queue, Rece
         return (known, now - known.FetchedAtUtc >= ttl);
     }
 
+    /// <summary>Several saved answers at once, each not older than ttl.</summary>
+    public async Task<Dictionary<string, Hit>> PeekMany(IReadOnlyCollection<string> keys, TimeSpan ttl)
+    {
+        var since = clock.GetUtcNow().UtcDateTime - ttl;
+        return (await db.Cache.AsNoTracking().Where(c => keys.Contains(c.Key) && c.FetchedAtUtc > since).ToListAsync())
+            .ToDictionary(c => c.Key, c => new Hit(c.Body, false, c.FetchedAtUtc));
+    }
+
     public async Task<Hit?> Peek(string key, TimeSpan ttl)
     {
         var entry = await db.Cache.AsNoTracking().FirstOrDefaultAsync(c => c.Key == key);

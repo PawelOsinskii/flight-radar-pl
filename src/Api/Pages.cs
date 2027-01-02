@@ -46,9 +46,8 @@ public static class Pages
                 // the next home match of every club, with a price when somebody has looked it up in the last day
                 var next = new Dictionary<string, NextMatch>();
                 var upcoming = await football.Upcoming();
-                foreach (var c in ClubPages.All)
-                    if (teams.Find(c.TeamId) is { } t && await Next(ClubPages.Home(upcoming, t, now).FirstOrDefault(), t, cache, book, pl) is { } n)
-                        next[c.TeamId] = n;
+                var clubs = ClubPages.All.Select(c => teams.Find(c.TeamId)).OfType<Team>().Select(t => (t, ClubPages.ToFlyTo(upcoming, t, now))).ToList();
+                foreach (var (t, n) in await Next(clubs, cache, book, pl)) next[t.Id] = n;
                 var html = ListPage(teams, Base(ctx), pl, next);
                 Ready[key] = (now.AddMinutes(30), html);
                 return Page(ctx, html);
@@ -67,7 +66,7 @@ public static class Pages
                     foreach (var (a, km) in ClubPages.Around(book, team))
                         airports.Add(ClubPages.Airports(book, a, km, (await ryanair.Routes(a.Iata)).Concat(wizzAll.Where(r => r.From == a.Iata || r.To == a.Iata)), today));
                     var matches = ClubPages.Home(await football.Upcoming(), team, now);
-                    var html = ClubPageHtml(club, team, airports, matches, ClubPages.Close(teams, club), Base(ctx), pl, today, await Next(matches.FirstOrDefault(), team, cache, book, pl));
+                    var html = ClubPageHtml(club, team, airports, matches, ClubPages.Close(teams, club), Base(ctx), pl, today, (await Next([(team, ClubPages.ToFlyTo(matches, team, now))], cache, book, pl)).Select(x => x.Next).FirstOrDefault());
                     Ready[key] = (now + (notes.All.Count == 0 ? Keep : KeepBroken), html);   // an airline that did not answer is asked again soon
                     return Page(ctx, html);
                 });
@@ -156,7 +155,7 @@ public static class Pages
     static string Direct(DirectFrom d, bool pl) => $"{E(Airport(d.Airport, pl))} ({E(string.Join(", ", d.Airlines))}{(d.Since is { } s ? (pl ? $", od {s.ToString("d.MM.yyyy", Pl)}" : $", from {s.ToString("d MMM yyyy", En)}") : "")})";
 
     /// <summary>The app with this match filled in; without a match – a Saturday in two weeks.</summary>
-    static string AppLink(Team t, string stadium, bool pl, DateTime? local, DateOnly today)
+    static string AppLink(Team t, string stadium, bool pl, DateTime? local, DateOnly today, string? from = null)
     {
         var sat = today.AddDays(14); while (sat.DayOfWeek != DayOfWeek.Saturday) sat = sat.AddDays(1);
         var (date, kick) = local is { } l ? (DateOnly.FromDateTime(l), l.ToString("HH:mm", CultureInfo.InvariantCulture)) : (sat, "20:00");
@@ -165,6 +164,7 @@ public static class Pages
             ["mode"] = "team", ["team"] = t.Id, ["cc"] = t.Country, ["lat"] = t.Lat.ToString("0.0000", CultureInfo.InvariantCulture), ["lon"] = t.Lon.ToString("0.0000", CultureInfo.InvariantCulture),
             ["vc"] = t.Country, ["vn"] = stadium, ["date"] = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), ["kick"] = kick, ["back"] = "same",   // no "out": the app starts from the visitor's own country
         };
+        if (from is not null) q["out"] = from;
         return (pl ? "/pl/" : "/?lang=en") + "#/match?" + string.Join('&', q.Select(x => $"{x.Key}={Uri.EscapeDataString(x.Value)}"));
     }
 
@@ -200,6 +200,7 @@ public static class Pages
         if (club.Note is { } note) sb.Append($"<p>{E(pl ? note.Pl : note.En)}</p>");
         sb.Append($"<p><a class=\"cta\" href=\"{E(AppLink(team, stadium, pl, matches.Count > 0 ? Zones.ToLocal(matches[0].KickoffUtc, team.Country) : null, today))}\">{(pl ? "Sprawdź loty i ceny na najbliższy mecz" : "Check flights and prices for the next match")}</a></p>");
 
+        sb.Append(Prices(next, name, team, stadium, pl, today));
         sb.Append($"<h2>{E(pl ? $"Najbliższe mecze {club.GenPl} u siebie" : $"Next home matches of {club.En}")}</h2>");
         if (matches.Count == 0) sb.Append($"<p>{(pl ? "Nie mamy jeszcze terminów kolejnych meczów. W wyszukiwarce wpiszesz datę i godzinę samodzielnie." : "We do not have the next dates yet. In the search you can type the date and time yourself.")}</p>");
         else
@@ -245,7 +246,25 @@ public static class Pages
         return Layout(site, pl, title, description, ClubPages.Path(club, true), ClubPages.Path(club, false), sb.ToString(), $"<script type=\"application/ld+json\">{crumbs}</script>");
     }
 
-    public record NextMatch(Fixture Match, decimal? Pln, string? From);
+    /// <summary>The cheapest way there and back from one country, and when it was looked up.</summary>
+    public record LandPrice(string Country, decimal Pln, string? City, DateTime CheckedAtUtc);
+    public record NextMatch(Fixture Match, IReadOnlyList<LandPrice> Prices)
+    {
+        /// <summary>The price for the first readers of this language: from Poland on Polish pages, from the United Kingdom (or the next one known) on English ones.</summary>
+        public LandPrice? First => Prices.Count > 0 ? Prices[0] : null;
+    }
+
+    static readonly Dictionary<string, (string Pl, string En)> FromLand = new() { ["PL"] = ("z Polski", "from Poland"), ["GB"] = ("z Wielkiej Brytanii", "from the UK"), ["IE"] = ("z Irlandii", "from Ireland"), ["DE"] = ("z Niemiec", "from Germany") };
+
+    /// <summary>The next match and what the flights cost from several countries: the reader opens the search from theirs.</summary>
+    static string Prices(NextMatch? n, string name, Team team, string stadium, bool pl, DateOnly today)
+    {
+        if (n is null || n.Prices.Count == 0) return "";
+        var local = Zones.ToLocal(n.Match.KickoffUtc, team.Country);
+        var away = n.Match.AwayTeam is { } a ? PlaceNames.Club(pl ? a.NamePl ?? a.Name : a.Name) : n.Match.Away;
+        var rows = n.Prices.Select(p => $"<li><div><b>{(pl ? $"Z{FromLand[p.Country].Pl[1..]}: od {p.Pln:0} zł" : $"F{FromLand[p.Country].En[1..]}: PLN {p.Pln:0}")}</b><span>{(p.City is null ? "" : $"{(pl ? "wylot" : "flying from")}: {E(p.City)} · ")}{(pl ? "sprawdzono" : "checked")} {Zones.ToLocal(p.CheckedAtUtc, "PL").ToString("d MMMM", pl ? Pl : En)}</span></div><a href=\"{E(AppLink(team, stadium, pl, n.Match.KickoffKnown ? local : local.Date.AddHours(20), today, p.Country))}\">{(pl ? "Zobacz loty" : "See flights")}</a></li>");
+        return $"<h2>{(pl ? "Ile kosztują loty na mecz?" : "How much are the flights?")}</h2><p>{E(name)} – {E(away)}, {E(local.ToString("d MMMM yyyy", pl ? Pl : En))}. {(pl ? "Najtańsze loty w obie strony, 1 osoba:" : "The cheapest return flights, 1 person:")}</p><ul class=\"list\">{string.Concat(rows)}</ul><p class=\"small\">{(pl ? "Ceny lotów szybko się zmieniają. Lecisz z innego kraju? Wybierz go w wyszukiwarce." : "Flight prices change quickly. Flying from another country? Pick it in the search.")}</p>";
+    }
 
     /// <summary>"Arsenal – Chelsea, 17 January 2027, flights from PLN 210. " – what makes the page worth opening from a list of search results.</summary>
     static string NextText(NextMatch? n, string name, Team team, bool pl)
@@ -253,16 +272,19 @@ public static class Pages
         if (n is null) return "";
         var away = n.Match.AwayTeam is { } a ? PlaceNames.Club(pl ? a.NamePl ?? a.Name : a.Name) : n.Match.Away;
         var day = Zones.ToLocal(n.Match.KickoffUtc, team.Country).ToString("d MMMM yyyy", pl ? Pl : En);
-        return $"{name} – {away}, {day}{(n.Pln is { } p ? pl ? $", loty w obie strony od {p:0} zł" : $", return flights from PLN {p:0}" : "")}. ";
+        return $"{name} – {away}, {day}{(n.First is { } p ? pl ? $", loty w obie strony {FromLand[p.Country].Pl} od {p.Pln:0} zł" : $", return flights {FromLand[p.Country].En}: PLN {p.Pln:0}" : "")}. ";
     }
 
-    /// <summary>The next home match, with a price when somebody has looked it up in the last day.</summary>
-    static async Task<NextMatch?> Next(Fixture? f, Team t, CacheStore cache, AirportBook book, bool pl)
+    /// <summary>The next home matches with the prices looked up lately (every night by a job, or by a visitor).</summary>
+    static async Task<List<(Team Team, NextMatch Next)>> Next(IReadOnlyList<(Team Team, Fixture? Match)> clubs, CacheStore cache, AirportBook book, bool pl)
     {
-        if (f is null) return null;
-        var hit = await cache.Peek(Endpoints.TripKey(pl ? "PL" : "GB", t, f.KickoffUtc), TimeSpan.FromHours(24));
-        var price = hit is null ? null : JsonSerializer.Deserialize<Endpoints.HotPrice>(hit.Body);
-        return new(f, price?.Pln, book.Find(price?.Iata) is { } a ? pl ? PlaceNames.Pl(a.CityPl ?? a.City) : a.City : null);
+        var coming = clubs.Where(x => x.Match is not null).Select(x => (x.Team, Match: x.Match!)).ToList();
+        var saved = await cache.PeekMany(coming.SelectMany(x => ClubPages.PricesFrom(x.Team, pl).Select(c => Endpoints.TripKey(c, x.Team, x.Match.KickoffUtc))).Distinct().ToList(), TimeSpan.FromHours(36));
+        return coming.Select(x => (x.Team, new NextMatch(x.Match, ClubPages.PricesFrom(x.Team, pl).Select(c =>
+        {
+            if (saved.GetValueOrDefault(Endpoints.TripKey(c, x.Team, x.Match.KickoffUtc)) is not { } hit || JsonSerializer.Deserialize<Endpoints.HotPrice>(hit.Body) is not { Pln: { } sum } price) return null;
+            return new LandPrice(c, sum, book.Find(price.Iata) is { } a ? pl ? PlaceNames.Pl(a.CityPl ?? a.City) : a.City : null, hit.FetchedAtUtc);
+        }).OfType<LandPrice>().ToList()))).ToList();
     }
 
     public static string ListPage(TeamBook teams, string site, bool pl, IReadOnlyDictionary<string, NextMatch>? next = null)
@@ -278,7 +300,7 @@ public static class Pages
             if (next?.GetValueOrDefault(id) is not { } n) return "";
             var local = Zones.ToLocal(n.Match.KickoffUtc, team.Country);
             var away = n.Match.AwayTeam is { } a ? PlaceNames.Club(pl ? a.NamePl ?? a.Name : a.Name) : n.Match.Away;
-            var price = n.Pln is { } p ? pl ? $"<em>od {p:0} zł{(n.From is null ? "" : $" · {E(n.From)}")}</em>" : $"<em>from PLN {p:0}{(n.From is null ? "" : $" · {E(n.From)}")}</em>" : "";
+            var price = n.First is { } p ? pl ? $"<em>{FromLand[p.Country].Pl} od {p.Pln:0} zł</em>" : $"<em>{FromLand[p.Country].En}: PLN {p.Pln:0}</em>" : "";
             return $"<span>{E(local.ToString("d MMM", pl ? Pl : En))} · {E(away)}</span>{price}";
         }
         sb.Append($"<p><a class=\"cta\" href=\"{ClubPages.HomeLink(pl)}\">{(pl ? "Szukaj lotów" : "Search flights")}</a></p>");

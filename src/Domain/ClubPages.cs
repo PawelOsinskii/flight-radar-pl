@@ -128,6 +128,20 @@ public static class ClubPages
     public static IReadOnlyList<NearAirport> Useful(IReadOnlyList<NearAirport> all, bool pl) =>
         all.Where((a, i) => i == 0 || (pl ? a.ToPoland.Count > 0 : a.Countries.Count > 0)).ToList();
 
+    /// <summary>Where the prices on a club's page are from: readers come from many places. The club's own country is left out.</summary>
+    public static IReadOnlyList<string> PricesFrom(Team t, bool pl) =>
+        (pl ? new[] { "PL", "GB", "IE", "DE" } : ["GB", "IE", "DE", "PL"]).Where(c => c != Zones.Country(t.Country)).ToList();
+
+    /// <summary>The next home match one can still plan a flight to: for a match in a day or two there are hardly any seats and no way back.</summary>
+    public static Fixture? ToFlyTo(IEnumerable<Fixture> fixtures, Team t, DateTime nowUtc, int daysAhead = 3) =>
+        Home(fixtures, t, nowUtc.AddDays(daysAhead), 1).FirstOrDefault();
+
+    /// <summary>The match to fly to of every club with a page, when it is near enough for its flights to be worth looking up every day.</summary>
+    public static IReadOnlyList<(Team Team, Fixture Match)> ToPrice(TeamBook teams, IReadOnlyList<Fixture> fixtures, string from, DateTime nowUtc, int days = 60) =>
+        All.Select(c => teams.Find(c.TeamId)).OfType<Team>().Where(t => PricesFrom(t, true).Contains(from))
+            .Select(t => (Team: t, Match: ToFlyTo(fixtures, t, nowUtc))).Where(x => x.Match is not null && x.Match.KickoffUtc < nowUtc.AddDays(days))
+            .Select(x => (x.Team, x.Match!)).OrderBy(x => x.Item2.KickoffUtc).ToList();
+
     /// <summary>The next home matches with a known club stadium.</summary>
     public static IReadOnlyList<Fixture> Home(IEnumerable<Fixture> fixtures, Team t, DateTime nowUtc, int most = 8) =>
         fixtures.Where(f => f.HomeTeam?.Id == t.Id && f.KickoffUtc > nowUtc).OrderBy(f => f.KickoffUtc).Take(most).ToList();

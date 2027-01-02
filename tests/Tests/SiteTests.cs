@@ -1,4 +1,5 @@
 using Domain;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Tests;
 
@@ -69,6 +70,49 @@ public class PageTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Equal(TimeSpan.FromMinutes(110), a.Margin);
         Assert.Equal(new DateOnly(2027, 6, 1), a.Countries.Single(c => c.Country == "GB").From[0].Since);
         Assert.Null(a.ToPoland[0].Since);
+    }
+
+    [Fact]
+    public void Prices_are_shown_from_where_readers_come_but_not_from_the_clubs_own_country()
+    {
+        var inter = Teams.Find("Q631")!;
+        Assert.Equal(["PL", "GB", "IE", "DE"], ClubPages.PricesFrom(inter, pl: true));
+        Assert.Equal("GB", ClubPages.PricesFrom(inter, pl: false)[0]);
+        var arsenal = Teams.Find(ClubPages.Find("arsenal", false)!.TeamId)!;
+        Assert.DoesNotContain("GB", ClubPages.PricesFrom(arsenal, pl: false));
+
+        var now = new DateTime(2027, 1, 2, 0, 0, 0, DateTimeKind.Utc);
+        Domain.Fixture F(Team h, int days) => new("Liga", now.AddDays(days), true, h.Name, "Guest", "", h, null);
+        List<Domain.Fixture> all = [F(inter, 20), F(inter, 1), F(inter, 9), F(arsenal, 5), F(Teams.Find(ClubPages.Find("napoli", false)!.TeamId)!, 90)];
+        Assert.Equal([now.AddDays(5), now.AddDays(9)], ClubPages.ToPrice(Teams, all, "PL", now).Select(x => x.Match.KickoffUtc));   // the next one of each club, soon enough
+        Assert.Equal([now.AddDays(9)], ClubPages.ToPrice(Teams, all, "GB", now).Select(x => x.Match.KickoffUtc));
+    }
+
+    [Fact]
+    public async Task A_price_looked_up_is_on_the_club_page_and_is_not_asked_for_again()
+    {
+        using var f = new ApiFactory();
+        var c = f.CreateClient();
+        c.DefaultRequestHeaders.Host = "prices.test";   // ready pages are kept per address
+        async Task<List<System.Text.Json.JsonElement>> Due(string from) => System.Text.Json.JsonDocument.Parse(await c.GetStringAsync($"/api/match/clubs?from={from}")).RootElement.EnumerateArray().ToList();
+        var match = (await Due("GB")).First(x => x.GetProperty("homeTeam").GetProperty("id").GetString() == "Q631");
+        var inter = Teams.Find("Q631")!;
+        using (var scope = f.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Api.Db>();
+            var at = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            void Save(string from, string body) => db.Cache.Add(new Api.CacheEntry { Key = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"trip:{from}:{inter.Lat:F3}:{inter.Lon:F3}:{match.GetProperty("kickoffUtc").GetDateTime():yyyyMMddHHmm}"), Body = body, FetchedAtUtc = at });
+            Save("GB", """{"Pln":312,"Iata":"STN"}"""); Save("IE", """{"Pln":280,"Iata":"DUB"}"""); Save("DE", """{"Pln":null,"Iata":null}""");
+            await db.SaveChangesAsync();
+        }
+        Assert.DoesNotContain(await Due("GB"), x => x.GetProperty("homeTeam").GetProperty("id").GetString() == "Q631");
+        Assert.DoesNotContain(await Due("DE"), x => x.GetProperty("homeTeam").GetProperty("id").GetString() == "Q631");   // looked up, nothing found
+        var en = await c.GetStringAsync("/en/match/inter-milan");
+        Assert.Contains("return flights from the UK: PLN 312.", en);
+        Assert.Contains("From Ireland: PLN 280", en);
+        Assert.Contains("out=IE", en);
+        Assert.DoesNotContain("From Germany:", en);
+        Assert.Contains("Z Wielkiej Brytanii: od 312 zł", await c.GetStringAsync("/pl/mecz/inter-mediolan"));
     }
 
     async Task<(HttpResponseMessage R, string Html)> Get(string path)
